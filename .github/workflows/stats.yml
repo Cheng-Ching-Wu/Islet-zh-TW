@@ -12,10 +12,10 @@ jobs:
   rebuild:
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger the Netlify build hook
+      - name: Trigger the Vercel deploy hook
         env:
-          HOOK: ${{ secrets.NETLIFY_BUILD_HOOK }}
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
         run: |
-          if [ -z "$HOOK" ]; then echo "NETLIFY_BUILD_HOOK is not set, skipping"; exit 0; fi
-          curl -fsS -X POST -d '{}' "$HOOK?trigger_title=daily+stats+refresh" > /dev/null
-          echo "Netlify rebuild triggered"
+          if [ -z "$HOOK" ]; then echo "VERCEL_DEPLOY_HOOK is not set, skipping"; exit 0; fi
+          curl -fsS -X POST "$HOOK" > /dev/null
+          echo "Vercel rebuild triggered"
