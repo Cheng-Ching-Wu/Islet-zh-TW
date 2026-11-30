@@ -18,7 +18,7 @@ Islet is a Dynamic-Island-style notch for Windows 10/11, built with Electron. Th
 - **Custom pets** (`src/pet-pack.js`): Codex Pets packs (pet.json plus a 192x208-frame sheet, 1536x1872 for v1 or 1536x2288 for v2), stored in `userData/pets/<id>/`, chosen with `config.customPet`, and sent to the notch in the theme as `petPack`. `Pet.paint(els, mood, pack)` and `Pet.tick()` play them at 8 fps; the mood-to-row mapping is `MOOD_ROW`. Never ship pets from codex-pets.net: they have no license, and many are real people.
 - **Guide:** `docs/guide/guide.html` is the source of `Islet-Guide.pdf`. Print it with `node_modules\electron\dist\electron.exe docs\guide\gprint.js`, which writes `docs/guide/out.pdf` and reports free space per page (negative means overflow); copy the result to `Islet-Guide.pdf`. Screenshots are in `docs/tools/`.
 - **Screenshots from the real app:** start Islet with `electron.exe . --remote-debugging-port=9333`, run `node docs/guide/liveshot.js docs/tools`, then restart Islet normally.
-- **Website:** every page uses `landing/chrome.css` for its top bar and footer (`.top` / `.foot` / `.sbar`; not `.bar`, which the home page already uses). Every deployed file must be listed in the `cp` list of `buildCommand` in `landing/vercel.json`.
+- **Website:** every page uses `landing/chrome.css` for its top bar and footer (`.top` / `.foot` / `.sbar`; not `.bar`, which the home page already uses). Every deployed file must be listed in the `FILES` list in `landing/build.js`.
 
 ## Open tasks (asked by the user)
 

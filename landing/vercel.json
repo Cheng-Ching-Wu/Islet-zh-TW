@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm ci --ignore-scripts",
-  "buildCommand": "mkdir -p public && node build-stats.js && cp -r index.html features.html changelog.html about.html site.css chrome.css shots downloads.html privacy.html terms.html blackhole.js stats.js robots.txt sitemap.xml demo-loop.mp3 islet-film.mp4 islet-film-poster.jpg open.png favicon-32.png apple-touch-icon.png public/",
+  "buildCommand": "node build.js",
   "outputDirectory": "public",
   "cleanUrls": false,
   "redirects": [
