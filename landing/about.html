@@ -31,10 +31,9 @@
 .story{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5vw,64px);margin-top:64px;align-items:start}
 .story h2{font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.05}
 .story p+p{margin-top:14px}.story p{color:var(--soft)}
-.av{width:56px;height:56px;border-radius:50%;background:var(--violet);display:grid;place-items:center;font:700 24px "Bricolage Grotesque",sans-serif;color:#000;flex:none}
 .me{margin-top:72px}
 .me .intro{display:flex;gap:20px;align-items:center;margin-bottom:28px}
-.me .intro .av{width:72px;height:72px;font-size:30px}
+.me .photo{width:96px;height:96px;border-radius:50%;object-fit:cover;flex:none}
 .me h2{font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.05}
 .me .sub{color:var(--soft);margin-top:4px}
 .me>p{color:var(--soft);max-width:68ch}.me>p+p{margin-top:14px}
@@ -71,7 +70,7 @@
     <p>Every feature has to earn its place in a pill a few centimetres wide. If it can't be read at a glance, it goes in the Dashboard or it doesn't ship.</p></div>
   </div>
   <section class="me" aria-labelledby="me">
-    <div class="intro"><span class="av" aria-hidden="true">G</span><div><h2 id="me">Made by Gopinath R.</h2><p class="sub">Full-stack and AI engineer in Chennai, India. Co-founder of LoopFound.</p></div></div>
+    <div class="intro"><img class="photo" src="gopinath.jpg" alt="Gopinath R" width="96" height="96"><div><h2 id="me">Made by Gopinath R.</h2><p class="sub">Full-stack and AI engineer in Chennai, India. Co-founder of LoopFound.</p></div></div>
     <p>I'm a Computer Science (AI) student at Sathyabama, co-founder and CMO of LoopFound, a web development agency, and the lead of a 60-member student AI community. I build agentic AI systems for unglamorous, high-stakes problems such as flood response and grievance redressal, along with AI assistants, automation and real-time systems.</p>
     <p>Islet is the same idea at desktop scale: something I wanted every day, built properly and shipped in the open. The rule I work by is to build things that ship, not just prototypes that impress.</p>
 
