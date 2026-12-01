@@ -16,6 +16,13 @@ test("outPath never overwrites", () => {
   assert.strictEqual(fa.outPath(path.join("d", "a.png"), "", ".zip", () => false), path.join("d", "a.zip"));
 });
 
+test("outPath keeps dotted folder names when making ZIPs", () => {
+  assert.strictEqual(
+    fa.outPath(path.join("d", "Islet v2.6"), "", ".zip", () => false, true),
+    path.join("d", "Islet v2.6.zip")
+  );
+});
+
 test("targetSize halves and fits without upscaling", () => {
   assert.deepStrictEqual(fa.targetSize({ width: 3840, height: 2160 }, "fit1920"), { width: 1920, height: 1080 });
   assert.deepStrictEqual(fa.targetSize({ width: 800, height: 600 }, "fit1920"), { width: 800, height: 600 });

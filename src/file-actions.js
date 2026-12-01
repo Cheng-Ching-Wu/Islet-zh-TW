@@ -8,8 +8,11 @@ const IMAGE = new Set([".png", ".jpg", ".jpeg", ".bmp"]);
 const isImage = p => IMAGE.has(path.extname(p).toLowerCase());
 
 // "photo.jpg" + " (half)", ".jpg" -> "photo (half).jpg", or "photo (half) 2.jpg" when taken
-function outPath(p, tag, ext, exists = fs.existsSync) {
-  const dir = path.dirname(p), base = path.basename(p, path.extname(p)) + tag;
+function outPath(p, tag, ext, exists = fs.existsSync, isDir = false) {
+  const dir = path.dirname(p);
+  const name = isDir ? path.basename(p) : path.basename(p, path.extname(p));
+  const base = name + tag;
+
   for (let n = 1; ; n++) {
     const out = path.join(dir, base + (n > 1 ? ` ${n}` : "") + ext);
     if (!exists(out)) return out;
@@ -64,11 +67,14 @@ function runImageScript(env) {
   });
 }
 let queue = Promise.resolve();
-const oneAtATime = job => { const next = queue.then(job, job); queue = next.catch(() => {}); return next; };
+const oneAtATime = job => { const next = queue.then(job, job); queue = next.catch(() => { }); return next; };
 
 // run an action and return the new file's path
 async function run(p, id, { exec = runImageScript } = {}) {
-  if (id === "zip") return zip(p, outPath(p, "", ".zip"));
+  if (id === "zip") {
+    const isDir = fs.statSync(p).isDirectory();
+    return zip(p, outPath(p, "", ".zip", fs.existsSync, isDir));
+  }
   if (!isImage(p)) throw new Error("not an image");
   const job = IMAGE_JOB[id];
   if (!job) throw new Error("unknown action");
