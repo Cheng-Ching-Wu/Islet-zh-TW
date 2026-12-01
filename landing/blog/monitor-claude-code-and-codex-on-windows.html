@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How to watch Claude Code and Codex from your Windows notch | Islet</title>
+<meta name="description" content="See when an AI coding agent is working, needs you or is done, approve Claude Code requests, and track your plan limits without switching windows.">
+<link rel="canonical" href="https://islet.loopfound.in/blog/monitor-claude-code-and-codex-on-windows.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Islet">
+<meta property="og:title" content="How to watch Claude Code and Codex from your Windows notch | Islet">
+<meta property="og:description" content="See when an AI coding agent is working, needs you or is done, approve Claude Code requests, and track your plan limits without switching windows.">
+<meta property="og:url" content="https://islet.loopfound.in/blog/monitor-claude-code-and-codex-on-windows.html">
+<meta property="og:image" content="https://islet.loopfound.in/open.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../site.css">
+<link rel="stylesheet" href="../chrome.css">
+<style>
+.post{max-width:68ch;padding-bottom:72px}
+.post h2{font-size:1.6rem;margin:40px 0 12px}
+.post p,.post li{color:var(--soft);font-size:1.05rem;line-height:1.65}
+.post p+p{margin-top:14px}.post ul,.post ol{padding-left:1.2em;display:grid;gap:8px}
+.post code,.post kbd{font:.92em ui-monospace,Consolas,monospace;background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.post a{color:var(--ink)}
+.meta{color:var(--soft);font-size:15px;margin-top:14px}
+.list{list-style:none;padding:0;display:grid;gap:14px;max-width:760px;padding-bottom:72px}
+.list a{display:block;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;text-decoration:none;color:inherit}
+.list a:hover{border-color:var(--ink)}.list h2{font-size:1.35rem}.list p{color:var(--soft);margin-top:6px}
+.list time{font-size:14px;color:var(--soft)}
+.cta2{display:inline-block;margin-top:36px;background:#000;color:#fff!important;border-radius:999px;padding:12px 22px;text-decoration:none;font-weight:600}
+</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"How to watch Claude Code and Codex from your Windows notch","description":"See when an AI coding agent is working, needs you or is done, approve Claude Code requests, and track your plan limits without switching windows.","datePublished":"2026-12-01","author":{"@type":"Person","name":"Gopinath R"},"url":"https://islet.loopfound.in/blog/monitor-claude-code-and-codex-on-windows.html"}</script>
+</head>
+<body>
+<header class="top"><div class="sbar">
+  <a class="brand" href="../" aria-label="Islet"><img src="../favicon-32.png" alt="" width="22" height="22">Islet</a>
+  <nav aria-label="Site"><a href="../features.html">Features</a><a href="../changelog.html">Changelog</a><a href="./" aria-current="page">Blog</a><a href="../about.html">About</a><a class="get" href="../downloads.html">Get Islet</a></nav>
+</div></header>
+<main class="wrap">
+  <article class="post"><div class="pagehead"><p class="eyebrow"><a href="./">Blog</a></p><h1>How to watch Claude Code and Codex from your Windows notch</h1><p class="meta">By Gopinath R · <time datetime="2026-12-01">1 December 2026</time></p></div>
+<p>AI coding agents work in the background, then stop and wait for you, often in a terminal you can't see. Islet shows every Claude Code and Codex session at the top of your screen, so you know when one needs you without switching windows.</p>
+<h2>What you see</h2>
+<ul>
+<li><strong>One column for both agents.</strong> Each session shows <em>working</em>, <em>needs you</em> or <em>done</em>.</li>
+<li><strong>The last three actions:</strong> tools it ran, files it edited and its replies.</li>
+<li><strong>Allow or Deny</strong> Claude Code permission requests from the notch.</li>
+<li><strong>Plan limits as live rings:</strong> your Claude and Codex 5-hour and weekly usage, and when each one resets.</li>
+<li><strong>Context:</strong> how full each session's context window is. Click a session to open its folder.</li>
+</ul>
+<h2>How it works</h2>
+<p>Islet adds small hooks to <code>~/.claude/settings.json</code> and, if you use Codex, <code>~/.codex/hooks.json</code>. Each hook sends the event to a server Islet runs on <code>127.0.0.1</code> only, so nothing leaves your PC. Without hooks, Islet guesses the status from the newest Claude Code transcript.</p>
+<h2>Setting it up</h2>
+<ol>
+<li><a href="../downloads.html">Install Islet</a>.</li>
+<li>Accept the agent hooks on the welcome screen, or later use <strong>Tray → Connect to Claude Code and Codex</strong>.</li>
+<li>Make sure Node.js is on your PATH, because the hooks run with <code>node</code>.</li>
+<li>In Codex, approve Islet's hooks once when it asks, or through <code>/hooks</code>.</li>
+</ol>
+<h2>More for developers</h2>
+<p>The Dev panel shows git status for your project and the local dev servers you can open or stop. It also has one-click command snippets and a decoder for copied JSON, JWTs, Base64 and timestamps. The pet codes along while your agent works and asks for you when the agent needs you.</p>
+<p>See <a href="../features.html">every feature</a>.</p>
+<a class="cta2" href="../downloads.html">Download Islet, free</a>
+  </article>
+</main>
+<footer class="foot"><div class="sbar">
+  <div class="cols">
+    <div><a class="brand" href="../"><img src="../favicon-32.png" alt="" width="22" height="22">Islet</a><p>The notch Windows never had. Free and open source, for Windows 10 and 11.</p></div>
+    <div><h4>Product</h4><ul><li><a href="../features.html">Features</a></li><li><a href="../downloads.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="./">Blog</a></li></ul></div>
+    <div><h4>Project</h4><ul><li><a href="../about.html">About</a></li><li><a href="https://github.com/goprocker/Islet">GitHub</a></li><li><a href="https://github.com/goprocker/Islet/issues/new">Report a problem</a></li></ul></div>
+    <div><h4>Legal</h4><ul><li><a href="../privacy.html">Privacy</a></li><li><a href="../terms.html">Terms</a></li><li><a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a></li></ul></div>
+  </div>
+  <small>© 2026 Gopinath. A product by <a href="https://www.loopfound.in">LoopFound</a>, free and open source under the <a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a>. Islet is not affiliated with Apple or Microsoft.</small>
+</div></footer>
+</body>
+</html>

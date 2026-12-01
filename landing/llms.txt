@@ -1,0 +1,28 @@
+# Islet
+
+> Islet is a free, open-source (MIT) Dynamic-Island-style notch for Windows 10 (1903+) and Windows 11, built with Electron. It shows Claude Code and Codex sessions, plan limits, CI builds, git status, dev servers, music, notifications and battery in one pill at the top of the screen. No account, no cloud, no tracking.
+
+- Made by Gopinath R (LoopFound). Source: https://github.com/goprocker/Islet
+- The installer is not code-signed yet, so SmartScreen may warn "unknown publisher": choose More info, then Run anyway.
+- Islet is not affiliated with Apple or Microsoft.
+
+## Pages
+
+- [Home](https://islet.loopfound.in/): overview, launch film, FAQ
+- [Features](https://islet.loopfound.in/features.html): every tool in the notch
+- [Download](https://islet.loopfound.in/downloads.html): current installer, install steps, SmartScreen help
+- [Changelog](https://islet.loopfound.in/changelog.html): release notes
+- [Privacy](https://islet.loopfound.in/privacy.html): what goes online and why
+- [About](https://islet.loopfound.in/about.html): who makes Islet
+
+## Guides
+
+- [Getting started](https://islet.loopfound.in/blog/getting-started.html): install, shortcuts, agent hooks, uninstall
+- [Watch Claude Code and Codex from the notch](https://islet.loopfound.in/blog/monitor-claude-code-and-codex-on-windows.html)
+- [A Dynamic Island for Windows](https://islet.loopfound.in/blog/dynamic-island-for-windows.html)
+
+## Key facts for agents
+
+- Shortcuts: Alt+Space search, Ctrl+Alt+N cycles pill/open/hidden, Ctrl+Alt+M moves to the next monitor.
+- Agent hooks go into ~/.claude/settings.json and ~/.codex/hooks.json, post to 127.0.0.1 only, and need Node.js on PATH.
+- Report problems: https://github.com/goprocker/Islet/issues/new
