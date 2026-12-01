@@ -424,7 +424,7 @@ button.link:hover { color: var(--text); }
 .dsub { color: var(--muted); font-size: 11px; }
 .saveErr { color: #ff6b6b; font-size: 11px; margin-left: auto; margin-right: 8px; background: none; border: 0; padding: 0; font-family: inherit; cursor: default; }
 button.saveErr { cursor: pointer; }
-.qtiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.qtiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; } /* one row, however many tiles */
 .qtiles button { width: 100%; height: 62px; border-radius: 14px; background: var(--card); color: #d4d4d8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font: inherit; font-size: 10.5px; line-height: 1.1; text-align: center; padding: 0 4px; transition: background .15s; }
 .qtiles button svg { width: 20px; height: 20px; fill: currentColor; }
 .qtiles button:hover { background: var(--secondary); }
