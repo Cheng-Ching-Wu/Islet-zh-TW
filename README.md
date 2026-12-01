@@ -20,7 +20,7 @@ A Dynamic-Island-style pill at the top of your screen for **music**, **Claude Co
 <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45-47848f?style=flat-square&logo=electron&logoColor=white">
 <img alt="449 tests passing" src="https://img.shields.io/badge/tests-449%20passing-34c759?style=flat-square">
 
-<sub>Featured on <a href="https://makerroster.com/products/islet">MakerRoster</a></sub>
+<sub>Featured on <a href="https://makerroster.com/products/islet">MakerRoster</a> · <a href="https://www.sideprojectors.com/project/115638/islet-dynamic-island-for-windows">SideProjectors</a></sub>
 
 <br><br>
 
