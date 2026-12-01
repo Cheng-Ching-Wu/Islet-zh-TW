@@ -6,9 +6,9 @@
   "outputDirectory": "public",
   "cleanUrls": false,
   "redirects": [
-    { "source": "/Islet-Setup-2.6.13.exe", "destination": "https://github.com/goprocker/Islet/releases/download/v2.6.13/Islet-Setup-2.6.13.exe", "statusCode": 302 },
-    { "source": "/own", "destination": "https://github.com/goprocker/Islet/releases/download/v2.6.13/Islet-Update-2.6.13.exe", "statusCode": 302 },
-    { "source": "/Islet-Setup-2.6.12.exe", "destination": "/Islet-Setup-2.6.13.exe", "statusCode": 302 },
-    { "source": "/download", "destination": "/Islet-Setup-2.6.13.exe", "statusCode": 302 }
+    { "source": "/Islet-Setup-2.6.14.exe", "destination": "https://github.com/goprocker/Islet/releases/download/v2.6.14/Islet-Setup-2.6.14.exe", "statusCode": 302 },
+    { "source": "/own", "destination": "https://github.com/goprocker/Islet/releases/download/v2.6.14/Islet-Update-2.6.14.exe", "statusCode": 302 },
+    { "source": "/Islet-Setup-2.6.13.exe", "destination": "/Islet-Setup-2.6.14.exe", "statusCode": 302 },
+    { "source": "/download", "destination": "/Islet-Setup-2.6.14.exe", "statusCode": 302 }
   ]
 }
