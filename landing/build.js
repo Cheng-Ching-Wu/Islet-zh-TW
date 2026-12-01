@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 
-const FILES = ["index.html", "features.html", "changelog.html", "about.html", "site.css", "chrome.css", "shots", "downloads.html", "privacy.html", "terms.html", "blackhole.js", "stats.js", "robots.txt", "sitemap.xml", "demo-loop.mp3", "islet-film.mp4", "islet-film-poster.jpg", "open.png", "favicon-32.png", "apple-touch-icon.png", "gopinath.jpg", "blog", "llms.txt"];
+const FILES = ["index.html", "features.html", "changelog.html", "about.html", "site.css", "chrome.css", "shots", "downloads.html", "privacy.html", "terms.html", "blackhole.js", "stats.js", "robots.txt", "sitemap.xml", "demo-loop.mp3", "islet-film.mp4", "islet-film-poster.jpg", "open.png", "og.png", "favicon-32.png", "apple-touch-icon.png", "gopinath.jpg", "blog", "llms.txt"];
 
 fs.mkdirSync("public", { recursive: true });
 execFileSync(process.execPath, ["build-stats.js"], { stdio: "inherit" });
