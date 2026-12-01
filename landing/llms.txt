@@ -21,6 +21,8 @@
 - [Watch Claude Code and Codex from the notch](https://islet.loopfound.in/blog/monitor-claude-code-and-codex-on-windows.html)
 - [A Dynamic Island for Windows](https://islet.loopfound.in/blog/dynamic-island-for-windows.html)
 
+- [Best Dynamic Island and notch apps for Windows](https://islet.loopfound.in/blog/best-dynamic-island-apps-for-windows.html)
+
 ## Key facts for agents
 
 - Shortcuts: Alt+Space search, Ctrl+Alt+N cycles pill/open/hidden, Ctrl+Alt+M moves to the next monitor.

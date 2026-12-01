@@ -14,39 +14,86 @@
 <meta property="og:image" content="https://islet.loopfound.in/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta name="twitter:image" content="https://islet.loopfound.in/og.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://islet.loopfound.in/og.png">
 <link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../site.css">
 <link rel="stylesheet" href="../chrome.css">
 <style>
-.post{max-width:68ch;padding-bottom:72px}
-.post h2{font-size:1.6rem;margin:40px 0 12px}
-.post p,.post li{color:var(--soft);font-size:1.05rem;line-height:1.65}
-.post p+p{margin-top:14px}.post ul,.post ol{padding-left:1.2em;display:grid;gap:8px}
-.post code,.post kbd{font:.92em ui-monospace,Consolas,monospace;background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
-.post a{color:var(--ink)}
-.meta{color:var(--soft);font-size:15px;margin-top:14px}
-.list{list-style:none;padding:0;display:grid;gap:14px;max-width:760px;padding-bottom:72px}
-.list a{display:block;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;text-decoration:none;color:inherit}
-.list a:hover{border-color:var(--ink)}.list h2{font-size:1.35rem}.list p{color:var(--soft);margin-top:6px}
-.list time{font-size:14px;color:var(--soft)}
-.cta2{display:inline-block;margin-top:36px;background:#000;color:#fff!important;border-radius:999px;padding:12px 22px;text-decoration:none;font-weight:600}
+.bwrap{width:min(1120px,100% - 32px);margin-inline:auto}
+.back{display:inline-flex;gap:6px;align-items:center;color:var(--soft);text-decoration:none;font-size:15px;margin-top:36px}
+.back:hover{color:var(--ink)}
+.bhead h1{font-size:clamp(2.2rem,5vw,3.6rem);line-height:1.04;letter-spacing:-.035em;margin-top:18px}
+.bhead p{color:var(--soft);font-size:1.1rem;margin-top:12px;max-width:60ch}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:28px 0 32px}
+.chips button{font:600 15px Figtree,sans-serif;border:0;border-radius:999px;padding:10px 18px;background:rgb(255 255 255/.6);color:var(--deep);cursor:pointer}
+.chips button[aria-pressed=true]{background:#000;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px;padding-bottom:80px;list-style:none;margin:0;padding-left:0}
+.card{display:flex;flex-direction:column;height:100%;background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden;text-decoration:none;color:inherit;transition:transform .2s,box-shadow .2s}
+.card:hover{transform:translateY(-3px);box-shadow:0 18px 40px rgb(29 39 71/.14)}
+.card .body{padding:20px 24px 26px}
+.card .when{font-size:14px;color:var(--soft)}
+.card h2{font-size:1.3rem;line-height:1.25;margin-top:10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card p{color:var(--soft);margin-top:10px;font-size:15px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cover{position:relative;aspect-ratio:1.9;background:var(--bg);color:var(--fg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:0 20px}
+.cover .tab{position:absolute;top:0;left:50%;translate:-50% 0;width:76px;height:16px;background:#000;border-radius:0 0 12px 12px}
+.cover img{width:56px;height:56px;border-radius:14px;box-shadow:0 8px 24px rgb(0 0 0/.35)}
+.cover small{font:600 10px Figtree,sans-serif;letter-spacing:.18em;text-transform:uppercase;opacity:.65;margin-top:6px}
+.cover b{font:700 1.35rem/1.15 "Bricolage Grotesque",sans-serif;letter-spacing:-.02em}
+.cover i{position:absolute;bottom:10px;font:normal 9px Figtree,sans-serif;opacity:.45}
+.cover.big{border-radius:22px;margin:28px 0 8px}.cover.big img{width:84px;height:84px;border-radius:20px}
+.cover.big b{font-size:clamp(1.6rem,4vw,2.6rem)}.cover.big small{font-size:12px}.cover.big .tab{width:120px;height:22px}
+.crumbs{font-size:14px;color:var(--soft);margin-top:36px}.crumbs a{color:var(--soft);text-decoration:none}.crumbs a:hover{color:var(--ink)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:64px;align-items:start;padding-bottom:80px}
+.post h1{font-size:clamp(2rem,4.6vw,3.1rem);line-height:1.06;letter-spacing:-.03em;margin-top:16px}
+.post .dek{color:var(--soft);font-size:1.2rem;line-height:1.5;margin-top:16px}
+.post .by{font-size:14px;color:var(--soft);margin-top:16px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.post .by a{color:var(--ink)}
+.prose h2{font-size:1.6rem;margin:44px 0 12px;scroll-margin-top:90px}
+.prose p,.prose li,.prose td{color:#2c3553;font-size:1.06rem;line-height:1.7}
+.prose p+p{margin-top:14px}.prose ul,.prose ol{padding-left:1.2em;display:grid;gap:8px;margin-top:10px}
+.prose a{color:var(--ink);text-decoration-thickness:1px;text-underline-offset:3px}
+.prose code,.prose kbd{font:.9em ui-monospace,Consolas,monospace;background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.prose .tbl{overflow-x:auto;margin-top:14px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.prose table{border-collapse:collapse;width:100%;min-width:620px}
+.prose th,.prose td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);font-size:.95rem;vertical-align:top}
+.prose th{font:600 13px Figtree,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--soft)}
+.prose tr:last-child td{border-bottom:0}
+.prose .note{background:rgb(255 255 255/.6);border-radius:14px;padding:14px 18px;font-size:.95rem}
+.toc{position:sticky;top:90px;font-size:14px;margin-top:150px}
+.toc b{font:600 14px Figtree,sans-serif;color:var(--ink)}
+.toc ol{list-style:none;padding:0;margin-top:12px;display:grid;gap:9px;counter-reset:t}
+.toc li{counter-increment:t;display:grid;grid-template-columns:22px 1fr;color:var(--soft)}
+.toc li::before{content:counter(t) "."}
+.toc a{color:var(--soft);text-decoration:none}.toc a:hover,.toc a.on{color:var(--ink)}
+.cta2{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-top:48px;background:#000;color:#fff;border-radius:22px;padding:26px 28px}
+.cta2 b{font:700 1.3rem "Bricolage Grotesque",sans-serif}.cta2 span{display:block;color:#a1a1aa;font-size:15px;margin-top:4px}
+.cta2 a{background:#fff;color:#000;border-radius:999px;padding:12px 22px;text-decoration:none;font-weight:600}
+.more{margin-top:56px}.more h2{font-size:1.4rem;margin-bottom:16px}
+@media (max-width:900px){.layout{grid-template-columns:1fr}.toc{display:none}}
 </style>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"How to watch Claude Code and Codex from your Windows notch","description":"See when an AI coding agent is working, needs you or is done, approve Claude Code requests, and track your plan limits without switching windows.","datePublished":"2026-12-01","author":{"@type":"Person","name":"Gopinath R"},"url":"https://islet.loopfound.in/blog/monitor-claude-code-and-codex-on-windows.html"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"How to watch Claude Code and Codex from your Windows notch","description":"See when an AI coding agent is working, needs you or is done, approve Claude Code requests, and track your plan limits without switching windows.","datePublished":"2026-12-01","dateModified":"2026-12-01","author":{"@type":"Person","name":"Gopinath R","url":"https://islet.loopfound.in/about.html"},"image":"https://islet.loopfound.in/og.png","url":"https://islet.loopfound.in/blog/monitor-claude-code-and-codex-on-windows.html"}</script>
 </head>
 <body>
 <header class="top"><div class="sbar">
   <a class="brand" href="../" aria-label="Islet"><img src="../favicon-32.png" alt="" width="22" height="22">Islet</a>
   <nav aria-label="Site"><a href="../features.html">Features</a><a href="../changelog.html">Changelog</a><a href="./" aria-current="page">Blog</a><a href="../about.html">About</a><a class="get" href="../downloads.html">Get Islet</a></nav>
 </div></header>
-<main class="wrap">
-  <article class="post"><div class="pagehead"><p class="eyebrow"><a href="./">Blog</a></p><h1>How to watch Claude Code and Codex from your Windows notch</h1><p class="meta">By Gopinath R · <time datetime="2026-12-01">1 December 2026</time></p></div>
+<main class="bwrap">
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../">Home</a> / <a href="./">Blog</a> / AI coding</nav>
+  <div class="layout">
+    <article class="post">
+      <h1>How to watch Claude Code and Codex from your Windows notch</h1>
+      <p class="dek">See when an AI coding agent is working, needs you or is done, approve Claude Code requests, and track your plan limits without switching windows.</p>
+      <p class="by">By <a href="../about.html">Gopinath R</a>, maker of Islet · Published Dec 1, 2026 · 2 min read</p>
+      <div class="cover big" style="--bg:#101a2e;--fg:#fff" aria-hidden="true"><span class="tab"></span><img src="../apple-touch-icon.png" alt="" width="56" height="56"><small>AI coding</small><b>Claude Code &amp; Codex in the notch</b><i>islet.loopfound.in</i></div>
+      <div class="prose">
 <p>AI coding agents work in the background, then stop and wait for you, often in a terminal you can't see. Islet shows every Claude Code and Codex session at the top of your screen, so you know when one needs you without switching windows.</p>
-<h2>What you see</h2>
+<h2 id="what-you-see">What you see</h2>
 <ul>
 <li><strong>One column for both agents.</strong> Each session shows <em>working</em>, <em>needs you</em> or <em>done</em>.</li>
 <li><strong>The last three actions:</strong> tools it ran, files it edited and its replies.</li>
@@ -54,21 +101,29 @@
 <li><strong>Plan limits as live rings:</strong> your Claude and Codex 5-hour and weekly usage, and when each one resets.</li>
 <li><strong>Context:</strong> how full each session's context window is. Click a session to open its folder.</li>
 </ul>
-<h2>How it works</h2>
+<h2 id="how-it-works">How it works</h2>
 <p>Islet adds small hooks to <code>~/.claude/settings.json</code> and, if you use Codex, <code>~/.codex/hooks.json</code>. Each hook sends the event to a server Islet runs on <code>127.0.0.1</code> only, so nothing leaves your PC. Without hooks, Islet guesses the status from the newest Claude Code transcript.</p>
-<h2>Setting it up</h2>
+<h2 id="setting-it-up">Setting it up</h2>
 <ol>
 <li><a href="../downloads.html">Install Islet</a>.</li>
 <li>Accept the agent hooks on the welcome screen, or later use <strong>Tray → Connect to Claude Code and Codex</strong>.</li>
 <li>Make sure Node.js is on your PATH, because the hooks run with <code>node</code>.</li>
 <li>In Codex, approve Islet's hooks once when it asks, or through <code>/hooks</code>.</li>
 </ol>
-<h2>More for developers</h2>
+<h2 id="more-for-developers">More for developers</h2>
 <p>The Dev panel shows git status for your project and the local dev servers you can open or stop. It also has one-click command snippets and a decoder for copied JSON, JWTs, Base64 and timestamps. The pet codes along while your agent works and asks for you when the agent needs you.</p>
-<p>See <a href="../features.html">every feature</a>.</p>
-<a class="cta2" href="../downloads.html">Download Islet, free</a>
-  </article>
+<p>See <a href="../features.html">every feature</a>.</p></div>
+      <div class="cta2"><div><b>Try Islet on your PC</b><span>Free and open source, for Windows 10 and 11.</span></div><a href="../downloads.html">Download Islet</a></div>
+    </article>
+    <aside class="toc" aria-label="On this page"><b>On this page</b><ol><li><a href="#what-you-see">What you see</a></li><li><a href="#how-it-works">How it works</a></li><li><a href="#setting-it-up">Setting it up</a></li><li><a href="#more-for-developers">More for developers</a></li></ol></aside>
+  </div>
+  <section class="more"><h2>More from the blog</h2><ul class="grid">
+    <li data-cat="Best apps"><a class="card" href="best-dynamic-island-apps-for-windows.html"><div class="cover" style="--bg:#2a1a1f;--fg:#fff" aria-hidden="true"><span class="tab"></span><img src="../apple-touch-icon.png" alt="" width="56" height="56"><small>Best apps</small><b>Best notch apps for Windows</b><i>islet.loopfound.in</i></div><div class="body"><span class="when">Dec 1, 2026 · 3 min read</span><h2>Best Dynamic Island and notch apps for Windows (2026)</h2><p>Islet, NotchPixel, Notchify, Dynamic Edge, Smart Notch, Isle Notch, the Windhawk mod and more: prices, where to get them and who each one suits.</p></div></a></li>
+    <li data-cat="Guides"><a class="card" href="getting-started.html"><div class="cover" style="--bg:#111114;--fg:#fff" aria-hidden="true"><span class="tab"></span><img src="../apple-touch-icon.png" alt="" width="56" height="56"><small>Guides</small><b>Getting started</b><i>islet.loopfound.in</i></div><div class="body"><span class="when">Dec 1, 2026 · 2 min read</span><h2>Getting started with Islet on Windows</h2><p>Install Islet, get past SmartScreen, learn the shortcuts and connect Claude Code and Codex in about five minutes.</p></div></a></li>
+    <li data-cat="Explainers"><a class="card" href="dynamic-island-for-windows.html"><div class="cover" style="--bg:#eef0f6;--fg:#111" aria-hidden="true"><span class="tab"></span><img src="../apple-touch-icon.png" alt="" width="56" height="56"><small>Explainers</small><b>Dynamic Island for Windows</b><i>islet.loopfound.in</i></div><div class="body"><span class="when">Dec 1, 2026 · 2 min read</span><h2>A Dynamic Island for Windows: what it is and how to get one</h2><p>What a Dynamic-Island-style notch does on a Windows PC, what to look for in one, and how Islet handles music, notifications, battery and your agents.</p></div></a></li>
+  </ul></section>
 </main>
+<script>(()=>{const l=[...document.querySelectorAll(".toc a")];const h=l.map(a=>document.getElementById(a.hash.slice(1)));if(!("IntersectionObserver"in window))return;const o=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){l.forEach(a=>a.classList.toggle("on",a.hash==="#"+e.target.id))}})},{rootMargin:"0px 0px -70% 0px"});h.forEach(x=>x&&o.observe(x))})()</script>
 <footer class="foot"><div class="sbar">
   <div class="cols">
     <div><a class="brand" href="../"><img src="../favicon-32.png" alt="" width="22" height="22">Islet</a><p>The notch Windows never had. Free and open source, for Windows 10 and 11.</p></div>

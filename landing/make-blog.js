@@ -1,16 +1,18 @@
-// Builds landing/blog/*.html from the posts below, sharing one head, nav and footer.
+// The blog posts. Builds landing/blog/*.html through blog-render.js.
+// category: Guides | Best apps | AI coding | Explainers; short: the title on the cover art.
 // Run: node make-blog.js (from landing/)   (commit the generated .html files)
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { render } from "./blog-render.js";
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "blog");
-const SITE = "https://islet.loopfound.in";
-const esc = s => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 const posts = [
   {
     slug: "getting-started",
+    category: "Guides",
+    short: "Getting started",
     date: "2026-12-01",
     title: "Getting started with Islet on Windows",
     desc: "Install Islet, get past SmartScreen, learn the shortcuts and connect Claude Code and Codex in about five minutes.",
@@ -39,6 +41,8 @@ const posts = [
   },
   {
     slug: "monitor-claude-code-and-codex-on-windows",
+    category: "AI coding",
+    short: "Claude Code &amp; Codex in the notch",
     date: "2026-12-01",
     title: "How to watch Claude Code and Codex from your Windows notch",
     desc: "See when an AI coding agent is working, needs you or is done, approve Claude Code requests, and track your plan limits without switching windows.",
@@ -67,6 +71,8 @@ const posts = [
   },
   {
     slug: "dynamic-island-for-windows",
+    category: "Explainers",
+    short: "Dynamic Island for Windows",
     date: "2026-12-01",
     title: "A Dynamic Island for Windows: what it is and how to get one",
     desc: "What a Dynamic-Island-style notch does on a Windows PC, what to look for in one, and how Islet handles music, notifications, battery and your agents.",
@@ -91,77 +97,55 @@ const posts = [
 <p>Islet is MIT licensed, with no paid tier. It runs on Windows 10 (1903 or later) and Windows 11. It only goes online to check GitHub for updates and for extras you turn on, such as lyrics, weather and your calendar. See the <a href="../privacy.html">privacy page</a>.</p>
 <p><a href="../downloads.html">Get Islet for Windows</a>.</p>`,
   },
+  {
+    slug: "best-dynamic-island-apps-for-windows",
+    category: "Best apps",
+    short: "Best notch apps for Windows",
+    pin: true,
+    date: "2026-12-01",
+    title: "Best Dynamic Island and notch apps for Windows (2026)",
+    desc: "Islet, NotchPixel, Notchify, Dynamic Edge, Smart Notch, Isle Notch, the Windhawk mod and more: prices, where to get them and who each one suits.",
+    body: `
+<p>Windows has no Dynamic Island built in, but more than a dozen apps now add one. They all put a pill at the top of the screen for music and live status. They differ in price, where you install them from, and what else they do.</p>
+<p class="note">I make Islet, so read this with that in mind. Facts about other apps come from their Microsoft Store listings, GitHub pages and websites, checked in November 2026. Prices are US prices and change often. Spot something out of date? <a href="https://github.com/goprocker/Islet/issues/new">Tell me on GitHub</a>.</p>
+<h2>The short answer</h2>
+<ul>
+<li><strong>For developers:</strong> Islet. It's free and open source, and built around Claude Code, Codex, CI, git and dev servers.</li>
+<li><strong>Free from the Microsoft Store:</strong> Dynamic Edge, Smart Notch or Isle Notch. Each has an optional paid upgrade.</li>
+<li><strong>Paid, with lots of extras:</strong> NotchPixel (game stats strip, mic mute key, phone controller) or Notchify (lyrics, widgets).</li>
+<li><strong>Already use Windhawk:</strong> its free Dynamic Island mod.</li>
+</ul>
+<h2>Notch apps for Windows compared</h2>
+<div class="tbl"><table>
+<thead><tr><th>App</th><th>Price</th><th>Get it from</th><th>Good at</th></tr></thead>
+<tbody>
+<tr><td><strong>Islet</strong></td><td>Free, MIT</td><td>Website, GitHub</td><td>Claude Code and Codex sessions with Allow/Deny, plan limits, git, dev servers, CI; music, notifications, Phone drop</td></tr>
+<tr><td>NotchPixel</td><td>One-time, 7-day trial</td><td>Microsoft Store</td><td>Game FPS strip, one mute key, files to phone, coding agent status, many themes</td></tr>
+<tr><td>Notchify</td><td>$3.49, trial</td><td>Microsoft Store</td><td>Notch or island style, synced lyrics, widgets, file tray</td></tr>
+<tr><td>Dynamic Edge</td><td>Free, $4.99 Plus</td><td>Microsoft Store</td><td>Top island or a blade on the screen edge</td></tr>
+<tr><td>Smart Notch</td><td>Free, $2.99 Pro</td><td>Microsoft Store</td><td>Lyrics, focus timer, camera and mic dots</td></tr>
+<tr><td>Isle Notch</td><td>Free, $2.99 Premium</td><td>Microsoft Store</td><td>Per-app volume mixer, Arm builds</td></tr>
+<tr><td>Windhawk island mod</td><td>Free, MIT</td><td>Windhawk</td><td>Lyrics, hardware monitor, game overlay</td></tr>
+<tr><td>V-Notch</td><td>Free, Apache 2.0</td><td>GitHub</td><td>Lyrics, system stats, a search launcher</td></tr>
+<tr><td>DynamicWin, Nusa, WinIsland</td><td>Free</td><td>GitHub</td><td>Media-first islands with a few extras</td></tr>
+</tbody></table></div>
+<h2>Islet: best for developers</h2>
+<p>Islet shows every Claude Code and Codex session as working, needs you or done, with its last three actions. You can Allow or Deny Claude Code requests from the notch and watch your 5-hour and weekly plan limits as rings. A Dev panel shows git status and local dev servers. Music, notifications, battery, search, clipboard, notes and Phone drop are there too.</p>
+<p><strong>Keep in mind:</strong> it isn't in the Microsoft Store yet and the installer isn't code-signed, so SmartScreen asks you to confirm. It's about 112 MB because it's built on Electron.</p>
+<h2>NotchPixel: the most features, paid</h2>
+<p>A one-time purchase after a 7-day trial. It stands out for gamers and streamers: a slim FPS, CPU and GPU strip in fullscreen games, one key to mute the mic everywhere, and a Twitch and YouTube chat drawer. It also shows coding agent status, without Islet's approvals and plan limits.</p>
+<h2>Free Microsoft Store options</h2>
+<p><strong>Dynamic Edge</strong>, <strong>Smart Notch</strong> and <strong>Isle Notch</strong> are free, install and update through the Store, and sell an optional upgrade. Pick Dynamic Edge to put the island on a side edge, Smart Notch for lyrics and a focus timer, or Isle Notch for a per-app volume mixer.</p>
+<h2>Open-source and GitHub options</h2>
+<p>Islet, V-Notch and the Windhawk mod publish their source code. DynamicWin and Nusa publish installers on GitHub without the source. With any GitHub download, get it from the project's own page, not a mirror.</p>
+<h2>How to choose</h2>
+<ol>
+<li><strong>Do you use AI coding agents?</strong> Islet is built for that.</li>
+<li><strong>Want Store installs and no SmartScreen prompt?</strong> Pick a Microsoft Store app.</li>
+<li><strong>Do you game or stream?</strong> NotchPixel has the overlays.</li>
+<li><strong>Only want the look?</strong> Any free app will do.</li>
+</ol>`,
+  },
 ];
 
-const head = (title, desc, url, extra = "") => `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title>
-<meta name="description" content="${esc(desc)}">
-<link rel="canonical" href="${url}">
-<meta property="og:type" content="article">
-<meta property="og:site_name" content="Islet">
-<meta property="og:title" content="${esc(title)}">
-<meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${url}">
-<meta property="og:image" content="${SITE}/og.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:image" content="${SITE}/og.png">
-<meta name="twitter:card" content="summary_large_image">
-<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../site.css">
-<link rel="stylesheet" href="../chrome.css">
-<style>
-.post{max-width:68ch;padding-bottom:72px}
-.post h2{font-size:1.6rem;margin:40px 0 12px}
-.post p,.post li{color:var(--soft);font-size:1.05rem;line-height:1.65}
-.post p+p{margin-top:14px}.post ul,.post ol{padding-left:1.2em;display:grid;gap:8px}
-.post code,.post kbd{font:.92em ui-monospace,Consolas,monospace;background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
-.post a{color:var(--ink)}
-.meta{color:var(--soft);font-size:15px;margin-top:14px}
-.list{list-style:none;padding:0;display:grid;gap:14px;max-width:760px;padding-bottom:72px}
-.list a{display:block;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;text-decoration:none;color:inherit}
-.list a:hover{border-color:var(--ink)}.list h2{font-size:1.35rem}.list p{color:var(--soft);margin-top:6px}
-.list time{font-size:14px;color:var(--soft)}
-.cta2{display:inline-block;margin-top:36px;background:#000;color:#fff!important;border-radius:999px;padding:12px 22px;text-decoration:none;font-weight:600}
-</style>${extra}
-</head>
-<body>
-<header class="top"><div class="sbar">
-  <a class="brand" href="../" aria-label="Islet"><img src="../favicon-32.png" alt="" width="22" height="22">Islet</a>
-  <nav aria-label="Site"><a href="../features.html">Features</a><a href="../changelog.html">Changelog</a><a href="./" aria-current="page">Blog</a><a href="../about.html">About</a><a class="get" href="../downloads.html">Get Islet</a></nav>
-</div></header>
-<main class="wrap">`;
-
-const foot = `</main>
-<footer class="foot"><div class="sbar">
-  <div class="cols">
-    <div><a class="brand" href="../"><img src="../favicon-32.png" alt="" width="22" height="22">Islet</a><p>The notch Windows never had. Free and open source, for Windows 10 and 11.</p></div>
-    <div><h4>Product</h4><ul><li><a href="../features.html">Features</a></li><li><a href="../downloads.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="./">Blog</a></li></ul></div>
-    <div><h4>Project</h4><ul><li><a href="../about.html">About</a></li><li><a href="https://github.com/goprocker/Islet">GitHub</a></li><li><a href="https://github.com/goprocker/Islet/issues/new">Report a problem</a></li></ul></div>
-    <div><h4>Legal</h4><ul><li><a href="../privacy.html">Privacy</a></li><li><a href="../terms.html">Terms</a></li><li><a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a></li></ul></div>
-  </div>
-  <small>© 2026 Gopinath. A product by <a href="https://www.loopfound.in">LoopFound</a>, free and open source under the <a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a>. Islet is not affiliated with Apple or Microsoft.</small>
-</div></footer>
-</body>
-</html>
-`;
-
-const nice = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
-for (const p of posts) {
-  const url = `${SITE}/blog/${p.slug}.html`;
-  const ld = `\n<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: p.title, description: p.desc, datePublished: p.date, author: { "@type": "Person", name: "Gopinath R" }, url })}</script>`;
-  fs.writeFileSync(path.join(dir, `${p.slug}.html`), head(`${p.title} | Islet`, p.desc, url, ld) +
-    `\n  <article class="post"><div class="pagehead"><p class="eyebrow"><a href="./">Blog</a></p><h1>${p.title}</h1><p class="meta">By Gopinath R · <time datetime="${p.date}">${nice(p.date)}</time></p></div>${p.body}\n<a class="cta2" href="../downloads.html">Download Islet, free</a>\n  </article>\n` + foot);
-}
-const items = posts.map(p => `    <li><a href="${p.slug}.html"><time datetime="${p.date}">${nice(p.date)}</time><h2>${p.title}</h2><p>${p.desc}</p></a></li>`).join("\n");
-fs.writeFileSync(path.join(dir, "index.html"), head("Islet blog: guides for the Windows notch", "Guides and notes on Islet, the free Dynamic-Island-style notch for Windows: setup, AI coding agents, and getting more from the top of your screen.", `${SITE}/blog/`) +
-  `\n  <div class="pagehead"><p class="eyebrow">Blog</p><h1>Notes from the notch.</h1><p>Guides for getting more out of Islet on Windows.</p></div>\n  <ul class="list">\n${items}\n  </ul>\n` + foot);
-console.log(`wrote ${posts.length} posts + index`);
+render(posts, dir);
