@@ -208,7 +208,7 @@ function nextEvent(ics, now = new Date()) {
       if (!start || skip.has(start.getTime())) continue;
     }
     if (start < now) continue;
-    const summary = (get("SUMMARY")?.value || "Event").replace(/\\,/g, ",").replace(/\\n/g, " ");
+    const summary = (get("SUMMARY")?.value || "Event").replace(/\\([,;\\nN])/g, (_, char) => char === "n" || char === "N" ? " " : char);
     if (!best || start < best.start) {
       const link = meetingLink([get("LOCATION"), get("X-GOOGLE-CONFERENCE"), get("URL"), get("DESCRIPTION")].map(p => p?.value || "").join(" "));
       best = { title: summary, start, link };

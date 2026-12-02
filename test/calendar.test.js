@@ -78,3 +78,24 @@ test("WKST decides which weeks an INTERVAL counts", () => {
 test("WKST alone leaves a rule supported", () => {
   assert.strictEqual(nextEvent(rule("20261026T100000Z", "FREQ=WEEKLY;WKST=SU"), new Date("2026-11-02T09:00:00Z")).start, Date.parse("2026-11-02T10:00:00Z"));
 });
+
+test("SUMMARY decodes RFC 5545 TEXT escapes", () => {
+  const event = `BEGIN:VEVENT
+DTSTART:20261028T100000Z
+SUMMARY:Design review\\; Q4 \\\\ budget\\Nnext
+END:VEVENT`;
+
+  assert.strictEqual(
+    nextEvent(event, now).title,
+    "Design review; Q4 \\ budget next"
+  );
+});
+
+test("SUMMARY decodes escaped text in a single pass", () => {
+  const event = `BEGIN:VEVENT
+DTSTART:20261028T100000Z
+SUMMARY:Literal \\\\n
+END:VEVENT`;
+
+  assert.strictEqual(nextEvent(event, now).title, "Literal \\n");
+});
