@@ -75,7 +75,7 @@ pre.t { padding: 3mm 4mm; margin: 1.5mm 0 1.5mm; font-size: 8pt; }
   <p style="color:#6e6e73">Music, Claude Code and Codex activity, notifications, battery and more,<br>in one small black pill at the top of your screen.</p>
   <div class="meta">
     <div><small>MADE BY</small><b>Gopinath</b></div>
-    <div><small>VERSION</small><b>2.6.14</b></div>
+    <div><small>VERSION</small><b>2.6.15</b></div>
     <div><small>PLATFORM</small><b>Windows 10 / 11</b></div>
     <div><small>BUILT WITH</small><b>Electron 45</b></div>
   </div>
@@ -653,9 +653,10 @@ node_modules\electron\dist\electron.exe . --remote-debugging-port=9333</pre>
     <li><b>Pill and pet scenes (2.6.12)</b>: the closed notch is a floating, glossy pill that gives a soft wobble when it reacts, and a custom sprite-sheet pet acts out 28 scenes across it.</li>
     <li><b>Fixes (2.6.13)</b>: a finished timer or Pomodoro phase gives exactly one alert and one plant, and a cancelled one none; Focus DND follows its setting mid-phase; volume mixer actions no longer wait out a 15 s timeout when the helper exits; OBS recording state survives a reload or a dropped connection; Bluetooth ignores replies from a stopped poll after sleep; GitHub alerts again when a known thread gets new activity. Electron is 45.4.1.</li>
     <li><b>Lid awake and fixes (2.6.14)</b>: a <b>Lid awake</b> tile in Quick Settings sets the plugged-in lid action to "Do nothing" so agents keep working with the lid shut, and puts your own setting back when switched off, on quit or after a crash. Zipping a folder with a dot in its name keeps the full name, Title Case keeps apostrophes, and the timestamp decoder ignores numbers outside 2001 to 2286.</li>
+    <li><b>Fixes (2.6.15)</b>: every Quick Settings tile fits in one row again; calendar titles decode their text escapes, so commas, semicolons and line breaks show properly; Islet runs on Electron 45.5.0 with patched minimatch, tar and ws.</li>
     <li><b>Installer wording</b>: assisted per-machine, as <code>package.json</code> configures it (<code>oneClick: false</code>, <code>perMachine: true</code>).</li>
     <li><b>Docs</b>: <code>docs/making-a-pet.md</code> explains the pet format and how a built-in pet is wired in.</li>
-    <li><b>Tests</b>: 411 → 453.</li>
+    <li><b>Tests</b>: 411 → 455.</li>
   </ul>
   <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
 </section>
