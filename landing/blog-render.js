@@ -112,7 +112,7 @@ const foot = `<footer class="foot"><div class="sbar">
     <div><h4>Project</h4><ul><li><a href="../about.html">About</a></li><li><a href="https://github.com/goprocker/Islet">GitHub</a></li><li><a href="https://github.com/goprocker/Islet/issues/new">Report a problem</a></li></ul></div>
     <div><h4>Legal</h4><ul><li><a href="../privacy.html">Privacy</a></li><li><a href="../terms.html">Terms</a></li><li><a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a></li></ul></div>
   </div>
-  <small>© 2026 Gopinath. A product by <a href="https://www.loopfound.in">LoopFound</a>, free and open source under the <a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a>. Islet is not affiliated with Apple or Microsoft.</small>
+  <small>© 2026 Gopinath. A product by <a href="https://www.loopfound.in">LoopFound</a>, free and open source under the <a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a>.</small>
 </div></footer>
 </body>
 </html>
