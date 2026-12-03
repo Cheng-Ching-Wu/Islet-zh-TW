@@ -18,6 +18,9 @@ test("kind spots tests and builds", () => {
 test("result reads counts from common runners", () => {
   assert.deepEqual(build.result("# tests 5\n# pass 5\n# fail 0\n"), { ok: true, passed: 5, failed: 0 });
   assert.deepEqual(build.result("# pass 3\n# fail 2\n"), { ok: false, passed: 3, failed: 2 });
+  // Node 23+ spec reporter
+  assert.deepEqual(build.result("ℹ tests 3\nℹ pass 2\nℹ fail 1"), { ok: false, passed: 2, failed: 1 });
+  assert.deepEqual(build.result("ℹ tests 3\nℹ pass 3\nℹ fail 0"), { ok: true, passed: 3, failed: 0 });
   assert.deepEqual(build.result("test result: ok. 12 passed; 0 failed; 0 ignored"), { ok: true, passed: 12, failed: 0 });
   assert.deepEqual(build.result("Tests:       1 failed, 12 passed, 13 total"), { ok: false, passed: 12, failed: 1 });
   assert.deepEqual(build.result("     Tests  2 failed | 10 passed (12)"), { ok: false, passed: 10, failed: 2 });

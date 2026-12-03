@@ -17,7 +17,7 @@ function kind(command) {
 // of its own, so one that passed must not hide one that failed.
 const COUNTS = [
   // node --test (TAP summary)
-  [/^# pass (\d+)[\s\S]*?^# fail (\d+)/m, m => [+m[1], +m[2]]],
+  [/^(?:#|\u2139) pass (\d+)[\s\S]*?^(?:#|\u2139) fail (\d+)/m, m => [+m[1], +m[2]]],
   // cargo
   [/test result: \w+\. (\d+) passed; (\d+) failed/g, m => [+m[1], +m[2]], true],
   // jest: "Tests:       1 failed, 12 passed, 13 total"
