@@ -80,7 +80,15 @@ function start({ dir, shelf, onFile, lifetime = LIFETIME }) {
       return res.end(page());
     }
     if (!authorized(req, u)) { res.writeHead(401, { "cache-control": "no-store" }); return res.end(); }
-    const files = shelf().map(f => ({ ...f, id: fileId(f.path) }));
+    const files = shelf()
+      .filter(f => {
+        try {
+          return fs.statSync(f.path).isFile();
+        } catch {
+          return false;
+        }
+      })
+      .map(f => ({ ...f, id: fileId(f.path) }));
     if (req.method === "GET" && parts[1] === "list") {
       res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
       return res.end(JSON.stringify(files.map(({ id, name }) => ({ id, name }))));
@@ -104,7 +112,7 @@ function start({ dir, shelf, onFile, lifetime = LIFETIME }) {
       const out = fs.createWriteStream(tmp, { flags: "wx" });
       const fail = code => {
         if (done) return;
-        done = true; req.unpipe(out); out.destroy(); fs.rm(tmp, { force: true }, () => {});
+        done = true; req.unpipe(out); out.destroy(); fs.rm(tmp, { force: true }, () => { });
         if (!res.headersSent && !res.destroyed) { res.writeHead(code); res.end(); }
       };
       req.on("data", c => { size += c.length; if (size > MAX_FILE) { fail(413); req.destroy(); } });
@@ -116,7 +124,7 @@ function start({ dir, shelf, onFile, lifetime = LIFETIME }) {
         done = true;
         let final = p;
         try { final = freePath(dir, path.basename(p)); fs.renameSync(tmp, final); }
-        catch { fs.rm(tmp, { force: true }, () => {}); if (!res.destroyed) { res.writeHead(500); res.end(); } return; }
+        catch { fs.rm(tmp, { force: true }, () => { }); if (!res.destroyed) { res.writeHead(500); res.end(); } return; }
         onFile(final); if (!res.destroyed) { res.writeHead(200); res.end("ok"); }
       });
       out.on("error", () => fail(500));
