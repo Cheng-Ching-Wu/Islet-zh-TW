@@ -7,6 +7,7 @@ const path = require("path");
 // spotify-web.js only needs electron's shell for the login page. Only its first load asks
 // for electron, and a clean checkout may not have it installed, so answer that one request
 // from a made-up cache entry and put everything back afterwards.
+const electronStub = { shell: {} };
 function loadWithoutElectron() {
   const Module = require("module");
   const fake = path.join(__dirname, "fake-electron.js");
@@ -14,7 +15,7 @@ function loadWithoutElectron() {
   Module._resolveFilename = function (request, ...rest) {
     return request === "electron" ? fake : realResolve.call(this, request, ...rest);
   };
-  require.cache[fake] = { id: fake, filename: fake, loaded: true, exports: { shell: {} } };
+  require.cache[fake] = { id: fake, filename: fake, loaded: true, exports: electronStub };
   try { return require("../src/spotify-web"); } finally {
     Module._resolveFilename = realResolve;
     delete require.cache[fake];
@@ -178,4 +179,61 @@ test("revoked refresh clears the session and reports reconnect; transient failur
       assert.strictEqual(fs.existsSync(path.join(dir,"spotify-token.json")),error!=="invalid_grant");
     }
   } finally {global.fetch=original;spotify.disconnect();fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test("tokens are encrypted with safeStorage and a plain file is migrated on load (#350)", async () => {
+  const original = global.fetch, dir = fs.mkdtempSync(path.join(os.tmpdir(), "islet-enc-"));
+  const file = path.join(dir, "spotify-token.json");
+  const spotify = require("../src/spotify-web");
+  // reversible stand-in for DPAPI, so the test can tell whether the plain token is on disk
+  electronStub.safeStorage = {
+    isEncryptionAvailable: () => true,
+    encryptString: s => Buffer.from([...s].reverse().join("")),
+    decryptString: b => [...b.toString()].reverse().join(""),
+  };
+  try {
+    fs.writeFileSync(file, JSON.stringify({ clientId: "c", access: "OLD-ACCESS-TOKEN", refresh: "OLD-REFRESH-TOKEN", expires: Date.now() + 3600e3 }));
+    spotify.init(dir);
+    const raw = fs.readFileSync(file, "utf8");
+    assert.strictEqual(raw.includes("OLD-ACCESS-TOKEN"), false);
+    assert.strictEqual(raw.includes("OLD-REFRESH-TOKEN"), false);
+    assert.strictEqual(spotify.connected(), true);
+  } finally {
+    electronStub.safeStorage = undefined;
+    global.fetch = original;
+    spotify.disconnect();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("an encrypted file loads on the next start, and an undecryptable one is dropped with a reconnect request (#350)", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "islet-enc-"));
+  const file = path.join(dir, "spotify-token.json");
+  const spotify = require("../src/spotify-web");
+  electronStub.safeStorage = {
+    isEncryptionAvailable: () => true,
+    encryptString: s => Buffer.from([...s].reverse().join("")),
+    decryptString: b => [...b.toString()].reverse().join(""),
+  };
+  try {
+    // a session saved by this version
+    const token = { clientId: "c", access: "NEW-ACCESS-TOKEN", refresh: "NEW-REFRESH-TOKEN", expires: Date.now() + 3600e3 };
+    fs.writeFileSync(file, JSON.stringify({ enc: electronStub.safeStorage.encryptString(JSON.stringify(token)).toString("base64") }));
+    spotify.init(dir);
+    assert.strictEqual(spotify.connected(), true);
+    assert.strictEqual(fs.readFileSync(file, "utf8").includes("NEW-REFRESH-TOKEN"), false);
+
+    // a file this machine's key can't open
+    electronStub.safeStorage.decryptString = () => { throw new Error("Error while decrypting the ciphertext"); };
+    fs.writeFileSync(file, JSON.stringify({ enc: "AAAA" }));
+    let asked = 0;
+    spotify.init(dir, () => asked++);
+    assert.strictEqual(spotify.connected(), false);
+    assert.strictEqual(asked, 1);
+    assert.strictEqual(fs.existsSync(file), false);
+  } finally {
+    electronStub.safeStorage = undefined;
+    spotify.disconnect();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -4,7 +4,8 @@ const http = require("http");
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
-const { shell } = require("electron");
+const electron = require("electron");
+const { shell } = electron;
 
 const REDIRECT = "http://127.0.0.1:8888/callback";
 const SCOPES = "user-library-read user-library-modify user-read-playback-state user-read-currently-playing";
@@ -18,9 +19,29 @@ let onReconnect = () => {};
 function init(dir, reconnect = () => {}) {
   onReconnect = reconnect; auth = null;
   file = path.join(dir, "spotify-token.json");
-  try { auth = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
+  let data;
+  try { data = JSON.parse(fs.readFileSync(file, "utf8")); } catch { return; }
+  if (typeof data?.enc !== "string") {
+    auth = data;
+    // a plain file from an older version is encrypted on first load
+    if (auth?.refresh && canEncrypt()) try { save(); } catch {}
+    return;
+  }
+  if (!canEncrypt()) return; // keep the file: it may decrypt once encryption is back
+  try {
+    auth = JSON.parse(electron.safeStorage.decryptString(Buffer.from(data.enc, "base64")));
+  } catch {
+    // made by another user or an old DPAPI key: it can never be read again, so drop it and ask to reconnect
+    auth = null;
+    try { fs.unlinkSync(file); } catch {}
+    onReconnect();
+  }
 }
-const save = () => fs.writeFileSync(file, JSON.stringify(auth));
+// Electron's safeStorage (DPAPI on Windows); without it the file stays plain, as before
+const canEncrypt = () => !!electron.safeStorage?.isEncryptionAvailable?.();
+const save = () => fs.writeFileSync(file, JSON.stringify(canEncrypt()
+  ? { enc: electron.safeStorage.encryptString(JSON.stringify(auth)).toString("base64") }
+  : auth));
 const connected = () => !!auth?.refresh;
 function disconnect() { session++; extrasRun++; currentId = null; liked = false; auth = null; try { fs.unlinkSync(file); } catch {} }
 
