@@ -13,11 +13,16 @@ function score(query, text) {
   if (t.includes(q)) return 60;
   // letters in order, but close together: "chrm" finds Chrome, "wifi" must not find a long unrelated name
   if (q.length < 3) return 0;
-  let i = 0, first = -1;
+  // Keep the latest start for each matched prefix, so a distant earlier match
+  // cannot hide a closer later one. Walk backwards to use each letter only once.
+  const starts = Array(q.length).fill(-1);
   for (let j = 0; j < t.length; j++) {
-    if (t[j] !== q[i]) continue;
-    if (i === 0) first = j;
-    if (++i === q.length) return j - first + 1 <= q.length * 2 ? 40 : 0;
+    for (let i = q.length - 1; i >= 0; i--) {
+      if (t[j] !== q[i]) continue;
+      if (i === 0) starts[i] = j;
+      else if (starts[i - 1] >= 0) starts[i] = starts[i - 1];
+      if (i === q.length - 1 && starts[i] >= 0 && j - starts[i] + 1 <= q.length * 2) return 40;
+    }
   }
   return 0;
 }
@@ -78,6 +83,22 @@ function scanStartMenu(dirs, depth = 3) {
   return appsFromLinks(out);
 }
 
+// The background Start Menu scan never blocks a search keystroke.
+async function scanStartMenuAsync(dirs, depth = 3) {
+  const out = [];
+  const walk = async (dir, left) => {
+    let entries;
+    try { entries = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) { if (left > 0) await walk(full, left - 1); }
+      else if (/\.lnk$/i.test(e.name)) out.push(full);
+    }
+  };
+  for (const dir of dirs) await walk(dir, depth);
+  return appsFromLinks(out);
+}
+
 // File and folder names under the given folders, for searching by name. Skips hidden folders and
 // bulky ones, goes at most `depth` folders down and stops at `max` entries so a huge disk can't stall it.
 const SKIP_DIRS = new Set(["node_modules", "appdata", "$recycle.bin", "__pycache__", "venv", "cache", "temp"]);
@@ -125,4 +146,4 @@ const TOOLS = [
   ["aiPanel", "AI coding", ["claude", "codex", "agent"]], ["devPanel", "Dev", ["git", "ports", "snippets", "jwt", "json", "decode"]],
 ].map(([panel, title, keywords]) => ({ id: "tool:" + panel, title, sub: "Islet tool", keywords, panel }));
 
-module.exports = { scanFiles, withFiles, score, rank, appsFromLinks, appsFromStartApps, scanStartMenu, COMMANDS, TOOLS };
+module.exports = { scanFiles, withFiles, score, rank, appsFromLinks, appsFromStartApps, scanStartMenu, scanStartMenuAsync, COMMANDS, TOOLS };
