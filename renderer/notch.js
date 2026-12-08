@@ -1656,6 +1656,7 @@ function drawAi() {
   }));
 }
 window.bridge.onClaude(() => { if (openPanel === "aiPanel") { drawAi(); drawLimits(); } });
+setInterval(() => { if (openPanel === "aiPanel" && !document.hidden) drawLimits(); }, 30000); // zh-TW fork: ages and the retry countdown stay current
 // plan limits (Codex logs them, Claude's come from its usage endpoint) and tracked usage; at most every 30 s
 let limitsAt = 0;
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -1690,15 +1691,23 @@ async function drawLimits(force) {
   const LBL = { session: tr("5-hour"), week: tr("Weekly") };
   const LIMIT = { session: "Claude 5-hour limit", week: "Claude weekly limit" }, CX_LIMIT = { session: "Codex 5-hour limit, as Codex last reported it", week: "Codex weekly limit, as Codex last reported it" };
   // Claude: plan percentages when the usage call works, otherwise the tokens counted locally
+  // "Updated 5m ago" for numbers that came from an earlier check (Codex logs; Claude's last good answer)
+  const updated = at => tr("Updated {when}", { when: now - at >= 864e5 ? tr("{n}d ago", { n: Math.round((now - at) / 864e5) }) : now - at < 4500 ? tr("now") : tr("{time} ago", { time: ago(now - at) }) });
   const cp = r?.claudePlan, cu = r?.claude;
   if (cp || cu) {
     const rings = ["session", "week"].map(k => {
-      const p = cp?.[k], w = cu?.[k];
-      return p ? ring(LBL[k], p.pct, String(p.pct), p.resetsAt ? tr("{time} left", { time: until(p.resetsAt) }) : tr("used"), tr(LIMIT[k]))
+      const p = cp?.[k], w = cu?.[k], reset = p?.resetsAt && p.resetsAt <= now; // the window rolled over since the last good answer
+      return p ? ring(LBL[k], reset ? 0 : p.pct, String(reset ? 0 : p.pct), reset ? tr("fresh") : p.resetsAt ? tr("{time} left", { time: until(p.resetsAt) }) : tr("used"), tr(LIMIT[k]))
         : ring(LBL[k], null, w ? short(w.tokens) : "—", tr("tokens"), k === "session" ? tr("Claude Code tokens in the last 5 hours, from local transcripts") : tr("Claude Code tokens in the last 7 days, from local transcripts"));
     });
     const s = cu?.session;
-    card("claude", "Claude", cp ? tr("Plan limits") : tr("Tracked locally"), rings, s && cp ? tr("{tokens} tokens · {n} replies in the last 5 h", { tokens: short(s.tokens), n: s.turns }) : "");
+    // rate limited: say so, and when the next try is (the panel redraws every 30 s while open, so this counts down)
+    const limited = r?.claudePlanState === "limited" && r.claudePlanRetryAt ? tr("Rate limited by Anthropic · retrying in {time}", { time: until(Math.max(now + 60000, r.claudePlanRetryAt)) }) : "";
+    const why = limited ? tr("{status}. Showing tokens counted on this PC until it answers.", { status: limited })
+      : r?.claudePlanState === "expired" ? tr("Claude Code's login has expired; open Claude Code to renew it. Showing tokens counted on this PC.")
+      : tr("Plan percentages aren't available right now. Showing tokens counted on this PC.");
+    card("claude", "Claude", cp ? (cp.at && now - cp.at > 2 * 60000 ? updated(cp.at) : tr("Plan limits")) : tr("Tracked locally"), rings,
+      cp ? (limited || (s ? tr("{tokens} tokens · {n} replies in the last 5 h", { tokens: short(s.tokens), n: s.turns }) : "")) : why);
   }
   const cx = r?.codex;
   if (cx) {
@@ -1706,7 +1715,15 @@ async function drawLimits(force) {
       const w = cx[k], fresh = w.resetsAt && w.resetsAt <= now; // the window rolled over since Codex last ran
       return ring(LBL[k], fresh ? 0 : w.pct, String(fresh ? 0 : w.pct), fresh ? tr("fresh") : w.resetsAt ? tr("{time} left", { time: until(w.resetsAt) }) : tr("used"), tr(CX_LIMIT[k]));
     });
-    card("codex", "Codex", cx.at ? tr("Updated {when}", { when: now - cx.at >= 864e5 ? tr("{n}d ago", { n: Math.round((now - cx.at) / 864e5) }) : now - cx.at < 4500 ? tr("now") : tr("{time} ago", { time: ago(now - cx.at) }) }) : tr("Plan limits"), rings);
+    // from chatgpt.com it is the whole plan; from the local logs only this PC's Codex, as of its last reply
+    const cs = r?.codexServerState, retry = r?.codexServerRetryAt;
+    const cxWhy = cx.source === "server" ? ""
+      : cs === "limited" && retry ? tr("{status}. Showing this PC's Codex logs until it answers.", { status: tr("Rate limited by OpenAI · retrying in {time}", { time: until(Math.max(now + 60000, retry)) }) })
+      : cs === "off" ? tr("Only Codex on this PC counts; usage in the ChatGPT app or on other devices isn't included.")
+      : cs === "expired" ? tr("Codex's login has expired; open Codex to renew it. Showing this PC's Codex logs.")
+      : cs === "signedOut" ? tr("Codex isn't signed in with ChatGPT. Showing this PC's Codex logs.")
+      : tr("Couldn't ask chatgpt.com for Codex usage. Showing this PC's Codex logs, which miss usage elsewhere.");
+    card("codex", "Codex", cx.source === "server" ? tr("Plan limits") : cx.at ? updated(cx.at) : tr("Plan limits"), rings, cxWhy);
   }
   $("aiLimits").replaceChildren(...cards);
   $("aiLimits").hidden = !cards.length;

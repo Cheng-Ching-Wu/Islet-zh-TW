@@ -12,7 +12,7 @@ const CHECKS = {
   userName: text, customPet: text,
   displayId: v => v === null || number(v),
   notifications: bool, githubNotify: bool, githubLive: bool, hideInFullscreen: bool, lyrics: bool, dnd: bool, clipboardHistory: bool, volumeHud: bool, focusDnd: bool, universalSearch: bool,
-  idleHide: bool, hideWindowsBanners: bool, screenshotShelf: bool, agentUpdates: bool, codexAlerts: bool, claudeAlerts: bool, powerAnim: bool, pet: bool,
+  idleHide: bool, hideWindowsBanners: bool, screenshotShelf: bool, agentUpdates: bool, codexAlerts: bool, claudeAlerts: bool, codexServerUsage: bool, powerAnim: bool, pet: bool,
   permissionWaitSeconds: v => number(v) && v >= 0 && v <= 24,
   dndFrom: time, dndTo: time, dndSkipUntil: number,
   weatherUnit: v => v === "C" || v === "F",

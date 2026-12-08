@@ -26,6 +26,7 @@ section > .row, section > .hint { background: var(--card); }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 14px; border: 1px solid var(--line); border-top: 0; }
 .row > span:first-child { min-width: 0; }
 .row small { color: var(--muted); font-size: 11.5px; }
+.version { margin: 10px 2px 0; color: var(--muted); font-size: 11.5px; } /* zh-TW fork: Info shows the running version */
 section > h2 + .row { border-top: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; }
 section > .row:last-child, section > .row:has(+ .hint) { border-radius: 0 0 var(--radius) var(--radius); }
 section > h2 + .row:last-child, section > h2 + .row:has(+ .hint) { border-radius: var(--radius); }

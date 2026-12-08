@@ -65,6 +65,7 @@ function drawPet(s) {
   document.getElementById("petName").textContent = s.petName || tr("the cat");
   document.getElementById("petClear").hidden = !s.petName;
   document.getElementById("petDoudou").hidden = s.customPet === "doudou";
+  if (s.version) document.getElementById("appVersion").textContent = tr("Islet-zh-TW version {version}", { version: s.version }); // zh-TW fork
 }
 for (const [id, call] of [["petDoudou", "useDoudou"], ["petPick", "pickPet"], ["petClear", "clearPet"]]) {
   document.getElementById(id).addEventListener("click", async () => {

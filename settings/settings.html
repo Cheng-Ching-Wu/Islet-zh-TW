@@ -91,8 +91,10 @@
     <label class="row"><span>Keep clipboard history (last 5 texts, memory only)</span><input type="checkbox" name="clipboardHistory"></label>
     <label class="row"><span>Put new screenshots (Win+PrtScn, Snipping Tool) on the file shelf</span><input type="checkbox" name="screenshotShelf"></label>
     <label class="row"><span>Tell me when Claude Code or Codex has a new release</span><input type="checkbox" name="agentUpdates"></label>
-    <label class="row"><span>Warn me when Codex passes 80% or 95% of its 5-hour or weekly limit<br><small>Reads the limits Codex saves on this PC every 5 minutes; no network request</small></span><input type="checkbox" name="codexAlerts"></label>
+    <label class="row"><span>Warn me when Codex passes 80% or 95% of its 5-hour or weekly limit<br><small>Checks every 5 minutes, even when the AI panel is closed</small></span><input type="checkbox" name="codexAlerts"></label>
+    <label class="row"><span>Get Codex usage from chatgpt.com<br><small>Uses Codex's login so usage in the ChatGPT app and on other devices counts. Off: only this PC's Codex logs</small></span><input type="checkbox" name="codexServerUsage"></label>
     <label class="row"><span>Warn me when Claude passes 80% or 95% of its 5-hour or weekly limit<br><small>Asks api.anthropic.com every 5 minutes with Claude Code's login, even when the AI panel is closed</small></span><input type="checkbox" name="claudeAlerts"></label>
+    <p class="version" id="appVersion" data-no-i18n></p>
   </section>
 
   <section id="system">

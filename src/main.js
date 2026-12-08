@@ -73,7 +73,7 @@ const mixer = require("./mixer");
 const recording = require("./recording");
 const studio = require("./theme-studio");
 const configPath = () => path.join(app.getPath("userData"), "config.json");
-const DEFAULTS = { language: i18n.DEFAULT_LANG, spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true, codexAlerts: true, claudeAlerts: true };
+const DEFAULTS = { language: i18n.DEFAULT_LANG, spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true, codexAlerts: true, claudeAlerts: true, codexServerUsage: true };
 let config = { ...DEFAULTS };
 // only a missing file is created; one that can't be read or parsed (a hand edit in
 // progress, a half-written save) is left alone and the current settings stay in use.
@@ -427,7 +427,42 @@ async function claudeUsage() {
   }
   return usage.tally(all);
 }
+// zh-TW fork: Codex limits come from chatgpt.com first (the same call Codex makes, with Codex's own login in
+// ~/.codex/auth.json; the token only goes to chatgpt.com and is never refreshed here), so usage from the ChatGPT
+// app, cloud tasks and other PCs counts. At most every 3 min, a 429 doubles the wait (up to 30 min); when the call
+// fails, or codexServerUsage is off, the local session logs below are used as before.
+const PLAN_EVERY = 3 * 60 * 1000, PLAN_BACKOFF_MAX = 30 * 60 * 1000; // the Claude and Codex usage checks
+let cxServer = { at: 0, v: null, wait: PLAN_EVERY, state: "" };
+const jwtExp = tok => { try { return JSON.parse(Buffer.from(tok.split(".")[1], "base64url").toString()).exp * 1000 || 0; } catch { return 0; } };
+async function codexServerUsage() {
+  if (Date.now() - cxServer.at < cxServer.wait) return cxServer.v;
+  cxServer.at = Date.now();
+  let fresh = null, state = "";
+  try {
+    const tk = JSON.parse(await fs.promises.readFile(path.join(os.homedir(), ".codex", "auth.json"), "utf8")).tokens;
+    if (!tk?.access_token) state = "signedOut"; // API-key login or signed out: no ChatGPT plan to ask about
+    else if (jwtExp(tk.access_token) && jwtExp(tk.access_token) < Date.now()) state = "expired";
+    else {
+      const headers = { Authorization: `Bearer ${tk.access_token}`, "User-Agent": "Islet-zh-TW" };
+      if (tk.account_id) headers["ChatGPT-Account-Id"] = tk.account_id;
+      const r = await fetch("https://chatgpt.com/backend-api/wham/usage", { headers, signal: AbortSignal.timeout(8000) });
+      if (r.ok) fresh = usage.codexServerLimits(await r.json());
+      else state = r.status === 429 ? "limited" : "error";
+      if (r.ok && !fresh) state = "error"; // answered, but not in a shape we know
+    }
+  } catch { state = state || "error"; }
+  if (fresh) cxServer.wait = PLAN_EVERY;
+  else if (state === "limited") cxServer.wait = Math.min(PLAN_BACKOFF_MAX, cxServer.wait * 2);
+  cxServer.state = state;
+  cxServer.v = fresh;
+  return fresh;
+}
 async function codexLimits() {
+  if (config.codexServerUsage) { const s = await codexServerUsage().catch(() => null); if (s) return s; }
+  const local = await codexLocalLimits();
+  return local && { ...local, source: "local" };
+}
+async function codexLocalLimits() {
   const root = path.join(os.homedir(), ".codex", "sessions");
   const newest = async dir => (await fs.promises.readdir(dir).catch(() => [])).sort().reverse();
   // sessions/YYYY/MM/DD/rollout-*.jsonl: newest few days, newest log that has limits
@@ -445,21 +480,43 @@ async function codexLimits() {
 }
 // Uses the login Claude Code already keeps; the token only ever goes to api.anthropic.com.
 // Never refreshed here: an expired token just means no percentages until Claude Code renews it.
-let planCache = { at: 0, v: null };
+// zh-TW fork: the usage endpoint rate-limits hard (429), so it is asked at most every 3 min, a 429 doubles the wait
+// (up to 30 min), and a failed check keeps the last good answer (with its time, `at`) instead of dropping to token
+// counts. The last good answer is kept in userData/claude-plan.json, so a restart still shows percentages.
+let planCache = { at: 0, v: null, wait: PLAN_EVERY, good: undefined, state: "" };
+const planFile = () => path.join(app.getPath("userData"), "claude-plan.json");
+function lastGoodPlan() {
+  if (planCache.good === undefined) { try { planCache.good = JSON.parse(fs.readFileSync(planFile(), "utf8")); } catch { planCache.good = null; } }
+  return planCache.good;
+}
 async function claudePlan() {
-  if (Date.now() - planCache.at < 60000) return planCache.v;
+  if (Date.now() - planCache.at < planCache.wait) return planCache.v;
   planCache.at = Date.now();
+  let fresh = null, state = "";
   try {
     const c = JSON.parse(await fs.promises.readFile(path.join(os.homedir(), ".claude", ".credentials.json"), "utf8")).claudeAiOauth;
-    if (!c?.accessToken || (c.expiresAt && c.expiresAt < Date.now())) return (planCache.v = null);
-    const r = await fetch("https://api.anthropic.com/api/oauth/usage", { headers: { Authorization: `Bearer ${c.accessToken}`, "anthropic-beta": "oauth-2025-04-20" }, signal: AbortSignal.timeout(8000) });
-    planCache.v = r.ok ? usage.claudeLimits(await r.json()) : null;
-  } catch { planCache.v = null; }
+    if (!c?.accessToken) return (planCache.v = null); // signed out of Claude Code: nothing to show
+    if (c.expiresAt && c.expiresAt < Date.now()) state = "expired";
+    else {
+      const r = await fetch("https://api.anthropic.com/api/oauth/usage", { headers: { Authorization: `Bearer ${c.accessToken}`, "anthropic-beta": "oauth-2025-04-20" }, signal: AbortSignal.timeout(8000) });
+      if (r.ok) fresh = usage.claudeLimits(await r.json());
+      else state = r.status === 429 ? "limited" : "error";
+    }
+  } catch { state = "error"; }
+  if (fresh) {
+    fresh.at = Date.now();
+    planCache.good = fresh;
+    planCache.wait = PLAN_EVERY;
+    try { fs.writeFileSync(planFile(), JSON.stringify(fresh)); } catch (e) { console.warn("claude plan save", e.message); }
+  } else if (state === "limited") planCache.wait = Math.min(PLAN_BACKOFF_MAX, planCache.wait * 2);
+  planCache.state = state;
+  planCache.v = fresh || lastGoodPlan();
   return planCache.v;
 }
 ipcMain.handle("aiLimits", async () => {
   const [claude, codex, claudePlanNow] = await Promise.all([claudeUsage().catch(() => null), codexLimits().catch(() => null), claudePlan()]);
-  return { claude, codex, claudePlan: claudePlanNow };
+  return { claude, codex, claudePlan: claudePlanNow, claudePlanState: planCache.state, claudePlanRetryAt: planCache.state === "limited" ? planCache.at + planCache.wait : null,
+    codexServerState: config.codexServerUsage ? cxServer.state : "off", codexServerRetryAt: cxServer.state === "limited" ? cxServer.at + cxServer.wait : null };
 });
 // Codex sessions come straight from its hooks (claude-bridge.js)
 function codexSessions() {
@@ -965,7 +1022,7 @@ function openSettings() {
 }
 let calendarState = null;
 function publishCalendar(ev) { calendarState = ev; send("calendar", ev); if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("calendarStatus", ev); }
-const settingsView = () => ({ ...config, calendarState, hooks: bridge.installed(), login: login(), petName: loadPet(config.customPet)?.name || "" });
+const settingsView = () => ({ ...config, version: app.getVersion(), calendarState, hooks: bridge.installed(), login: login(), petName: loadPet(config.customPet)?.name || "" });
 // custom pet: pick a Codex Pets pack (.zip or pet.json) the user downloaded; it is checked and copied into userData/pets
 ipcMain.handle("settings:pickPet", async () => {
   const r = await dialog.showOpenDialog(settingsWin, { title: tr("Choose a pet"), properties: ["openFile"], filters: [{ name: tr("Pet (zip or pet.json)"), extensions: ["zip", "json"] }] });
@@ -1010,7 +1067,7 @@ function saveSettings(v) {
     weatherCity: str(v.weatherCity, 100), weatherUnit: v.weatherUnit === "F" ? "F" : "C",
     calendarIcsUrl: /^(https?|webcal):\/\//i.test(str(v.calendarIcsUrl)) ? str(v.calendarIcsUrl).replace(/^webcal:/i, "https:") : "",
     downloadsFolder: str(v.downloadsFolder, 500), clipboardHistory: !!v.clipboardHistory, volumeHud: !!v.volumeHud, focusDnd: !!v.focusDnd, universalSearch: !!v.universalSearch,
-    screenshotShelf: !!v.screenshotShelf, agentUpdates: !!v.agentUpdates, codexAlerts: v.codexAlerts !== false, claudeAlerts: v.claudeAlerts !== false,
+    screenshotShelf: !!v.screenshotShelf, agentUpdates: !!v.agentUpdates, codexAlerts: v.codexAlerts !== false, claudeAlerts: v.claudeAlerts !== false, codexServerUsage: v.codexServerUsage !== false,
     language: v.language === undefined ? config.language : i18n.normalize(v.language),
   };
   config = next;

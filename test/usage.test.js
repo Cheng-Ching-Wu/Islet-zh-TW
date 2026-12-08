@@ -110,3 +110,24 @@ test("the watcher keeps its state on disk, so a restart doesn't repeat an alert"
   assert.deepStrictEqual(seen, [80]);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+// ---- zh-TW fork: Codex limits from chatgpt.com (usage.codexServerLimits) ----
+const { codexServerLimits } = require("../src/usage");
+test("Codex server usage: windows are told apart by their length, reset_at is epoch seconds", () => {
+  const now = Date.parse("2026-12-08T07:00:00Z");
+  const j = { plan_type: "plus", rate_limit: { allowed: true, limit_reached: false,
+    primary_window: { used_percent: 14, limit_window_seconds: 18000, reset_after_seconds: 3600, reset_at: 1796720400 },
+    secondary_window: { used_percent: 32.4, limit_window_seconds: 604800, reset_after_seconds: 200000, reset_at: 1796916800 } } };
+  assert.deepStrictEqual(codexServerLimits(j, now), {
+    session: { pct: 14, resetsAt: 1796720400000 }, week: { pct: 32, resetsAt: 1796916800000 }, at: now, source: "server" });
+});
+test("Codex server usage: reset_after_seconds stands in for reset_at, and order decides without a length", () => {
+  const now = 1000;
+  const j = { rate_limit: { primary_window: { used_percent: 50, reset_after_seconds: 60 }, secondary_window: { used_percent: 120 } } };
+  assert.deepStrictEqual(codexServerLimits(j, now), { session: { pct: 50, resetsAt: 61000 }, week: { pct: 100, resetsAt: null }, at: now, source: "server" });
+});
+test("Codex server usage: an answer without windows is no answer", () => {
+  assert.strictEqual(codexServerLimits({ rate_limit: null }), null);
+  assert.strictEqual(codexServerLimits({ detail: "Unauthorized" }), null);
+  assert.strictEqual(codexServerLimits(null), null);
+});

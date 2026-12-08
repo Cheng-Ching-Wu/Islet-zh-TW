@@ -5,7 +5,8 @@
 ## 結論
 
 - 在地化修改**沒有新增任何網路請求、遙測、使用者行為追蹤或雲端同步**。
-- 唯一的例外是使用者要求加入的「Claude 用量超標通知」：它讓既有的 `api.anthropic.com` 用量查詢在 AI 面板關閉時也每 5 分鐘執行一次。查詢內容和目的地都與原本相同，只送出 Claude Code 既有的權杖，可在設定中關閉。Codex 的超標通知只讀本機檔案，不連網路。
+- 唯一的例外是使用者要求加入的「Claude 用量超標通知」：它讓既有的 `api.anthropic.com` 用量查詢在 AI 面板關閉時也每 5 分鐘執行一次。查詢內容和目的地都與原本相同，只送出 Claude Code 既有的權杖，可在設定中關閉。
+- 使用者要求加入的「從 chatgpt.com 取得 Codex 用量」（預設開啟）：讀取 `~/.codex/auth.json` 裡 Codex 的 ChatGPT 登入權杖，向 `chatgpt.com/backend-api/wham/usage` 查詢方案用量。這是 Codex 自己查用量時用的網址，但 OpenAI 沒有公開文件，可能改版失效。權杖只送往 chatgpt.com；Islet 不會更新或儲存權杖；查詢最多每 3 分鐘一次，被限流時逐次加倍等待，最長 30 分鐘。關閉後只讀本機紀錄，不連網路。
 - 沒有新增任何 npm 相依套件。`package.json` 的 `dependencies` 與 `devDependencies` 都沒有變動。
 - 沒有移除任何既有功能所需的網路連線。
 - 剪貼簿、筆記、檔案內容不會被本分支傳送到任何外部服務。翻譯完全在本機進行，語系檔隨程式一起打包。
@@ -35,6 +36,7 @@
 | `accounts.spotify.com`、`api.spotify.com` | Spotify 控制 | 只有使用者自行填寫 Client ID 並登入後 | OAuth PKCE 權杖、播放控制指令 |
 | `api.anthropic.com/api/oauth/usage` | 顯示 Claude 方案用量；用量超標通知 | 開啟 AI 面板時；另外，啟用「Claude 用量超標通知」（預設開啟）時每 5 分鐘一次。兩者都需要本機有 Claude Code 登入資訊 | Claude Code 既有的 OAuth 權杖，只送往 api.anthropic.com |
 | `registry.npmjs.org` | 檢查 Claude Code／Codex 等 CLI 是否有新版 | 定期 | 套件名稱 |
+| `chatgpt.com/backend-api/wham/usage`（本分支新增） | 顯示 Codex 方案用量（含其他裝置）；Codex 用量超標通知 | 啟用「從 chatgpt.com 取得 Codex 用量」時：開啟 AI 面板時，以及背景每 5 分鐘一次；最短間隔 3 分鐘 | Codex 既有的 ChatGPT 登入權杖與帳號 ID，只送往 chatgpt.com |
 | 使用者設定的 iCal 網址 | 行事曆 | 有設定 iCal 網址時 | 只有 GET 該網址 |
 | GitHub（經由本機 `gh` CLI） | GitHub 通知、PR／部署狀態 | 已安裝並登入 `gh` 時 | 由 `gh` 自行處理驗證 |
 | GitHub Releases：**Cheng-Ching-Wu/Islet-zh-TW** | 自動更新 | 安裝版啟動時和每 6 小時 | 下載 `latest.yml` 和安裝檔。**本分支已改為指向自己的 repo**，不會下載官方版。 |

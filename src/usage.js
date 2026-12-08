@@ -67,9 +67,24 @@ function tally(turns, now = Date.now()) {
   return r;
 }
 // Claude plan limits from Anthropic's usage endpoint (the numbers Claude Code's /usage shows).
+// zh-TW fork: Codex's own usage answer (chatgpt.com/backend-api/wham/usage, the call Codex makes for its limits),
+// so usage from the ChatGPT app, cloud tasks and other PCs counts too. The windows are primary_window /
+// secondary_window with used_percent, limit_window_seconds and reset_at (epoch s) or reset_after_seconds.
+function codexServerLimits(j, now = Date.now()) {
+  const rl = j?.rate_limit && typeof j.rate_limit === "object" ? j.rate_limit : j;
+  const out = {};
+  [rl?.primary_window, rl?.secondary_window].forEach((w, i) => {
+    if (!w || !Number.isFinite(w.used_percent)) return;
+    const secs = Number(w.limit_window_seconds);
+    const key = Number.isFinite(secs) && secs > 0 ? (secs <= 5 * 3600 ? "session" : "week") : i === 0 ? "session" : "week";
+    const resetsAt = Number.isFinite(w.reset_at) ? w.reset_at * 1000 : Number.isFinite(w.reset_after_seconds) ? now + w.reset_after_seconds * 1000 : null;
+    out[key] = { pct: Math.max(0, Math.min(100, Math.round(w.used_percent))), resetsAt };
+  });
+  return Object.keys(out).length ? { ...out, at: now, source: "server" } : null;
+}
 function claudeLimits(j) {
   const w = x => (x && Number.isFinite(x.utilization) ? { pct: Math.min(100, Math.round(x.utilization)), resetsAt: Date.parse(x.resets_at) || null } : null);
   const out = { session: w(j?.five_hour), week: w(j?.seven_day) };
   return out.session || out.week ? out : null;
 }
-module.exports = { contextOf, short, codexLimits, claudeTurns, tally, claudeLimits };
+module.exports = { contextOf, short, codexLimits, codexServerLimits, claudeTurns, tally, claudeLimits };
