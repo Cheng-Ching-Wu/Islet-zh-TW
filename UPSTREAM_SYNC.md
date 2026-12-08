@@ -48,7 +48,10 @@ npm test
 
 ## 版本號與發行
 
-- 版本號跟隨上游，例如上游 2.6.15 → 本分支 2.6.15。若只是本分支自己修正，可用 `2.6.15-zh.1` 之類的預發行標記；注意 electron-updater 會把預發行版本視為較新的版本。
+- 版本號必須**大於本分支已發行的所有版本**，否則已安裝的使用者收不到自動更新。
+  - 只有本分支自己的修改時，把修訂號加一，例如 2.6.15 → 2.6.16。
+  - 合併上游時，採用上游的版本號；若它不大於本分支最新版，就再把修訂號加一。
+  - **不要用 `2.6.15-zh.1` 這類預發行版號**：在 semver 裡它比 `2.6.15` 還小，而且 electron-updater 預設會忽略預發行版。
 - 發行方式：更新 `package.json` 的 `version` 並提交，然後推送 `vX.Y.Z` 標籤。`.github/workflows/zh-tw-release.yml` 會建置並發佈 `Islet-zh-TW-Setup-x64.exe`、`Islet-zh-TW-Portable-x64.exe`、`SHA256SUMS.txt`、`latest.yml` 和 `.blockmap`。
 - 上游的 `scripts/site-version.js`、`landing/` 和 SignPath 簽章流程都只用於官方網站與官方發行，本分支不使用。
 
