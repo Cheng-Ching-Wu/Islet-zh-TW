@@ -1308,11 +1308,14 @@ $("clipClear").onclick = () => window.bridge.clearClips();
 // ---- notes: sticky notes (zh-TW fork). Any number of notes; the panel edits the picked one and can pin it to
 // the desktop as its own window (src/sticky-windows.js). Each edit is sent immediately; the page flushes on close ----
 let notesDirty = false, stickyItems = [], stickySel = null, delArmed = 0;
-const STICKY_COLORS = { yellow: ["#fef3a0", "Yellow"], green: ["#c8f0c0", "Green"], blue: ["#bfe3ff", "Blue"], pink: ["#ffc9de", "Pink"], purple: ["#dccbff", "Purple"], gray: ["#e4e4e7", "Grey"] };
+// the title-bar colours of a note on the desktop (renderer/sticky.css, after PinNote), in PinNote's order
+const STICKY_COLORS = { yellow: ["#fcec8f", "Yellow"], blue: ["#c2dcf7", "Blue"], green: ["#c3eabb", "Green"], pink: ["#f8c8dc", "Pink"], purple: ["#dccdf7", "Purple"], gray: ["#dededb", "Grey"] };
 // a failed save says so and keeps the text in the box; the next edit (or a click on the message) tries again
 const saveError = (id, r) => { $(id).hidden = r.ok; if (!r.ok) $(id).textContent = tr("Not saved ({error})", { error: r.error }); return r.ok; };
 const stickyNow = () => stickyItems.find(s => s.id === stickySel) || stickyItems[0] || null;
-const stickyTitle = s => (s.text.split(/\r?\n/).map(l => l.trim()).find(Boolean) || tr("Empty note")).slice(0, 40);
+// notes are Markdown: a tab shows the title, else the first line without its # / - [ ] / ** markers
+const stickyLine = l => l.replace(/^\s*(?:#{1,6}\s+|(?:>\s?)+|[-*+]\s+\[[ xX]\]\s+|(?:[-*+]|\d+[.)])\s+)/, "").replace(/(\*\*|__|~~|==|\+\+|`)(.+?)\1/g, "$2").replace(/\\(.)/g, "$1").trim();
+const stickyTitle = s => (s.title?.trim() || s.text.split(/\r?\n/).map(stickyLine).find(l => l && !/^(```|(?:[-*_]\s*){3,}$)/.test(l)) || tr("Empty note")).slice(0, 40);
 function drawStickies() {
   const s = stickyNow(), ta = $("notesText");
   stickySel = s?.id ?? null;

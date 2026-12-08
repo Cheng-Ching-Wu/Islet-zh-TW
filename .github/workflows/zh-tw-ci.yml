@@ -36,6 +36,11 @@ jobs:
         run: npm run i18n:check
       - name: Packaging check
         run: node scripts/check-build-files.js
+      - name: Sticky-note editor bundle matches its source (npm run build:editor)
+        run: |
+          npm run build:editor
+          git diff --exit-code -- renderer/vendor
+        shell: bash
       - name: Tests
         run: npm test
         shell: bash

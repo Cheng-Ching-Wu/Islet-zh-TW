@@ -105,8 +105,15 @@ test("sticky notes: cleaning keeps known colours, sane sizes and unique ids", ()
 });
 test("sticky notes: a new note takes the next colour, and the title is the first line", () => {
   const n = stickies.create([{ color: "yellow" }], "\n  first line\nsecond");
-  assert.strictEqual(n.color, "green");
+  assert.strictEqual(n.color, "blue");
   assert.strictEqual(stickies.title(n), "first line");
+});
+test("sticky notes: a title stays on one line, is capped, and names the note when set", () => {
+  const n = stickies.clean({ id: "abcd1234", title: "Groceries\r\nfor Friday" + "x".repeat(200), text: "milk" });
+  assert.ok(!/[\r\n]/.test(n.title));
+  assert.strictEqual(n.title.length, stickies.TITLE_MAX);
+  assert.strictEqual(stickies.title({ title: "  Plan ", text: "first" }), "Plan");
+  assert.strictEqual(stickies.clean({ id: "abcd1234", text: "old note" }).title, "", "notes from before titles get an empty one");
 });
 test("to-do: items are trimmed, emptied ones dropped, repeats removed, and the list round-trips", () => {
   const d = tmp();
@@ -120,4 +127,25 @@ test("to-do: text and length are capped", () => {
   const out = todos.cleanList(many);
   assert.strictEqual(out.length, todos.MAX);
   assert.strictEqual(out[0].text.length, todos.TEXT_MAX);
+});
+
+// ---- zh-TW fork: sticky notes are Markdown (src/markdown-text.js, renderer/vendor/sticky-editor.js) ----
+const md = require("../src/markdown-text");
+test("sticky notes: Markdown reads as plain text for titles and search", () => {
+  assert.strictEqual(md.plainText("# Plan\n- [ ] **buy** milk\n> quoted `code`\n1. one"), "Plan\nbuy milk\nquoted code\none");
+  assert.strictEqual(md.firstLine("\n\n## Groceries\nmilk"), "Groceries");
+  assert.strictEqual(stickies.title({ title: "", text: "- [x] ==done== thing" }), "done thing");
+});
+test("sticky notes: a load that dropped text is caught, formatting alone is not", () => {
+  assert.strictEqual(md.isLossyLoad("**bold** and _it_\n- item", "bold and it\n\nitem"), false);
+  assert.strictEqual(md.isLossyLoad("a | b\n--|--\n1 | 2", "a | b"), true);
+  assert.strictEqual(md.isLossyLoad("caf&eacute; &amp; tea", "caf&eacute; & tea"), false);
+});
+test("sticky notes: the bundled editor is loaded by the note window and needs no eval", () => {
+  const html = fs.readFileSync(path.join(__dirname, "../renderer/sticky.html"), "utf8");
+  assert.match(html, /<script src="vendor\/sticky-editor\.js"><\/script>\s*<script src="sticky\.js">/);
+  const bundle = fs.readFileSync(path.join(__dirname, "../renderer/vendor/sticky-editor.js"), "utf8");
+  assert.match(bundle, /window\.StickyEditor=/);
+  assert.doesNotMatch(bundle, /\beval\(|new Function\(/, "the page's CSP forbids eval");
+  assert.ok(fs.existsSync(path.join(__dirname, "../renderer/vendor/THIRD-PARTY-NOTICES.txt")), "the bundled packages' licences ship with it");
 });

@@ -7,7 +7,11 @@
 - 在地化修改**沒有新增任何網路請求、遙測、使用者行為追蹤或雲端同步**。
 - 唯一的例外是使用者要求加入的「Claude 用量超標通知」：它讓既有的 `api.anthropic.com` 用量查詢在 AI 面板關閉時也每 5 分鐘執行一次。查詢內容和目的地都與原本相同，只送出 Claude Code 既有的權杖，可在設定中關閉。
 - 使用者要求加入的「從 chatgpt.com 取得 Codex 用量」（預設開啟）：讀取 `~/.codex/auth.json` 裡 Codex 的 ChatGPT 登入權杖，向 `chatgpt.com/backend-api/wham/usage` 查詢方案用量。這是 Codex 自己查用量時用的網址，但 OpenAI 沒有公開文件，可能改版失效。權杖只送往 chatgpt.com；Islet 不會更新或儲存權杖；查詢最多每 3 分鐘一次，被限流時逐次加倍等待，最長 30 分鐘。關閉後只讀本機紀錄，不連網路。
-- 沒有新增任何 npm 相依套件。`package.json` 的 `dependencies` 與 `devDependencies` 都沒有變動。
+- 執行時相依套件（`dependencies`）沒有新增。使用者在 2026-12-08 明確選擇讓桌面便利貼「比照 PinNote，邊打邊排版」，因此新增了**開發用**套件（`devDependencies`）：Tiptap 3（`@tiptap/core`、`@tiptap/pm`、`@tiptap/starter-kit`、`@tiptap/extension-list`、`@tiptap/extension-highlight`、`@tiptap/extensions`、`@tiptap/markdown`）與 `esbuild`。
+  - 它們只用來把便利貼編輯器打包成 `renderer/vendor/sticky-editor.js`（約 550KB）；electron-builder 不會打包 devDependencies，安裝檔只多出這一個檔案。
+  - 打包進去的 36 個套件都是 MIT 授權，授權全文一起附在 `renderer/vendor/THIRD-PARTY-NOTICES.txt`。
+  - CI 會重新打包並比對，打包結果和原始碼不一致時就失敗。
+  - 編輯器不發出任何網路請求，不使用 `eval`，在原本的 CSP（`default-src 'self'`）下執行。
 - 沒有移除任何既有功能所需的網路連線。
 - 剪貼簿、筆記、檔案內容不會被本分支傳送到任何外部服務。翻譯完全在本機進行，語系檔隨程式一起打包。
 - Electron 安全設定維持上游原樣，沒有更動。
@@ -25,6 +29,8 @@
 | 手機傳檔頁面的翻譯 | 翻譯字串以 `JSON.stringify` 注入頁內的 script，並把 `<` 跳脫，避免 `</script>` 截斷。頁面原有的 HMAC 驗證機制沒有變動。 |
 | 防火牆規則改名 | 規則內容相同（入站、僅私人網路設定檔、以程式路徑限定），只改名稱，避免與官方版互相刪除。 |
 | `src/lyrics.js` User-Agent | 只把識別字串改成本分支網址，請求內容不變。 |
+| 桌面便利貼（`src/sticky-windows.js`、`renderer/sticky.*`） | 每張便利貼是獨立的無框視窗，使用 `sticky-preload.js`，同樣透過 `contextBridge`、沒有開放 Node API，並套用與其他視窗相同的 `window-guard`（禁止導覽、禁止開新視窗）。視窗只能讀寫自己那一張便利貼：由主程序依傳送者的 webContents 判斷，不採信視窗送來的 id。 |
+| 便利貼的 Markdown 編輯器（Tiptap） | Markdown 先轉成 HTML，再由 ProseMirror 依固定的 schema 解析；schema 以外的標籤（例如 `<script>`、`<img>`、`<iframe>`）會被捨棄，不會執行。點連結不會在便利貼視窗內導覽；Ctrl+點一下時，主程序只用系統瀏覽器開啟 `https:`、`http:`、`mailto:` 連結，其他協定一律忽略。 |
 | `.github/workflows/zh-tw-*.yml` | `permissions` 最小化：CI 為 `contents: read`，發行為 `contents: write`。action 都固定到 commit SHA，與上游相同。不使用任何第三方 secret。 |
 
 ## 既有的網路請求（上游原有，本分支未變更）

@@ -25,7 +25,7 @@ const crlf = s => s.replace(/\n/g, "\r\n") + "\r\n"; // the repo keeps CRLF
 const rel = f => path.relative(root, f).split(path.sep).join("/");
 const list = dir => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap(e => {
   const p = path.join(root, dir, e.name);
-  if (e.isDirectory()) return e.name === "locales" ? [] : list(path.join(dir, e.name));
+  if (e.isDirectory()) return e.name === "locales" || e.name === "vendor" ? [] : list(path.join(dir, e.name)); // vendor: bundled third-party code (renderer/vendor)
   return [p];
 });
 const files = DIRS.flatMap(list).filter(f => !SKIP_FILES.has(rel(f)));

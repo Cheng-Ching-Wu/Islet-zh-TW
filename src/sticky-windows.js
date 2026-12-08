@@ -3,16 +3,20 @@
 // A note window can only change its own note: the sender's webContents decides which one.
 const path = require("path");
 const stickies = require("./stickies");
+const { plainText } = require("./markdown-text");
 
-const BAR = 34; // a collapsed note is just its title bar
-const BG = { yellow: "#fef3a0", green: "#c8f0c0", blue: "#bfe3ff", pink: "#ffc9de", purple: "#dccbff", gray: "#e4e4e7" };
+const BAR = 32; // a collapsed note is just its title bar
+const MIN = { width: 180, height: 96 };
+// the paper colour behind the page while it loads (the same palette as renderer/sticky.css, after PinNote)
+const BG = { yellow: "#fff7bf", green: "#def5d8", blue: "#dcecfc", pink: "#fce1ec", purple: "#ece3fc", gray: "#eeeeec" };
+const FADED = 0.55; // a note kept on top fades while it is neither focused nor under the pointer
 const DEFAULT_SIZE = { width: 260, height: 240 };
-const WINDOW_KEYS = ["text", "color", "onTop", "collapsed"]; // what a note window may change about itself
+const WINDOW_KEYS = ["title", "text", "color", "onTop", "collapsed"]; // what a note window may change about itself
 
 function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult }) {
   const dir = () => app.getPath("userData");
   let list = null;
-  const wins = new Map(), byWc = new Map(), moveTimers = new Map();
+  const wins = new Map(), byWc = new Map(), moveTimers = new Map(), seen = new Map(); // seen: id -> { focused, hovered }
 
   function all() {
     if (!list) {
@@ -49,19 +53,26 @@ function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult })
   function shape(w, note) {
     const [width] = w.getSize(), height = note.collapsed ? BAR : (note.bounds?.height || DEFAULT_SIZE.height);
     w.setResizable(!note.collapsed);
-    w.setMinimumSize(180, note.collapsed ? BAR : 120);
+    w.setMinimumSize(MIN.width, note.collapsed ? BAR : MIN.height);
     w.setSize(width, height);
   }
+  function fade(id) {
+    const w = wins.get(id), n = find(id), v = seen.get(id);
+    if (w && !w.isDestroyed() && n && v) w.setOpacity(n.onTop && !v.focused && !v.hovered ? FADED : 1);
+  }
+  const isEmpty = n => !n.text.trim() && !n.title.trim();
   function open(note) {
     const b = placeFor(note);
     const w = new BrowserWindow({
-      x: b.x, y: b.y, width: b.width, height: note.collapsed ? BAR : b.height, minWidth: 180, minHeight: note.collapsed ? BAR : 120,
+      x: b.x, y: b.y, width: b.width, height: note.collapsed ? BAR : b.height, minWidth: MIN.width, minHeight: note.collapsed ? BAR : MIN.height,
       frame: false, resizable: !note.collapsed, maximizable: false, minimizable: false, fullscreenable: false,
       alwaysOnTop: note.onTop, skipTaskbar: true, show: false, backgroundColor: BG[note.color], title: tr("Sticky note"),
       webPreferences: { preload: path.join(__dirname, "sticky-preload.js") },
     });
     const id = note.id, wcId = w.webContents.id;
-    wins.set(id, w); byWc.set(wcId, id);
+    wins.set(id, w); byWc.set(wcId, id); seen.set(id, { focused: true, hovered: false });
+    w.on("focus", () => { seen.get(id).focused = true; fade(id); });
+    w.on("blur", () => { seen.get(id).focused = false; fade(id); });
     const page = path.join(__dirname, "..", "renderer", "sticky.html");
     require("./window-guard").guard(w, page); // same navigation / new-window lock as the other windows
     w.loadFile(page);
@@ -82,10 +93,10 @@ function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult })
     w.on("moved", remember); w.on("resized", remember);
     w.on("closed", () => {
       clearTimeout(moveTimers.get(id)); moveTimers.delete(id);
-      wins.delete(id); byWc.delete(wcId);
+      wins.delete(id); byWc.delete(wcId); seen.delete(id);
       if (app.isQuitting) return; // quitting: notes on the desktop come back next time
       const n = find(id);
-      if (n?.onDesktop) n.text.trim() ? update(id, { onDesktop: false }) : remove(id); // closing an empty note throws it away
+      if (n?.onDesktop) isEmpty(n) ? remove(id) : update(id, { onDesktop: false }); // closing an empty note throws it away
     });
     return w;
   }
@@ -96,6 +107,7 @@ function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult })
     if (!w || w.isDestroyed()) return;
     if (!note.onDesktop) return void w.close();
     w.setAlwaysOnTop(note.onTop);
+    fade(note.id);
     w.setBackgroundColor(BG[note.color]);
     shape(w, note);
   }
@@ -143,11 +155,19 @@ function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult })
   const ownPatch = p => Object.fromEntries(Object.entries(p || {}).filter(([k]) => WINDOW_KEYS.includes(k)));
   ipcMain.handle("sticky:get", e => find(mine(e)) || null);
   ipcMain.handle("sticky:update", (e, patch) => mine(e) ? update(mine(e), ownPatch(patch), e.sender.id) : { ok: false, error: "gone" });
-  ipcMain.on("sticky:flush", (e, text) => { e.returnValue = mine(e) ? update(mine(e), { text }, e.sender.id) : { ok: false, error: "gone" }; });
+  ipcMain.on("sticky:flush", (e, patch) => { e.returnValue = mine(e) ? update(mine(e), ownPatch(patch), e.sender.id) : { ok: false, error: "gone" }; });
+  // Ctrl+click on a link in a note: web and mail links open in the system browser, nothing else
+  ipcMain.on("sticky:link", (e, href) => {
+    if (!mine(e) || typeof href !== "string" || href.length > 2048) return;
+    let u; try { u = new URL(href); } catch { return; }
+    if (["https:", "http:", "mailto:"].includes(u.protocol)) require("electron").shell.openExternal(u.href).catch(err => console.warn("sticky link", err.message));
+  });
+  ipcMain.on("sticky:hover", (e, on) => { const id = mine(e), v = id && seen.get(id); if (v) { v.hovered = on === true; fade(id); } });
   ipcMain.on("sticky:action", (e, what) => {
     const id = mine(e);
     if (!id) return;
-    if (what === "close") { const n = find(id); if (n) n.text.trim() ? update(id, { onDesktop: false }) : remove(id); }
+    if (what === "close") { const n = find(id); if (n) isEmpty(n) ? remove(id) : update(id, { onDesktop: false }); }
+    if (what === "delete") remove(id);
     if (what === "new") {
       const w = wins.get(id), [x, y] = w && !w.isDestroyed() ? w.getPosition() : [null, null];
       add("", { onDesktop: true, bounds: x === null ? null : { x: x + 28, y: y + 28, ...DEFAULT_SIZE } });
@@ -158,8 +178,8 @@ function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult })
     all,
     // notes pinned to the desktop come back when Islet starts
     restore: () => { for (const n of all()) if (n.onDesktop) sync(n); },
-    // every non-empty line of every note, for universal search
-    lines: () => all().flatMap(s => s.text.split(/\r?\n/).map(l => l.trim()).filter(Boolean)),
+    // every title and non-empty line of every note, for universal search
+    lines: () => all().flatMap(s => [s.title, ...plainText(s.text).split(/\r?\n/)].map(l => l.trim()).filter(Boolean)),
   };
 }
 

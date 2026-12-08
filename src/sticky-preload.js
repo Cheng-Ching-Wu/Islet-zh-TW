@@ -7,7 +7,9 @@ contextBridge.exposeInMainWorld("sticky", {
   onLang: fn => ipcRenderer.on("lang", (_, d) => fn(d)),
   get: () => ipcRenderer.invoke("sticky:get"),
   update: patch => ipcRenderer.invoke("sticky:update", patch),
-  flush: text => ipcRenderer.sendSync("sticky:flush", text),
-  action: what => ipcRenderer.send("sticky:action", what), // "new" | "close"
+  flush: patch => ipcRenderer.sendSync("sticky:flush", patch), // { title, text } still being saved when the window closes
+  link: href => ipcRenderer.send("sticky:link", href), // Ctrl+click: main opens web and mail links only
+  hover: on => ipcRenderer.send("sticky:hover", on === true), // a note kept on top fades while not in use
+  action: what => ipcRenderer.send("sticky:action", what), // "new" | "close" | "delete"
   onData: fn => ipcRenderer.on("sticky:data", (_, note) => fn(note)),
 });

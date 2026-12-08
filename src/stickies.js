@@ -1,14 +1,15 @@
 // Sticky notes (zh-TW fork): replaces the single quick-notes text with any number of notes, each of which
 // can be pinned to the desktop as its own small window. Kept in userData/stickies.json; local only.
-// A note is { id, text, color, onDesktop, onTop, collapsed, bounds: { x, y, width, height } | null, at }.
+// A note is { id, title, text, color, onDesktop, onTop, collapsed, bounds: { x, y, width, height } | null, at }.
 // The first time, the old userData/notes.txt becomes the first note (the file itself is left alone).
 const fs = require("fs");
 const path = require("path");
 const { loadNotes } = require("./notes");
 const { writeAtomic } = require("./todos");
+const markdownText = require("./markdown-text");
 
-const MAX = 50, TEXT_MAX = 20000;
-const COLORS = ["yellow", "green", "blue", "pink", "purple", "gray"];
+const MAX = 50, TEXT_MAX = 20000, TITLE_MAX = 100;
+const COLORS = ["yellow", "blue", "green", "pink", "purple", "gray"]; // PinNote order
 const file = dir => path.join(dir, "stickies.json");
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
@@ -18,7 +19,7 @@ function cleanBounds(b) {
   const out = { x: n("x"), y: n("y"), width: n("width"), height: n("height") };
   if (!Object.values(out).every(Number.isFinite)) return null;
   out.width = Math.min(1200, Math.max(180, out.width));
-  out.height = Math.min(1200, Math.max(120, out.height));
+  out.height = Math.min(1200, Math.max(96, out.height));
   return out;
 }
 
@@ -26,6 +27,7 @@ function clean(s) {
   if (!s || typeof s !== "object") return null;
   return {
     id: typeof s.id === "string" && /^[a-z0-9]{4,24}$/.test(s.id) ? s.id : newId(),
+    title: typeof s.title === "string" ? s.title.replace(/[\r\n]+/g, " ").slice(0, TITLE_MAX) : "",
     text: typeof s.text === "string" ? s.text.slice(0, TEXT_MAX) : "",
     color: COLORS.includes(s.color) ? s.color : COLORS[0],
     onDesktop: s.onDesktop === true,
@@ -70,7 +72,9 @@ function saveStickies(dir, list) {
   return out;
 }
 
-// the first line, for lists and a collapsed note's title bar
-const title = s => (String(s?.text || "").split(/\r?\n/).map(l => l.trim()).find(Boolean) || "").slice(0, 80);
+// the first line of the text (Markdown, shown as plain text), for a note without a title
+const firstLine = s => markdownText.firstLine(s?.text);
+// what a note is called in lists: its title, else its first line
+const title = s => String(s?.title || "").trim().slice(0, 80) || firstLine(s);
 
-module.exports = { loadStickies, saveStickies, clean, cleanList, create, title, COLORS, MAX, TEXT_MAX };
+module.exports = { loadStickies, saveStickies, clean, cleanList, create, title, firstLine, COLORS, MAX, TEXT_MAX, TITLE_MAX };

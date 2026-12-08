@@ -6,20 +6,40 @@
 <title>Sticky note</title>
 <link rel="stylesheet" href="sticky.css">
 </head>
+<!-- zh-TW fork: one sticky note on the desktop, laid out after PinNote's note window:
+     title | drag space | more (on hover) | keep on top | collapse | close -->
 <body data-color="yellow">
   <header id="bar">
-    <span id="title"></span>
-    <div class="tools">
-      <button id="color" title="Change colour" aria-label="Change colour"><i></i></button>
-      <button id="top" title="Keep on top" aria-label="Keep on top" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
-      <button id="fold" title="Collapse" aria-label="Collapse" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-      <button id="add" title="New note" aria-label="New note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
-      <button id="close" title="Take off desktop" aria-label="Take off desktop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    <input id="title" data-no-i18n maxlength="100" spellcheck="false" autocomplete="off" placeholder="Title" aria-label="Title">
+    <div class="drag"></div>
+    <div class="more hover">
+      <button id="moreBtn" class="ib" title="More" aria-label="More" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
+      <div id="menu" role="menu" hidden>
+        <div class="swatches" id="swatches" role="group" aria-label="Note colour"></div>
+        <hr>
+        <button id="add" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>New note</span></button>
+        <hr>
+        <button id="del" role="menuitem" class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Delete</span></button>
+      </div>
     </div>
+    <button id="top" class="ib" title="Keep on top" aria-label="Keep on top" aria-pressed="true">
+      <svg class="on" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+      <svg class="off" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M15 9.34V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H7.89"/><path d="m2 2 20 20"/><path d="M9 9v1.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h11"/></svg>
+    </button>
+    <button id="fold" class="ib" title="Collapse" aria-label="Collapse" aria-expanded="true">
+      <svg class="minus" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+      <svg class="plus" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+    </button>
+    <button id="close" class="ib" title="Close (the note is kept)" aria-label="Close (the note is kept)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </header>
-  <textarea id="text" maxlength="20000" spellcheck="false" placeholder="Jot something down" aria-label="Note text"></textarea>
   <p id="err" role="alert" hidden></p>
+  <!-- the stored Markdown has something the editor cannot show: read-only until the person decides -->
+  <div id="guard" role="alert" hidden><b>This note has formatting the editor can't show. Editing it here would drop that part.</b><span><button id="copyRaw">Copy the original</button><button id="editAnyway">Edit anyway</button></span></div>
+  <!-- formatted text, stored as Markdown (renderer/vendor/sticky-editor.js, built by scripts/build-editor.js) -->
+  <div id="text" aria-label="Note text"></div>
+  <div id="tools" role="toolbar" aria-label="Formatting"><button class="arrow left" id="toolsLeft" tabindex="-1" title="Scroll left" aria-label="Scroll left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div id="toolsScroll"></div><button class="arrow right" id="toolsRight" tabindex="-1" title="Scroll right" aria-label="Scroll right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
 <script src="../src/i18n.js"></script>
+<script src="vendor/sticky-editor.js"></script>
 <script src="sticky.js"></script>
 </body>
 </html>
