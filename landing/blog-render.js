@@ -101,16 +101,16 @@ const head = (title, desc, url, type, extra = "") => `<!doctype html>
 <body>
 <header class="top"><div class="sbar">
   <a class="brand" href="../" aria-label="Islet"><img src="../favicon-32.png" alt="" width="22" height="22">Islet</a>
-  <nav aria-label="Site"><a href="../features.html">Features</a><a href="../changelog.html">Changelog</a><a href="./" aria-current="page">Blog</a><a href="../about.html">About</a><a class="get" href="../downloads.html">Get Islet</a></nav>
+  <nav aria-label="Site"><a href="../features">Features</a><a href="../changelog">Changelog</a><a href="/blog/" aria-current="page">Blog</a><a href="../about">About</a><a class="get" href="../downloads">Get Islet</a></nav>
 </div></header>
 `;
 
 const foot = `<footer class="foot"><div class="sbar">
   <div class="cols">
     <div><a class="brand" href="../"><img src="../favicon-32.png" alt="" width="22" height="22">Islet</a><p>The notch Windows never had. Free and open source, for Windows 10 and 11.</p></div>
-    <div><h4>Product</h4><ul><li><a href="../features.html">Features</a></li><li><a href="../downloads.html">Download</a></li><li><a href="../changelog.html">Changelog</a></li><li><a href="./">Blog</a></li></ul></div>
-    <div><h4>Project</h4><ul><li><a href="../about.html">About</a></li><li><a href="https://github.com/goprocker/Islet">GitHub</a></li><li><a href="https://github.com/goprocker/Islet/issues/new">Report a problem</a></li></ul></div>
-    <div><h4>Legal</h4><ul><li><a href="../privacy.html">Privacy</a></li><li><a href="../terms.html">Terms</a></li><li><a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a></li></ul></div>
+    <div><h4>Product</h4><ul><li><a href="../features">Features</a></li><li><a href="../downloads">Download</a></li><li><a href="../changelog">Changelog</a></li><li><a href="/blog/">Blog</a></li></ul></div>
+    <div><h4>Project</h4><ul><li><a href="../about">About</a></li><li><a href="https://github.com/goprocker/Islet">GitHub</a></li><li><a href="https://github.com/goprocker/Islet/issues/new">Report a problem</a></li></ul></div>
+    <div><h4>Legal</h4><ul><li><a href="../privacy">Privacy</a></li><li><a href="../terms">Terms</a></li><li><a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a></li></ul></div>
   </div>
   <small>© 2026 Gopinath. A product by <a href="https://www.loopfound.in">LoopFound</a>, free and open source under the <a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a>.</small>
 </div></footer>
@@ -118,7 +118,7 @@ const foot = `<footer class="foot"><div class="sbar">
 </html>
 `;
 
-const card = p => `    <li data-cat="${p.category}"><a class="card" href="${p.slug}.html">${cover(p)}<div class="body"><span class="when">${nice(p.date)} · ${minutes(p.body)} min read</span><h2>${p.title}</h2><p>${p.desc}</p></div></a></li>`;
+const card = p => `    <li data-cat="${p.category}"><a class="card" href="/blog/${p.slug}">${cover(p)}<div class="body"><span class="when">${nice(p.date)} · ${minutes(p.body)} min read</span><h2>${p.title}</h2><p>${p.desc}</p></div></a></li>`;
 
 const TOC_JS = `<script>(()=>{const l=[...document.querySelectorAll(".toc a")];const h=l.map(a=>document.getElementById(a.hash.slice(1)));if(!("IntersectionObserver"in window))return;const o=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){l.forEach(a=>a.classList.toggle("on",a.hash==="#"+e.target.id))}})},{rootMargin:"0px 0px -70% 0px"});h.forEach(x=>x&&o.observe(x))})()</script>`;
 const CHIP_JS = `<script>(()=>{const b=[...document.querySelectorAll(".chips button")];b.forEach(x=>x.onclick=()=>{b.forEach(y=>y.setAttribute("aria-pressed",y===x));const c=x.dataset.cat;document.querySelectorAll(".grid li").forEach(li=>li.hidden=c!=="All"&&li.dataset.cat!==c)})})()</script>`;
@@ -126,21 +126,21 @@ const CHIP_JS = `<script>(()=>{const b=[...document.querySelectorAll(".chips but
 export function render(posts, dir) {
   posts = [...posts].sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || (b.updated || b.date).localeCompare(a.updated || a.date));
   for (const p of posts) {
-    const url = `${SITE}/blog/${p.slug}.html`;
+    const url = `${SITE}/blog/${p.slug}`;
     const toc = [];
     const body = p.body.replace(/<h2>(.*?)<\/h2>/g, (_, t) => { const id = slugify(t); toc.push([id, t]); return `<h2 id="${id}">${t}</h2>`; });
-    const ld = `\n<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: p.title, description: p.desc, datePublished: p.date, dateModified: p.updated || p.date, author: { "@type": "Person", name: "Gopinath R", url: `${SITE}/about.html` }, image: `${SITE}/og.png`, url })}</script>`;
+    const ld = `\n<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: p.title, description: p.desc, datePublished: p.date, dateModified: p.updated || p.date, author: { "@type": "Person", name: "Gopinath R", url: `${SITE}/about` }, image: `${SITE}/og.png`, url })}</script>`;
     const more = posts.filter(q => q !== p).slice(0, 3).map(card).join("\n");
     const html = head(`${p.title} | Islet`, p.desc, url, "article", ld) + `<main class="bwrap">
-  <nav class="crumbs" aria-label="Breadcrumb"><a href="../">Home</a> / <a href="./">Blog</a> / ${p.category}</nav>
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="../">Home</a> / <a href="/blog/">Blog</a> / ${p.category}</nav>
   <div class="layout">
     <article class="post">
       <h1>${p.title}</h1>
       <p class="dek">${p.desc}</p>
-      <p class="by">By <a href="../about.html">Gopinath R</a>, maker of Islet · ${p.updated ? `Updated ${nice(p.updated)} · ` : ""}Published ${nice(p.date)} · ${minutes(p.body)} min read</p>
+      <p class="by">By <a href="../about">Gopinath R</a>, maker of Islet · ${p.updated ? `Updated ${nice(p.updated)} · ` : ""}Published ${nice(p.date)} · ${minutes(p.body)} min read</p>
       ${cover(p, true)}
       <div class="prose">${body}</div>
-      <div class="cta2"><div><b>Try Islet on your PC</b><span>Free and open source, for Windows 10 and 11.</span></div><a href="../downloads.html">Download Islet</a></div>
+      <div class="cta2"><div><b>Try Islet on your PC</b><span>Free and open source, for Windows 10 and 11.</span></div><a href="../downloads">Download Islet</a></div>
     </article>
     <aside class="toc" aria-label="On this page"><b>On this page</b><ol>${toc.map(([id, t]) => `<li><a href="#${id}">${t}</a></li>`).join("")}</ol></aside>
   </div>

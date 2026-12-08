@@ -19,7 +19,7 @@ const posts = [
     body: `
 <p>Islet is a free, open-source notch for Windows 10 (1903 or later) and Windows 11. This guide takes you from download to a working notch, with your AI agents connected.</p>
 <h2>1. Download and install</h2>
-<p>Get the installer from the <a href="../downloads.html">download page</a>. It installs Islet for everyone on the PC, so Windows asks for admin permission once. It also adds a Start menu entry and a firewall rule that lets Phone drop work on private networks.</p>
+<p>Get the installer from the <a href="../downloads">download page</a>. It installs Islet for everyone on the PC, so Windows asks for admin permission once. It also adds a Start menu entry and a firewall rule that lets Phone drop work on private networks.</p>
 <h2>2. If SmartScreen warns you</h2>
 <p>The installer isn't code-signed yet, so SmartScreen may say "unknown publisher". The code is on <a href="https://github.com/goprocker/Islet">GitHub</a> for you to check. Choose <strong>More info</strong>, then <strong>Run anyway</strong>. If Smart App Control blocks it, the installer can't run on that PC, but you can run Islet from source instead.</p>
 <h2>3. The welcome screen</h2>
@@ -60,14 +60,14 @@ const posts = [
 <p>Islet adds small hooks to <code>~/.claude/settings.json</code> and, if you use Codex, <code>~/.codex/hooks.json</code>. Each hook sends the event to a server Islet runs on <code>127.0.0.1</code> only, so nothing leaves your PC. Without hooks, Islet guesses the status from the newest Claude Code transcript.</p>
 <h2>Setting it up</h2>
 <ol>
-<li><a href="../downloads.html">Install Islet</a>.</li>
+<li><a href="../downloads">Install Islet</a>.</li>
 <li>Accept the agent hooks on the welcome screen, or later use <strong>Tray → Connect to Claude Code and Codex</strong>.</li>
 <li>Make sure Node.js is on your PATH, because the hooks run with <code>node</code>.</li>
 <li>In Codex, approve Islet's hooks once when it asks, or through <code>/hooks</code>.</li>
 </ol>
 <h2>More for developers</h2>
 <p>The Dev panel shows git status for your project and the local dev servers you can open or stop. It also has one-click command snippets and a decoder for copied JSON, JWTs, Base64 and timestamps. The pet codes along while your agent works and asks for you when the agent needs you.</p>
-<p>See <a href="../features.html">every feature</a>.</p>`,
+<p>See <a href="../features">every feature</a>.</p>`,
   },
   {
     slug: "dynamic-island-for-windows",
@@ -94,8 +94,8 @@ const posts = [
 <li><strong>Tools:</strong> search with Alt+Space, clipboard history, notes, a file shelf, Phone drop over a QR code, a world clock, a timer and weather.</li>
 </ul>
 <h2>Free and open source</h2>
-<p>Islet is MIT licensed, with no paid tier. It runs on Windows 10 (1903 or later) and Windows 11. It only goes online to check GitHub for updates and for extras you turn on, such as lyrics, weather and your calendar. See the <a href="../privacy.html">privacy page</a>.</p>
-<p><a href="../downloads.html">Get Islet for Windows</a>.</p>`,
+<p>Islet is MIT licensed, with no paid tier. It runs on Windows 10 (1903 or later) and Windows 11. It only goes online to check GitHub for updates and for extras you turn on, such as lyrics, weather and your calendar. See the <a href="../privacy">privacy page</a>.</p>
+<p><a href="../downloads">Get Islet for Windows</a>.</p>`,
   },
   {
     slug: "best-dynamic-island-apps-for-windows",

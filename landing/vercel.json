@@ -4,7 +4,7 @@
   "installCommand": "npm ci --ignore-scripts",
   "buildCommand": "node build.js",
   "outputDirectory": "public",
-  "cleanUrls": false,
+  "cleanUrls": true,
   "redirects": [
     { "source": "/Islet-Setup-2.6.15.exe", "destination": "https://github.com/goprocker/Islet/releases/download/v2.6.15/Islet-Setup-2.6.15.exe", "statusCode": 302 },
     { "source": "/own", "destination": "https://github.com/goprocker/Islet/releases/download/v2.6.15/Islet-Update-2.6.15.exe", "statusCode": 302 },
