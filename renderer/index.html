@@ -33,7 +33,8 @@
     <button id="linksBtn" data-panel="linksPanel" aria-pressed="false" title="Links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Links</span></button>
     <button id="clockBtn" data-panel="clockPanel" aria-pressed="false" title="World clock"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg><span>World clock</span></button>
     <button id="clipBtn" data-panel="clipPanel" aria-pressed="false" title="Clipboard"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg><span>Clipboard</span></button>
-    <button id="notesBtn" data-panel="notesPanel" aria-pressed="false" title="Notes"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v6h6"/></svg><span>Notes</span></button>
+    <button id="notesBtn" data-panel="notesPanel" aria-pressed="false" title="Sticky notes"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v6h6"/></svg><span>Notes</span></button>
+    <button id="todoBtn" data-panel="todoPanel" aria-pressed="false" title="To-do"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg><span>To-do</span></button>
     <button id="timerBtn" data-panel="timerPanel" aria-pressed="false" title="Timer and focus"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg><span>Timer and focus</span></button>
     <button id="shelfBtn" data-panel="shelfPanel" aria-pressed="false" title="File shelf"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg><span>File shelf</span></button>
     <button id="colorBtn" data-panel="colorPanel" aria-pressed="false" title="Colour picker"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg><span>Colour picker</span></button>
@@ -105,9 +106,20 @@
         <ul id="shelfList"></ul>
         <p class="empty" id="shelfEmpty">Drop files here to hold them, then drag them out anywhere.</p>
       </section>
-      <section class="panel" id="notesPanel" hidden aria-label="Quick notes">
-        <header><b>Notes</b><button class="saveErr" id="notesErr" role="alert" title="Click to try again" hidden></button><button class="link" id="notesClear">Clear</button></header>
-        <textarea id="notesText" maxlength="20000" placeholder="Jot something down" spellcheck="false" aria-label="Quick notes"></textarea>
+      <section class="panel" id="notesPanel" hidden aria-label="Sticky notes">
+        <header><b>Sticky notes</b><button class="saveErr" id="notesErr" role="alert" title="Click to try again" hidden></button><button class="link" id="stickyNew">New note</button></header>
+        <ul class="stabs" id="stickyTabs" aria-label="Notes"></ul>
+        <div class="stools" id="stickyTools" hidden>
+          <span class="scolors" id="stickyColors" role="radiogroup" aria-label="Note colour"></span>
+          <button class="link" id="stickyPin">Pin to desktop</button>
+          <button class="link sdel" id="stickyDel">Delete</button>
+        </div>
+        <textarea id="notesText" maxlength="20000" placeholder="Jot something down" spellcheck="false" aria-label="Note text"></textarea>
+      </section>
+      <section class="panel" id="todoPanel" hidden aria-label="To-do">
+        <header><b>To-do</b><span class="dsub" id="todoCount"></span><span class="saveErr" id="todoErr" role="alert" hidden></span><button class="link" id="todoClearDone" hidden>Clear completed</button></header>
+        <form class="ladd" id="todoAdd"><input id="todoText" type="text" maxlength="200" placeholder="Add a task and press Enter" autocomplete="off" spellcheck="false" aria-label="New task"><button class="link">Add</button></form>
+        <ul class="todos" id="todoList" aria-label="Tasks"></ul>
       </section>
       <section class="panel" id="phonePanel" hidden aria-label="Phone drop">
         <header><b>Phone drop</b><span class="dsub">Same Wi-Fi, no app needed</span></header>

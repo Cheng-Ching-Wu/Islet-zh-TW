@@ -18,7 +18,8 @@ const focusLog = require("./focus-log");
 const { clipHistory } = require("./clip-history");
 const { privateCopy } = require("./clipboard-private");
 const clipActions = require("./clip-actions");
-const { loadNotes, saveNotes } = require("./notes");
+const stickyWindows = require("./sticky-windows"); // zh-TW fork: Notes became sticky notes (notes.txt is migrated once)
+const { loadTodos, saveTodos } = require("./todos");
 const windowGuard = require("./window-guard");
 const { projectToOpen } = require("./open-project");
 const universalSearch = require("./search");
@@ -672,14 +673,14 @@ async function pollClipboard() {
 ipcMain.on("copyClip", (_, i) => { const t = clipStore().text(i); if (t !== undefined) { lastClip = t; clipboard.writeText(t).catch(e => console.warn("clipboard", e.message)); } });
 ipcMain.on("pinClip", (_, i) => { clipStore().togglePin(i); sendClips(); });
 // saves answer { ok, value } or { ok: false, error } so the panel can say when an edit wasn't stored
-let notesText = null, snippetsCache = null;
-const notesValue = () => notesText ??= loadNotes(app.getPath("userData"));
+let snippetsCache = null;
 const snippetsValue = () => snippetsCache ??= devTools.loadSnippets(app.getPath("userData"));
-const storeNotes = text => notesText = saveNotes(app.getPath("userData"), text);
 const storeSnippets = list => snippetsCache = devTools.saveSnippets(app.getPath("userData"), list);
 const saveResult = (what, fn) => { try { return { ok: true, value: fn() }; } catch (e) { console.warn(what, e.message); return { ok: false, error: e.code || e.message }; } };
-ipcMain.handle("saveNotes", (_, text) => saveResult("notes", () => storeNotes(text)));
-ipcMain.on("flushNotes", (e, text) => { e.returnValue = saveResult("notes", () => storeNotes(text)); });
+// zh-TW fork: sticky notes (any number; each can be pinned to the desktop) and a to-do list, both local only
+const notes = stickyWindows.register({ app, BrowserWindow, screen, ipcMain, tr, send: (...a) => send(...a), saveResult });
+ipcMain.handle("todosGet", () => loadTodos(app.getPath("userData")));
+ipcMain.handle("todosSave", (_, list) => saveResult("todos", () => saveTodos(app.getPath("userData"), list)));
 // Clipboard Actions: offer and run transforms on the full text of an item (the view is cut to 160 chars)
 ipcMain.handle("clipActions", (_, i) => clipActions.available(clipStore().text(i)));
 ipcMain.handle("runClipAction", async (_, i, id) => {
@@ -718,7 +719,7 @@ const oneLine = s => s.replace(/\s+/g, " ").trim().slice(0, 120);
 ipcMain.handle("search", (_, q) => {
   if (typeof q !== "string" || !q.trim()) { searchResults = new Map(); return []; }
   if (Date.now() - appIndexAt > 600000) refreshApps();
-  const notes = notesValue().split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const noteLines = notes.lines();
   const items = [
     ...appIndex.map(a => ({ id: "app:" + (a.appId || a.file), title: a.name, sub: tr("App"), kind: "app", file: a.file, appId: a.appId })),
     // shown in the display language; the English title stays a keyword, so both find it
@@ -726,7 +727,7 @@ ipcMain.handle("search", (_, q) => {
     ...universalSearch.TOOLS.map(c => ({ ...c, title: tr(c.title), sub: tr(c.sub), keywords: [...c.keywords, c.title], kind: "tool" })),
     ...snippetsValue().map((sn, i) => ({ id: "snip:" + i, title: tr(sn.name), sub: tr("Snippet: copy"), kind: "snip", text: sn.text })),
     ...(config.clipboardHistory ? clipStore().view().map(c => ({ id: "clip:" + c.id, title: oneLine(c.text), sub: tr("Clipboard: copy again"), kind: "clip", text: clipStore().text(c.id) })) : []),
-    ...notes.map((l, i) => ({ id: "note:" + i, title: oneLine(l), sub: tr("Note: copy line"), kind: "note", text: l })),
+    ...noteLines.map((l, i) => ({ id: "note:" + i, title: oneLine(l), sub: tr("Note: copy line"), kind: "note", text: l })),
   ];
   const top = universalSearch.withFiles(universalSearch.rank(q, items, 8), universalSearch.rank(q, fileIndex, 3, 60)); // files must contain what was typed
   searchResults = new Map(top.map(r => [r.id, r]));
@@ -1441,7 +1442,7 @@ app.whenReady().then(() => {
     sendClips();
     if (!welcomePending && config.searchShortcutVersion !== 1) { send("searchDone", tr("Search now uses Ctrl+Alt+Space; Alt+Space stays with Windows.")); config.searchShortcutVersion = 1; saveConfig(); }
     send("devices", btDevices);
-    send("notes", notesValue());
+    send("stickies", notes.all());
     calendar.poll(config.calendarIcsUrl, publishCalendar);
     startWeather();
   });
@@ -1449,6 +1450,7 @@ app.whenReady().then(() => {
   startScreenshots();
   startAgentUpdates();
   startLimitAlerts();
+  notes.restore();
   // GitHub notifications through the gh CLI; quiet when gh isn't installed or signed in
   startGithubServices();
   // Actions runs, PR checks and deployments in the repos the agents work in (#219)

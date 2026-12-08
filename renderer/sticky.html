@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>Sticky note</title>
+<link rel="stylesheet" href="sticky.css">
+</head>
+<body data-color="yellow">
+  <header id="bar">
+    <span id="title"></span>
+    <div class="tools">
+      <button id="color" title="Change colour" aria-label="Change colour"><i></i></button>
+      <button id="top" title="Keep on top" aria-label="Keep on top" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
+      <button id="fold" title="Collapse" aria-label="Collapse" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <button id="add" title="New note" aria-label="New note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+      <button id="close" title="Take off desktop" aria-label="Take off desktop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+  </header>
+  <textarea id="text" maxlength="20000" spellcheck="false" placeholder="Jot something down" aria-label="Note text"></textarea>
+  <p id="err" role="alert" hidden></p>
+<script src="../src/i18n.js"></script>
+<script src="sticky.js"></script>
+</body>
+</html>

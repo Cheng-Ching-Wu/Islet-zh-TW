@@ -1,0 +1,166 @@
+// Sticky notes on the desktop (zh-TW fork). The notes live in stickies.js; this keeps one small frameless
+// window per note that is pinned to the desktop, and answers the notch's Notes panel and the note windows.
+// A note window can only change its own note: the sender's webContents decides which one.
+const path = require("path");
+const stickies = require("./stickies");
+
+const BAR = 34; // a collapsed note is just its title bar
+const BG = { yellow: "#fef3a0", green: "#c8f0c0", blue: "#bfe3ff", pink: "#ffc9de", purple: "#dccbff", gray: "#e4e4e7" };
+const DEFAULT_SIZE = { width: 260, height: 240 };
+const WINDOW_KEYS = ["text", "color", "onTop", "collapsed"]; // what a note window may change about itself
+
+function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult }) {
+  const dir = () => app.getPath("userData");
+  let list = null;
+  const wins = new Map(), byWc = new Map(), moveTimers = new Map();
+
+  function all() {
+    if (!list) {
+      const r = stickies.loadStickies(dir());
+      list = r.list;
+      if (r.error) console.warn("stickies", r.error);
+      if (r.migrated && list.length) saveResult("stickies", () => (list = stickies.saveStickies(dir(), list)));
+    }
+    return list;
+  }
+  const find = id => all().find(s => s.id === id);
+
+  // the notch gets the whole list; each note window its own note (not the one that made the change: it has it)
+  function publish(exceptWc) {
+    send("stickies", all());
+    for (const [id, w] of wins) if (!w.isDestroyed() && w.webContents.id !== exceptWc) w.webContents.send("sticky:data", find(id) || null);
+  }
+  function store(next) {
+    const r = saveResult("stickies", () => (list = stickies.saveStickies(dir(), next)));
+    return r;
+  }
+
+  // ---- windows ----
+  // a remembered spot that is still on a screen, else stacked down from the top right of the main screen
+  function placeFor(note) {
+    const b = note.bounds, onScreen = b && screen.getAllDisplays().some(d => {
+      const a = d.workArea;
+      return b.x < a.x + a.width - 40 && b.x + b.width > a.x + 40 && b.y >= a.y - 10 && b.y < a.y + a.height - 40;
+    });
+    if (onScreen) return b;
+    const a = screen.getPrimaryDisplay().workArea, k = wins.size % 8;
+    return { x: a.x + a.width - DEFAULT_SIZE.width - 24 - k * 28, y: a.y + 90 + k * 28, ...DEFAULT_SIZE };
+  }
+  function shape(w, note) {
+    const [width] = w.getSize(), height = note.collapsed ? BAR : (note.bounds?.height || DEFAULT_SIZE.height);
+    w.setResizable(!note.collapsed);
+    w.setMinimumSize(180, note.collapsed ? BAR : 120);
+    w.setSize(width, height);
+  }
+  function open(note) {
+    const b = placeFor(note);
+    const w = new BrowserWindow({
+      x: b.x, y: b.y, width: b.width, height: note.collapsed ? BAR : b.height, minWidth: 180, minHeight: note.collapsed ? BAR : 120,
+      frame: false, resizable: !note.collapsed, maximizable: false, minimizable: false, fullscreenable: false,
+      alwaysOnTop: note.onTop, skipTaskbar: true, show: false, backgroundColor: BG[note.color], title: tr("Sticky note"),
+      webPreferences: { preload: path.join(__dirname, "sticky-preload.js") },
+    });
+    const id = note.id, wcId = w.webContents.id;
+    wins.set(id, w); byWc.set(wcId, id);
+    const page = path.join(__dirname, "..", "renderer", "sticky.html");
+    require("./window-guard").guard(w, page); // same navigation / new-window lock as the other windows
+    w.loadFile(page);
+    w.once("ready-to-show", () => w.show());
+    w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    w.webContents.on("will-navigate", e => e.preventDefault());
+    // where it was moved or resized to, kept a moment later (a collapsed note keeps its open height)
+    const remember = () => {
+      clearTimeout(moveTimers.get(id));
+      moveTimers.set(id, setTimeout(() => {
+        const n = find(id);
+        if (!n || w.isDestroyed()) return;
+        const [x, y] = w.getPosition(), [width, height] = w.getSize();
+        const next = all().map(s => s.id === id ? { ...s, bounds: { x, y, width, height: n.collapsed ? (n.bounds?.height || DEFAULT_SIZE.height) : height } } : s);
+        if (store(next).ok) send("stickies", all());
+      }, 400));
+    };
+    w.on("moved", remember); w.on("resized", remember);
+    w.on("closed", () => {
+      clearTimeout(moveTimers.get(id)); moveTimers.delete(id);
+      wins.delete(id); byWc.delete(wcId);
+      if (app.isQuitting) return; // quitting: notes on the desktop come back next time
+      const n = find(id);
+      if (n?.onDesktop) n.text.trim() ? update(id, { onDesktop: false }) : remove(id); // closing an empty note throws it away
+    });
+    return w;
+  }
+  // make the window match the note: open, closed, on top, colour, collapsed
+  function sync(note) {
+    const w = wins.get(note.id);
+    if (note.onDesktop && !w) return void open(note);
+    if (!w || w.isDestroyed()) return;
+    if (!note.onDesktop) return void w.close();
+    w.setAlwaysOnTop(note.onTop);
+    w.setBackgroundColor(BG[note.color]);
+    shape(w, note);
+  }
+
+  // ---- changes ----
+  function update(id, patch, fromWc) {
+    const old = find(id);
+    if (!old) return { ok: false, error: "gone" };
+    const keep = {};
+    for (const k of [...WINDOW_KEYS, "onDesktop"]) if (patch && k in patch) keep[k] = patch[k];
+    const note = stickies.clean({ ...old, ...keep, at: "text" in keep ? Date.now() : old.at });
+    const r = store(all().map(s => s.id === id ? note : s));
+    if (!r.ok) return r;
+    sync(find(id));
+    publish(fromWc);
+    return { ok: true, value: find(id) };
+  }
+  function add(text = "", extra = {}) {
+    if (all().length >= stickies.MAX) return { ok: false, error: tr("{n} notes at most", { n: stickies.MAX }) };
+    const note = { ...stickies.create(all(), text), ...extra };
+    const r = store([...all(), note]);
+    if (!r.ok) return r;
+    sync(find(note.id));
+    publish();
+    return { ok: true, value: find(note.id) };
+  }
+  function remove(id) {
+    const w = wins.get(id);
+    const r = store(all().filter(s => s.id !== id));
+    if (!r.ok) return r;
+    if (w && !w.isDestroyed()) { wins.delete(id); w.destroy(); }
+    publish();
+    return { ok: true, value: true };
+  }
+
+  // ---- the notch's Notes panel ----
+  ipcMain.handle("stickiesGet", () => all());
+  ipcMain.handle("stickyNew", () => add());
+  ipcMain.handle("stickyUpdate", (_, id, patch) => update(id, patch));
+  ipcMain.on("stickyFlush", (e, id, text) => { e.returnValue = update(id, { text }); });
+  ipcMain.handle("stickyDelete", (_, id) => remove(id));
+
+  // ---- a note window, about its own note ----
+  const mine = e => byWc.get(e.sender.id);
+  const ownPatch = p => Object.fromEntries(Object.entries(p || {}).filter(([k]) => WINDOW_KEYS.includes(k)));
+  ipcMain.handle("sticky:get", e => find(mine(e)) || null);
+  ipcMain.handle("sticky:update", (e, patch) => mine(e) ? update(mine(e), ownPatch(patch), e.sender.id) : { ok: false, error: "gone" });
+  ipcMain.on("sticky:flush", (e, text) => { e.returnValue = mine(e) ? update(mine(e), { text }, e.sender.id) : { ok: false, error: "gone" }; });
+  ipcMain.on("sticky:action", (e, what) => {
+    const id = mine(e);
+    if (!id) return;
+    if (what === "close") { const n = find(id); if (n) n.text.trim() ? update(id, { onDesktop: false }) : remove(id); }
+    if (what === "new") {
+      const w = wins.get(id), [x, y] = w && !w.isDestroyed() ? w.getPosition() : [null, null];
+      add("", { onDesktop: true, bounds: x === null ? null : { x: x + 28, y: y + 28, ...DEFAULT_SIZE } });
+    }
+  });
+
+  return {
+    all,
+    // notes pinned to the desktop come back when Islet starts
+    restore: () => { for (const n of all()) if (n.onDesktop) sync(n); },
+    // every non-empty line of every note, for universal search
+    lines: () => all().flatMap(s => s.text.split(/\r?\n/).map(l => l.trim()).filter(Boolean)),
+  };
+}
+
+module.exports = { register, BG, BAR };

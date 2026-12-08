@@ -1099,7 +1099,7 @@ function drawHello() {
 
 // ---- tools: one panel at a time, in the tall view with the dock under it ----
 const PANELS = [...document.querySelectorAll(".panel")].map(p => p.id);
-const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => { drawAi(); drawLimits(true); }, devPanel: drawDev };
+const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, notesPanel: openStickies, todoPanel: loadTodos, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => { drawAi(); drawLimits(true); }, devPanel: drawDev };
 let openPanel = null;
 // toggle: a second click on the button that opened it closes it (the dock only switches)
 function showPanel(id, toggle = true) {
@@ -1305,24 +1305,75 @@ window.bridge.onClipboard(list => { clipItems = list; drawClips(); });
 $("clipSearch").oninput = drawClips;
 $("clipClear").onclick = () => window.bridge.clearClips();
 
-// ---- notes: send each edit immediately; synchronously flush before the page closes ----
-let notesSave, notesDirty = false;
-window.bridge.onNotes(t => { if (document.activeElement !== $("notesText")) $("notesText").value = t; });
+// ---- notes: sticky notes (zh-TW fork). Any number of notes; the panel edits the picked one and can pin it to
+// the desktop as its own window (src/sticky-windows.js). Each edit is sent immediately; the page flushes on close ----
+let notesDirty = false, stickyItems = [], stickySel = null, delArmed = 0;
+const STICKY_COLORS = { yellow: ["#fef3a0", "Yellow"], green: ["#c8f0c0", "Green"], blue: ["#bfe3ff", "Blue"], pink: ["#ffc9de", "Pink"], purple: ["#dccbff", "Purple"], gray: ["#e4e4e7", "Grey"] };
 // a failed save says so and keeps the text in the box; the next edit (or a click on the message) tries again
 const saveError = (id, r) => { $(id).hidden = r.ok; if (!r.ok) $(id).textContent = tr("Not saved ({error})", { error: r.error }); return r.ok; };
-async function saveNotesNow() {
-  notesDirty = true;
-  clearTimeout(notesSave);
-  saveError("notesErr", await window.bridge.saveNotes($("notesText").value));
+const stickyNow = () => stickyItems.find(s => s.id === stickySel) || stickyItems[0] || null;
+const stickyTitle = s => (s.text.split(/\r?\n/).map(l => l.trim()).find(Boolean) || tr("Empty note")).slice(0, 40);
+function drawStickies() {
+  const s = stickyNow(), ta = $("notesText");
+  stickySel = s?.id ?? null;
+  $("stickyTabs").replaceChildren(...stickyItems.map(n => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.className = "stab"; b.setAttribute("aria-pressed", n === s); b.title = stickyTitle(n);
+    b.append(Object.assign(document.createElement("i"), { style: `background:${STICKY_COLORS[n.color][0]}` }), Object.assign(document.createElement("span"), { textContent: stickyTitle(n) }));
+    if (n.onDesktop) b.append(Object.assign(document.createElement("small"), { textContent: tr("on desktop") }));
+    b.onclick = () => { stickySel = n.id; delArmed = 0; drawStickies(); ta.focus(); };
+    li.append(b);
+    return li;
+  }));
+  $("stickyTools").hidden = !s;
+  ta.disabled = !s;
+  ta.placeholder = s ? tr("Jot something down") : tr("No notes yet. Click New note to start one.");
+  // never overwrite what is being typed; another note, or the same one edited on the desktop, shows its text
+  if (document.activeElement !== ta || ta.dataset.id !== (s?.id || "")) { ta.value = s?.text || ""; ta.dataset.id = s?.id || ""; }
+  if (!s) return;
+  $("stickyColors").replaceChildren(...Object.entries(STICKY_COLORS).map(([c, [hex, name]]) => {
+    const b = Object.assign(document.createElement("button"), { className: "scolor", title: tr(name) });
+    b.style.background = hex; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", s.color === c); b.setAttribute("aria-label", tr(name));
+    b.onclick = () => saveSticky(s.id, { color: c });
+    return b;
+  }));
+  $("stickyPin").textContent = s.onDesktop ? tr("Take off desktop") : tr("Pin to desktop");
+  $("stickyDel").textContent = delArmed > Date.now() ? tr("Click again to delete") : tr("Delete");
 }
-$("notesText").oninput = () => { notesDirty = true; saveNotesNow(); };
+async function saveSticky(id, patch) { const r = await window.bridge.stickyUpdate(id, patch); saveError("notesErr", r); return r.ok; }
+window.bridge.onStickies(list => { stickyItems = list; drawStickies(); });
+async function saveNotesNow() {
+  const id = $("notesText").dataset.id;
+  if (!id) return;
+  notesDirty = true;
+  if (await saveSticky(id, { text: $("notesText").value })) notesDirty = false;
+}
+$("notesText").oninput = saveNotesNow;
 window.addEventListener("beforeunload", e => {
-  if (!notesDirty) return;
-  const r = window.bridge.flushNotes($("notesText").value);
+  const id = $("notesText").dataset.id;
+  if (!notesDirty || !id) return;
+  const r = window.bridge.stickyFlush(id, $("notesText").value);
   if (!r.ok) { e.preventDefault(); e.returnValue = false; saveError("notesErr", r); }
 });
 $("notesErr").onclick = saveNotesNow;
-$("notesClear").onclick = () => { $("notesText").value = ""; saveNotesNow(); };
+$("stickyNew").onclick = async () => {
+  const r = await window.bridge.stickyNew();
+  if (!saveError("notesErr", r)) return;
+  stickySel = r.value.id; delArmed = 0;
+  if (!stickyItems.some(s => s.id === r.value.id)) stickyItems = [...stickyItems, r.value];
+  drawStickies(); $("notesText").focus();
+};
+$("stickyPin").onclick = () => { const s = stickyNow(); if (s) saveSticky(s.id, { onDesktop: !s.onDesktop }); };
+// deleting takes a second click within 3 s, so a stray click doesn't lose a note
+$("stickyDel").onclick = async () => {
+  const s = stickyNow();
+  if (!s) return;
+  if (delArmed < Date.now()) { delArmed = Date.now() + 3000; drawStickies(); setTimeout(drawStickies, 3100); return; }
+  delArmed = 0;
+  const r = await window.bridge.stickyDelete(s.id);
+  if (saveError("notesErr", r)) stickySel = null;
+};
+async function openStickies() { stickyItems = await window.bridge.stickiesGet(); drawStickies(); }
 
 window.bridge.onShelfNotice(msg => toast({ app: "Shelf", title: msg }));
 let shelfFiles = [];
@@ -1427,6 +1478,82 @@ async function saveLinksNow(next) {
   links = r.value; drawLinks(); return true;
 }
 $("linkAdd").onsubmit = async e => { e.preventDefault(); const url = $("linkUrl").value.trim(); if (!url) return; if (await saveLinksNow([...links, { url }])) $("linkUrl").value = ""; };
+
+// ---- to-do (zh-TW fork): a short local list (src/todos.js). Tick, double-click to edit, drag to reorder;
+// completed tasks fold away under their own heading ----
+let todos = [], todoShowDone = false, todoDrag = null;
+async function loadTodos() { todos = await window.bridge.todosGet(); drawTodos(); }
+// the list changes only once the save is on disk
+async function saveTodosNow(next) {
+  const r = await window.bridge.todosSave(next);
+  if (!saveError("todoErr", r)) return false;
+  todos = r.value; drawTodos(); return true;
+}
+const todoNewId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+function todoEdit(li, t) {
+  const input = Object.assign(document.createElement("input"), { type: "text", value: t.text, maxLength: 200, className: "tedit" });
+  input.setAttribute("aria-label", tr("Edit task"));
+  let done = false;
+  const finish = keep => {
+    if (done) return; done = true;
+    const text = input.value.trim();
+    if (keep && text && text !== t.text) saveTodosNow(todos.map(x => x.id === t.id ? { ...x, text } : x)); else drawTodos();
+  };
+  input.onkeydown = e => { if (e.key === "Enter") finish(true); if (e.key === "Escape") { e.stopPropagation(); finish(false); } };
+  input.onblur = () => finish(true);
+  li.querySelector(".ttext").replaceWith(input);
+  input.focus(); input.select();
+}
+function drawTodos() {
+  const open = todos.filter(t => !t.done), done = todos.filter(t => t.done);
+  $("todoCount").textContent = open.length ? tr("{n} left", { n: open.length }) : todos.length ? tr("All done") : "";
+  $("todoClearDone").hidden = !done.length;
+  const row = t => {
+    const li = document.createElement("li");
+    li.className = "todo" + (t.done ? " done" : ""); li.dataset.id = t.id; li.draggable = !t.done;
+    const box = Object.assign(document.createElement("button"), { className: "tcheck" });
+    box.setAttribute("role", "checkbox"); box.setAttribute("aria-checked", t.done); box.setAttribute("aria-label", t.text);
+    box.onclick = () => saveTodosNow(todos.map(x => x.id === t.id ? { ...x, done: !x.done } : x));
+    const text = Object.assign(document.createElement("span"), { className: "ttext", textContent: t.text, title: tr("Double-click to edit") });
+    text.ondblclick = () => todoEdit(li, t);
+    const x = Object.assign(document.createElement("button"), { className: "lx", textContent: "×", title: tr("Remove") });
+    x.setAttribute("aria-label", tr("Remove {name}", { name: t.text }));
+    x.onclick = () => saveTodosNow(todos.filter(y => y.id !== t.id));
+    // drag an open task onto another to move it there
+    li.ondragstart = e => { todoDrag = t.id; e.dataTransfer.effectAllowed = "move"; li.classList.add("dragging"); };
+    li.ondragend = () => { todoDrag = null; li.classList.remove("dragging"); };
+    li.ondragover = e => { if (todoDrag && !t.done && todoDrag !== t.id) { e.preventDefault(); li.classList.add("over"); } };
+    li.ondragleave = () => li.classList.remove("over");
+    li.ondrop = e => {
+      e.preventDefault(); li.classList.remove("over");
+      const from = todos.findIndex(y => y.id === todoDrag), moving = todos[from];
+      if (!moving || moving.id === t.id) return;
+      const rest = todos.filter(y => y.id !== moving.id), to = rest.findIndex(y => y.id === t.id) + (from < todos.findIndex(y => y.id === t.id) ? 1 : 0);
+      saveTodosNow([...rest.slice(0, to), moving, ...rest.slice(to)]);
+    };
+    li.append(box, text, x);
+    return li;
+  };
+  const items = open.map(row);
+  if (!todos.length) items.push(Object.assign(document.createElement("li"), { className: "tempty", textContent: tr("Nothing to do. Add a task above.") }));
+  if (done.length) {
+    const head = Object.assign(document.createElement("li"), { className: "thead" });
+    const b = Object.assign(document.createElement("button"), { className: "link", textContent: tr("Completed ({n})", { n: done.length }) + (todoShowDone ? " ▾" : " ▸") });
+    b.setAttribute("aria-expanded", todoShowDone);
+    b.onclick = () => { todoShowDone = !todoShowDone; drawTodos(); };
+    head.append(b); items.push(head);
+    if (todoShowDone) items.push(...done.map(row));
+  }
+  $("todoList").replaceChildren(...items);
+}
+$("todoAdd").onsubmit = async e => {
+  e.preventDefault();
+  const text = $("todoText").value.trim();
+  if (!text) return;
+  if (await saveTodosNow([...todos, { id: todoNewId(), text, done: false, at: Date.now() }])) $("todoText").value = "";
+};
+$("todoText").onkeydown = e => { if (e.key === "Escape" && $("todoText").value) { e.stopPropagation(); $("todoText").value = ""; } };
+$("todoClearDone").onclick = () => saveTodosNow(todos.filter(t => !t.done));
 
 // ---- world clock: your time and the cities you add (kept in this window's storage) ----
 const CITIES = { "Chennai": "Asia/Kolkata", "Dubai": "Asia/Dubai", "Singapore": "Asia/Singapore", "Tokyo": "Asia/Tokyo", "Sydney": "Australia/Sydney", "London": "Europe/London", "Berlin": "Europe/Berlin", "New York": "America/New_York", "Chicago": "America/Chicago", "San Francisco": "America/Los_Angeles", "São Paulo": "America/Sao_Paulo" };

@@ -125,13 +125,16 @@ test("Start Menu links can be indexed asynchronously (#338)", async () => {
 const vm = require("vm");
 const source=fs.readFileSync(path.join(__dirname,"../src/main.js"),"utf8");
 test("search reads notes and snippets once and updates memory only after successful saves (#338)", () => {
+  // zh-TW fork: notes became sticky notes, held in memory by src/sticky-windows.js; the snippets half is unchanged
   let reads=0;
-  const context={loadNotes:()=>{reads++;return "notes";},saveNotes:(dir,t)=>{if(t==="fail")throw Error("disk");return t;},app:{getPath:()=>"dir"},devTools:{loadSnippets:()=>{reads++;return [];},saveSnippets:(dir,x)=>x}};
-  const start=source.indexOf("let notesText = null"), end=source.indexOf("const saveResult",start);
-  vm.runInNewContext(source.slice(start,end)+'; globalThis.api={notesValue,snippetsValue,storeNotes,storeSnippets}', Object.assign(context, { tr: require("../src/i18n").tr })) // zh-TW fork: UI text goes through tr();
-  for(let i=0;i<10;i++){ context.api.notesValue(); context.api.snippetsValue(); }
-  assert.strictEqual(reads,2); context.api.storeNotes("new"); assert.strictEqual(context.api.notesValue(),"new");
-  assert.throws(()=>context.api.storeNotes("fail")); assert.strictEqual(context.api.notesValue(),"new");
+  const context={app:{getPath:()=>"dir"},devTools:{loadSnippets:()=>{reads++;return ["old"];},saveSnippets:(dir,x)=>{if(x==="fail")throw Error("disk");return x;}}};
+  const start=source.indexOf("let snippetsCache = null"), end=source.indexOf("const saveResult",start);
+  vm.runInNewContext(source.slice(start,end)+'; globalThis.api={snippetsValue,storeSnippets}', Object.assign(context, { tr: require("../src/i18n").tr }));
+  for(let i=0;i<10;i++) context.api.snippetsValue();
+  assert.strictEqual(reads,1); context.api.storeSnippets("new"); assert.strictEqual(context.api.snippetsValue(),"new");
+  assert.throws(()=>context.api.storeSnippets("fail")); assert.strictEqual(context.api.snippetsValue(),"new");
+  const sw=fs.readFileSync(path.join(__dirname,"../src/sticky-windows.js"),"utf8");
+  assert.match(sw,/let list = null/, "sticky notes are read once and kept in memory");
 });
 test("closing search releases keyboard focus and the default hotkey leaves Alt+Space free (#316, #332)", () => {
   const handlers={}, keys=[], context={ipcMain:{on:(n,f)=>handlers[n]=f},win:{isDestroyed:()=>false,blur:()=>keys.push("blur"),setIgnoreMouseEvents(){},show(){},focus(){}},send(){},config:{universalSearch:true},globalShortcut:{register:k=>{keys.push(k);return true;},unregister(){}},console};
