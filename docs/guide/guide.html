@@ -75,7 +75,7 @@ pre.t { padding: 3mm 4mm; margin: 1.5mm 0 1.5mm; font-size: 8pt; }
   <p style="color:#6e6e73">Music, Claude Code and Codex activity, notifications, battery and more,<br>in one small black pill at the top of your screen.</p>
   <div class="meta">
     <div><small>MADE BY</small><b>Gopinath</b></div>
-    <div><small>VERSION</small><b>2.6.15</b></div>
+    <div><small>VERSION</small><b>2.6.16</b></div>
     <div><small>PLATFORM</small><b>Windows 10 / 11</b></div>
     <div><small>BUILT WITH</small><b>Electron 45</b></div>
   </div>
@@ -164,7 +164,7 @@ pre.t { padding: 3mm 4mm; margin: 1.5mm 0 1.5mm; font-size: 8pt; }
       <li>Timer from the tray, shown as a chip</li></ul></div>
     <div class="card"><h3><span class="d" style="background:#636366"></span>Tools and window</h3><ul>
       <li>Clipboard history: last 5 texts, memory only</li>
-      <li>File shelf: drop files in, drag them out (no duplicates). Holds the newest 12 items; a notice names any items removed to make room. Original files are never deleted. Offline-drive entries are retained.</li>
+      <li>File shelf: drop files in, drag them out (no duplicates)</li>
       <li>Hover to open, click elsewhere to close</li>
       <li>Ctrl+Alt+N: pill, open, hidden; Ctrl+Alt+M: next monitor</li>
       <li><span class="new">NEW</span> Alt+F4 can't close the notch by mistake; use tray &gt; Quit</li>
@@ -593,7 +593,7 @@ node_modules\electron\dist\electron.exe . --remote-debugging-port=9333</pre>
     <li><b>Clipboard decoding</b>: JWT (with expiry), JSON, Unix timestamps, ISO dates, Base64 and URL encoding.</li>
     <li><b>GitHub notifications</b> pop out of the notch through the <code>gh</code> CLI's own sign-in; silent without <code>gh</code>, and <code>"githubNotify": false</code> turns them off.</li>
     <li><b>Focus</b>: a thin progress bar under the pill during a Pomodoro round; build and GitHub pop-ups wait, an agent that needs you still peeks.</li>
-    <li><b>Search and dock</b>: Alt+Space jumps to any tool and copies saved snippets; hovering a dock icon shows its name; with nothing playing, the accent comes from the wallpaper.</li>
+    <li><b>Search and dock</b>: Ctrl+Alt+Space (Alt+Space up to 2.6.15) jumps to any tool and copies saved snippets; hovering a dock icon shows its name; with nothing playing, the accent comes from the wallpaper.</li>
     <li><b>Motion</b>: spring easing on open and close, panels cross-fade, a springy press on dock buttons. Reduced motion turns it all off.</li>
   </ul>
   <h2>Worth knowing</h2>
@@ -657,6 +657,36 @@ node_modules\electron\dist\electron.exe . --remote-debugging-port=9333</pre>
     <li><b>Installer wording</b>: assisted per-machine, as <code>package.json</code> configures it (<code>oneClick: false</code>, <code>perMachine: true</code>).</li>
     <li><b>Docs</b>: <code>docs/making-a-pet.md</code> explains the pet format and how a built-in pet is wired in.</li>
     <li><b>Tests</b>: 411 → 455.</li>
+  </ul>
+  <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
+</section>
+
+<section class="page">
+  <div class="kick">SECTION 14 · 2.6.16</div>
+  <h1>What's new in 2.6.16</h1>
+  <div class="lead">Search gets a new shortcut, private copies stay private, and a round of fixes.</div>
+  <h2>Search and settings</h2>
+  <ul>
+    <li><b>Search moves to Ctrl+Alt+Space</b>, for new and existing users, so Alt+Space goes back to Windows. Close matches later in a name are now found.</li>
+    <li><b>Settings</b> has separate switches for GitHub notifications and live activities, applied without a restart. Text saves as you type and before the window closes.</li>
+  </ul>
+  <h2>Clipboard, shelf and notes</h2>
+  <ul>
+    <li><b>Private copies</b> marked by password managers stay out of clipboard history. Each row has a Pin / Unpin button you can reach by keyboard.</li>
+    <li><b>Shelf</b> holds the newest 12 items and says when older ones are removed; the files stay on disk. Items on a disconnected drive are kept. ZIP includes hidden files and removes a half-made zip after an error.</li>
+    <li><b>Notes</b> are saved as you type and before closing.</li>
+  </ul>
+  <h2>Calendar, weather and Phone drop</h2>
+  <ul>
+    <li><b>Join links</b> stay for 10 minutes after a meeting starts, and calendar errors show in Settings. Weather tooltips show wind units and say when a forecast is cached or stale.</li>
+    <li><b>Phone drop</b> prefers real Wi-Fi or Ethernet over virtual adapters, survives a reload of the same tab, and leaves shelf folders out.</li>
+  </ul>
+  <h2>Coding and safety</h2>
+  <ul>
+    <li><b>Dev, Ports</b> asks for a second click before ending a process, with Cancel.</li>
+    <li><b>Agents</b>: Claude Code's PowerShell activity shows too, and the build and test badge counts Node's spec reporter results.</li>
+    <li><b>Do Not Disturb</b> hides Islet's information pop-ups; low-battery warnings and permission cards still show.</li>
+    <li><b>Spotify</b> sign-in tokens are stored encrypted, and a revoked sign-in asks you to connect again.</li>
   </ul>
   <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
 </section>
