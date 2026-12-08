@@ -1526,6 +1526,15 @@ window.bridge.onBtConnect(e => toast(e.type === "connected"
   ? { quiet: true, id: "bt-" + e.name, app: "Bluetooth", svg: btIcon(e.name), color: "#0a84ff", title: e.name, body: btBody(e.battery), ms: 4000 }
   : { quiet: true, id: "bt-" + e.name, app: "Bluetooth", svg: btIcon(e.name), color: "#636366", title: e.name, body: tr("Disconnected"), ms: 3000 }));
 window.bridge.onBtBattery(d => toast({ quiet: true, id: "bt-" + d.name, app: "Bluetooth", svg: btIcon(d.name), color: "#0a84ff", title: d.name, body: btBody(d.battery), ms: 4000 }));
+// Codex or Claude plan limit passed 80% / 95% (checked in the background, see src/limit-alerts.js); 95% shows even in Do Not Disturb
+window.bridge.onLimitAlert?.(a => {
+  const left = a.resetsAt ? Math.max(0, Math.round((a.resetsAt - Date.now()) / 60000)) : null;
+  const time = left == null ? "" : left >= 1440 ? tr("{d}d {h}h", { d: Math.floor(left / 1440), h: Math.round((left % 1440) / 60) }) : left >= 60 ? tr("{h}h {m}m", { h: Math.floor(left / 60), m: left % 60 }) : tr("{n}m", { n: left });
+  const name = a.agent === "claude" ? "Claude" : "Codex";
+  toast({ quiet: a.level < 95, app: name, svg: NOTE_ICONS.alert, color: a.level >= 95 ? "#d1453b" : "#ff9f0a",
+    title: tr(a.key === "week" ? "{name} weekly limit at {pct}%" : "{name} 5-hour limit at {pct}%", { name, pct: a.pct }),
+    body: time ? tr("Resets in {time}.", { time }) : "", ms: 7000 });
+});
 window.bridge.onAgentUpdate(u => toast({ quiet: true, app: u.name, svg: NOTE_ICONS.update, color: "#6b5bd6", title: tr("{name} {version} is out", { name: u.name, version: u.version }), body: tr("Update with: {command}", { command: u.update }), ms: 7000 }));
 const gb = n => `${(n / 1024 ** 3).toFixed(1)} GB`;
 async function drawSys() {

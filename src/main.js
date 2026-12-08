@@ -29,6 +29,7 @@ const screenshots = require("./screenshots");
 const devices = require("./devices");
 const btConnect = require("./bt-connect");
 const agentUpdates = require("./agent-updates");
+const limitAlerts = require("./limit-alerts");
 const volumeHud = require("./volume-hud");
 const { readShelf } = require("./shelf-file");
 const fileActions = require("./file-actions");
@@ -72,7 +73,7 @@ const mixer = require("./mixer");
 const recording = require("./recording");
 const studio = require("./theme-studio");
 const configPath = () => path.join(app.getPath("userData"), "config.json");
-const DEFAULTS = { language: i18n.DEFAULT_LANG, spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true };
+const DEFAULTS = { language: i18n.DEFAULT_LANG, spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true, codexAlerts: true, claudeAlerts: true };
 let config = { ...DEFAULTS };
 // only a missing file is created; one that can't be read or parsed (a hand edit in
 // progress, a half-written save) is left alone and the current settings stay in use.
@@ -1009,7 +1010,7 @@ function saveSettings(v) {
     weatherCity: str(v.weatherCity, 100), weatherUnit: v.weatherUnit === "F" ? "F" : "C",
     calendarIcsUrl: /^(https?|webcal):\/\//i.test(str(v.calendarIcsUrl)) ? str(v.calendarIcsUrl).replace(/^webcal:/i, "https:") : "",
     downloadsFolder: str(v.downloadsFolder, 500), clipboardHistory: !!v.clipboardHistory, volumeHud: !!v.volumeHud, focusDnd: !!v.focusDnd, universalSearch: !!v.universalSearch,
-    screenshotShelf: !!v.screenshotShelf, agentUpdates: !!v.agentUpdates,
+    screenshotShelf: !!v.screenshotShelf, agentUpdates: !!v.agentUpdates, codexAlerts: v.codexAlerts !== false, claudeAlerts: v.claudeAlerts !== false,
     language: v.language === undefined ? config.language : i18n.normalize(v.language),
   };
   config = next;
@@ -1130,7 +1131,7 @@ function startGithubServices() {
 }
 let applied = null;
 function applyServices() {
-  const now = { ics: config.calendarIcsUrl, wx: [config.weatherCity, config.weatherUnit].join("|"), dl: config.downloadsFolder, shots: config.screenshotShelf, agents: config.agentUpdates, githubNotify: config.githubNotify, githubLive: config.githubLive, focusDnd: config.focusDnd };
+  const now = { ics: config.calendarIcsUrl, wx: [config.weatherCity, config.weatherUnit].join("|"), dl: config.downloadsFolder, shots: config.screenshotShelf, agents: config.agentUpdates, codexAlerts: config.codexAlerts, claudeAlerts: config.claudeAlerts, githubNotify: config.githubNotify, githubLive: config.githubLive, focusDnd: config.focusDnd };
   if (!applied) { applied = now; return; } // first run: started by did-finish-load / startDownloads()
   if (now.githubNotify !== applied.githubNotify || now.githubLive !== applied.githubLive) startGithubServices();
   if (now.ics !== applied.ics) calendar.poll(config.calendarIcsUrl, publishCalendar);
@@ -1138,6 +1139,7 @@ function applyServices() {
   if (now.dl !== applied.dl) startDownloads();
   if (now.shots !== applied.shots) startScreenshots();
   if (now.agents !== applied.agents) startAgentUpdates();
+  if (now.codexAlerts !== applied.codexAlerts || now.claudeAlerts !== applied.claudeAlerts) startLimitAlerts();
   // the Focus DND setting applies to the phase already running (#201); manual/scheduled DND is separate
   if (now.focusDnd !== applied.focusDnd) { focusDnd = pomodoro.wantsDnd(pomo, config.focusDnd && timerEnd > Date.now()); sendDnd(); }
   applied = now;
@@ -1154,6 +1156,22 @@ function startDownloads() {
 function startAgentUpdates() {
   if (!config.agentUpdates) return agentUpdates.stop();
   agentUpdates.start(app.getPath("userData"), u => send("agentUpdate", u));
+}
+// a toast when Codex or Claude passes 80% / 95% of its 5-hour or weekly limit, checked every 5 min even with the panel closed.
+// Codex: its local session logs. Claude: the same api.anthropic.com usage call the AI panel makes (claudePlan), with Claude Code's login.
+const limitWatches = {};
+function startLimitAlerts() {
+  const want = {
+    codex: config.codexAlerts && fs.existsSync(path.join(os.homedir(), ".codex")) && codexLimits,
+    claude: config.claudeAlerts && fs.existsSync(path.join(os.homedir(), ".claude", ".credentials.json")) && claudePlan,
+  };
+  for (const [agent, read] of Object.entries(want)) {
+    limitWatches[agent]?.stop();
+    delete limitWatches[agent];
+    if (!read) continue;
+    limitWatches[agent] = limitAlerts.create(limitAlerts.file(app.getPath("userData"), agent), read, a => send("limitAlert", { agent, ...a }));
+    limitWatches[agent].start();
+  }
 }
 // a new screenshot goes on the shelf, ready to drag into a chat or send with Phone drop
 function startScreenshots() {
@@ -1373,6 +1391,7 @@ app.whenReady().then(() => {
   startDownloads();
   startScreenshots();
   startAgentUpdates();
+  startLimitAlerts();
   // GitHub notifications through the gh CLI; quiet when gh isn't installed or signed in
   startGithubServices();
   // Actions runs, PR checks and deployments in the repos the agents work in (#219)

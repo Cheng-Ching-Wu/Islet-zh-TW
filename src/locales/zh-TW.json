@@ -657,5 +657,12 @@
   "An app": "某個應用程式",
   "System sounds": "系統音效",
   "The response is not an iCalendar feed": "回應內容不是 iCalendar 格式",
-  "Clear (weather)": "晴朗"
+  "Clear (weather)": "晴朗",
+  "Resets in {time}.": "{time}後重置。",
+  "Warn me when Codex passes 80% or 95% of its 5-hour or weekly limit": "Codex 的 5 小時或每週用量超過 80% 或 95% 時通知我",
+  "Reads the limits Codex saves on this PC every 5 minutes; no network request": "每 5 分鐘讀取 Codex 儲存在這台電腦上的用量，不會連線到網路",
+  "{name} weekly limit at {pct}%": "{name} 每週用量已達 {pct}%",
+  "{name} 5-hour limit at {pct}%": "{name} 5 小時用量已達 {pct}%",
+  "Warn me when Claude passes 80% or 95% of its 5-hour or weekly limit": "Claude 的 5 小時或每週用量超過 80% 或 95% 時通知我",
+  "Asks api.anthropic.com every 5 minutes with Claude Code's login, even when the AI panel is closed": "即使 AI 面板沒開，也會每 5 分鐘用 Claude Code 的登入資訊向 api.anthropic.com 查詢"
 }

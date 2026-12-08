@@ -74,6 +74,7 @@ contextBridge.exposeInMainWorld("bridge", {
   onBtConnect: on("btConnect"),
   onBtBattery: on("btBattery"),
   onAgentUpdate: on("agentUpdate"),
+  onLimitAlert: on("limitAlert"),
   onUpdateReady: on("updateReady"),
   onDndSummary: on("dndSummary"),
   copyClip: i => ipcRenderer.send("copyClip", i),

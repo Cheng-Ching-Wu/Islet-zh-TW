@@ -657,5 +657,12 @@
   "An app": "An app",
   "System sounds": "System sounds",
   "The response is not an iCalendar feed": "The response is not an iCalendar feed",
-  "Clear (weather)": "Clear"
+  "Clear (weather)": "Clear",
+  "Resets in {time}.": "Resets in {time}.",
+  "Warn me when Codex passes 80% or 95% of its 5-hour or weekly limit": "Warn me when Codex passes 80% or 95% of its 5-hour or weekly limit",
+  "Reads the limits Codex saves on this PC every 5 minutes; no network request": "Reads the limits Codex saves on this PC every 5 minutes; no network request",
+  "{name} weekly limit at {pct}%": "{name} weekly limit at {pct}%",
+  "{name} 5-hour limit at {pct}%": "{name} 5-hour limit at {pct}%",
+  "Warn me when Claude passes 80% or 95% of its 5-hour or weekly limit": "Warn me when Claude passes 80% or 95% of its 5-hour or weekly limit",
+  "Asks api.anthropic.com every 5 minutes with Claude Code's login, even when the AI panel is closed": "Asks api.anthropic.com every 5 minutes with Claude Code's login, even when the AI panel is closed"
 }

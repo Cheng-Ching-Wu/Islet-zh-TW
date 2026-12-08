@@ -2,7 +2,17 @@
 
 本檔只記錄 Islet-zh-TW 分支自己的變更。上游功能的變更請見 https://github.com/goprocker/Islet/releases 。
 
-## [2.6.15-zh-TW] - 2026-12-08（尚未發行）
+## [未發行]
+
+### 新增
+
+- **Codex 用量超標通知**：即使「AI 程式開發」面板沒開，也會每 5 分鐘讀取一次 Codex 存在本機的方案用量（`~/.codex/sessions`）。5 小時或每週用量第一次超過 80% 和 95% 時，各跳一次通知；95% 的通知在「勿擾模式」下也會顯示。
+  - 每個用量週期的每個門檻只通知一次，重置後重新計算。通知紀錄存在 `codex-limit-alerts.json`，重新啟動也不會重複通知。
+  - 這項功能只讀本機檔案，不連網路。可在「設定」→「資訊」→「Codex 的 5 小時或每週用量超過 80% 或 95% 時通知我」關閉。
+- **Claude 用量超標通知**：規則與 Codex 相同。用量來源是 AI 面板原本就會呼叫的 `api.anthropic.com/api/oauth/usage`，使用本機 Claude Code 的登入資訊；開啟後即使面板沒開，也會每 5 分鐘查詢一次。只有在 `~/.claude/.credentials.json` 存在時才會啟動。可在「設定」→「資訊」→「Claude 的 5 小時或每週用量超過 80% 或 95% 時通知我」關閉。
+- 新增 `src/limit-alerts.js`，測試放在 `test/usage.test.js`。
+
+## [2.6.15-zh-TW] - 2026-12-08
 
 以上游 Islet 2.6.15（commit `5d4516b`）為基礎的第一個繁體中文版。
 

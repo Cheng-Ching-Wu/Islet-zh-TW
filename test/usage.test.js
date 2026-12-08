@@ -38,3 +38,75 @@ test("claude plan limits from the usage endpoint", () => {
   assert.deepStrictEqual([l.session.pct, l.week.pct, l.week.resetsAt], [13, 47, null]);
   assert.strictEqual(claudeLimits({}), null);
 });
+
+// ---- zh-TW fork: plan-limit alerts (src/limit-alerts.js), fed by codexLimits ----
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { decide, create } = require("../src/limit-alerts");
+
+const NOW = Date.parse("2026-12-08T10:00:00Z");
+const H = 3600 * 1000;
+const win = (pct, resetsInH) => ({ pct, resetsAt: NOW + resetsInH * H });
+
+test("below 80% alerts nothing but remembers the window", () => {
+  const d = decide({}, { session: win(42, 3) }, NOW);
+  assert.deepStrictEqual(d.alerts, []);
+  assert.deepStrictEqual(d.state.session, { resetsAt: NOW + 3 * H, level: 0 });
+});
+
+test("passing 80% alerts once, and passing 95% alerts again", () => {
+  let d = decide({}, { session: win(81, 3) }, NOW);
+  assert.deepStrictEqual(d.alerts.map(a => [a.key, a.level, a.pct]), [["session", 80, 81]]);
+  d = decide(d.state, { session: win(88, 3) }, NOW);
+  assert.deepStrictEqual(d.alerts, []);
+  d = decide(d.state, { session: win(96, 3) }, NOW);
+  assert.deepStrictEqual(d.alerts.map(a => a.level), [95]);
+  d = decide(d.state, { session: win(99, 3) }, NOW);
+  assert.deepStrictEqual(d.alerts, []);
+});
+
+test("jumping straight past 95% gives one alert, not two", () => {
+  const d = decide({}, { week: win(97, 50) }, NOW);
+  assert.deepStrictEqual(d.alerts.map(a => [a.key, a.level]), [["week", 95]]);
+});
+
+test("a new window alerts again; a slightly drifting resetsAt is the same window", () => {
+  let d = decide({}, { session: win(85, 3) }, NOW);
+  d = decide(d.state, { session: { pct: 86, resetsAt: NOW + 3 * H + 60000 } }, NOW);
+  assert.deepStrictEqual(d.alerts, [], "a minute of drift is the same window");
+  d = decide(d.state, { session: win(82, 8) }, NOW);
+  assert.deepStrictEqual(d.alerts.map(a => a.level), [80], "a later reset time is a new window");
+});
+
+test("a window that already reset is ignored as stale", () => {
+  const d = decide({}, { session: { pct: 99, resetsAt: NOW - 1000 } }, NOW);
+  assert.deepStrictEqual(d.alerts, []);
+  assert.strictEqual(d.state.session, undefined);
+});
+
+test("without resetsAt, a drop below the last level starts a new window", () => {
+  let d = decide({}, { week: { pct: 90, resetsAt: null } }, NOW);
+  assert.strictEqual(d.alerts.length, 1);
+  d = decide(d.state, { week: { pct: 91, resetsAt: null } }, NOW);
+  assert.strictEqual(d.alerts.length, 0);
+  d = decide(d.state, { week: { pct: 10, resetsAt: null } }, NOW);
+  d = decide(d.state, { week: { pct: 83, resetsAt: null } }, NOW);
+  assert.strictEqual(d.alerts.length, 1);
+});
+
+test("no limits, or limits without numbers, change nothing", () => {
+  assert.deepStrictEqual(decide({ x: 1 }, null, NOW), { state: { x: 1 }, alerts: [] });
+  assert.deepStrictEqual(decide({}, { session: { pct: NaN } }, NOW).alerts, []);
+});
+
+test("the watcher keeps its state on disk, so a restart doesn't repeat an alert", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "islet-limits-"));
+  const file = path.join(dir, "codex-limit-alerts.json");
+  const seen = [];
+  const read = async () => ({ session: { pct: 90, resetsAt: Date.now() + 2 * H } });
+  await create(file, read, a => seen.push(a.level)).check();
+  await create(file, read, a => seen.push(a.level)).check();
+  assert.deepStrictEqual(seen, [80]);
+  fs.rmSync(dir, { recursive: true, force: true });
+});

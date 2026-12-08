@@ -5,6 +5,7 @@
 ## 結論
 
 - 在地化修改**沒有新增任何網路請求、遙測、使用者行為追蹤或雲端同步**。
+- 唯一的例外是使用者要求加入的「Claude 用量超標通知」：它讓既有的 `api.anthropic.com` 用量查詢在 AI 面板關閉時也每 5 分鐘執行一次。查詢內容和目的地都與原本相同，只送出 Claude Code 既有的權杖，可在設定中關閉。Codex 的超標通知只讀本機檔案，不連網路。
 - 沒有新增任何 npm 相依套件。`package.json` 的 `dependencies` 與 `devDependencies` 都沒有變動。
 - 沒有移除任何既有功能所需的網路連線。
 - 剪貼簿、筆記、檔案內容不會被本分支傳送到任何外部服務。翻譯完全在本機進行，語系檔隨程式一起打包。
@@ -32,7 +33,7 @@
 | `geocoding-api.open-meteo.com`、`api.open-meteo.com` | 天氣 | 有設定城市（`weatherCity`）時定期查詢 | 城市名稱、經緯度 |
 | `lrclib.net` | 歌詞 | 播放音樂並開啟歌詞時 | 歌名、歌手、專輯、長度 |
 | `accounts.spotify.com`、`api.spotify.com` | Spotify 控制 | 只有使用者自行填寫 Client ID 並登入後 | OAuth PKCE 權杖、播放控制指令 |
-| `api.anthropic.com/api/oauth/usage` | 顯示 Claude 方案用量 | 開啟 AI 面板，且本機有 Claude Code 登入資訊時 | Claude Code 既有的 OAuth 權杖，只送往 api.anthropic.com |
+| `api.anthropic.com/api/oauth/usage` | 顯示 Claude 方案用量；用量超標通知 | 開啟 AI 面板時；另外，啟用「Claude 用量超標通知」（預設開啟）時每 5 分鐘一次。兩者都需要本機有 Claude Code 登入資訊 | Claude Code 既有的 OAuth 權杖，只送往 api.anthropic.com |
 | `registry.npmjs.org` | 檢查 Claude Code／Codex 等 CLI 是否有新版 | 定期 | 套件名稱 |
 | 使用者設定的 iCal 網址 | 行事曆 | 有設定 iCal 網址時 | 只有 GET 該網址 |
 | GitHub（經由本機 `gh` CLI） | GitHub 通知、PR／部署狀態 | 已安裝並登入 `gh` 時 | 由 `gh` 自行處理驗證 |
@@ -55,6 +56,7 @@
 | `weather.json` | 天氣快取 |
 | `spotify-token.json` | Spotify 權杖；系統支援時以 Electron `safeStorage`（Windows DPAPI）加密，不支援時為明文（上游行為） |
 | `agent-updates.json`、`banners.json`、`lid-awake.json` | 狀態旗標 |
+| `codex-limit-alerts.json`、`claude-limit-alerts.json` | 用量通知已通知過的門檻（只有週期與等級，沒有其他內容） |
 | `pets\<id>\` | 使用者匯入的自訂寵物 |
 | `hooks-set`、`codex-hooks-set`、`build-hooks-set`、`login-set*` | 首次執行的設定旗標 |
 
