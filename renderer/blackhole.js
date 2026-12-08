@@ -189,14 +189,15 @@
     const pct = Number.isFinite(level) && level >= 0 ? `${Math.round(level * 100)}%` : "—";
     document.getElementById("bhPct").textContent = pct;
     const label = document.getElementById("bhLabel");
-    label.textContent = on ? "CHARGING INITIATED" : "POWER SOURCE LOST";
+    const tr = k => (window.I18N ? window.I18N.tr(k) : k);
+    label.textContent = on ? tr("CHARGING INITIATED") : tr("POWER SOURCE LOST");
     view.className = `bhv ${on ? "on" : "off"}`;
     notch.classList.add("bh");
     state = on ? "CONNECTING" : "DISCONNECTING";
 
     // text beats
     later(on ? 1450 : 200, () => view.classList.add("show-pct"));
-    later(on ? 1550 : 950, () => { if (!on) label.textContent = "RUNNING ON BATTERY"; view.classList.add("show-label"); });
+    later(on ? 1550 : 950, () => { if (!on) label.textContent = tr("RUNNING ON BATTERY"); view.classList.add("show-label"); });
     if (on && !opts.subtle) later(1400, () => view.classList.add("wave"));
     later(on ? 2000 : 950, () => { state = on ? "CHARGING_DISPLAY" : "BATTERY_DISPLAY"; });
     later(collapseAt, () => { state = "COLLAPSING"; notch.classList.remove("bh"); });

@@ -97,7 +97,7 @@ function connect(clientId) {
       } catch (e) { finish(e); }
     });
     // e.g. port 8888 already taken: reject instead of an uncaught error in the main process
-    server.on("error", e => finish(new Error(e.code === "EADDRINUSE" ? "Port 8888 is in use by another app. Close it and try again." : e.message)));
+    server.on("error", e => finish(new Error(e.code === "EADDRINUSE" ? require("./i18n").tr("Port 8888 is in use by another app. Close it and try again.") : e.message)));
     server.listen(8888, "127.0.0.1", () => {
       const q = new URLSearchParams({ client_id: clientId, response_type: "code", redirect_uri: REDIRECT, scope: SCOPES, state, code_challenge_method: "S256", code_challenge: challenge });
       shell.openExternal(`https://accounts.spotify.com/authorize?${q}`);

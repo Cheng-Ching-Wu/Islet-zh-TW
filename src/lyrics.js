@@ -1,6 +1,6 @@
 // Time-synced lyrics from lrclib.net (free, no key). Only title, artist and
 // duration are sent. Results are cached per song for the session.
-const UA = { "User-Agent": "Islet (https://github.com/goprocker/Islet)" };
+const UA = { "User-Agent": "Islet-zh-TW (https://github.com/Cheng-Ching-Wu/Islet-zh-TW)" };
 const cache = new Map();
 
 // "[01:02.50] words" -> { t: 62.5, line: "words" }; a repeated line can carry several

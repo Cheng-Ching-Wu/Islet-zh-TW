@@ -9,7 +9,7 @@ const NAMES = {
 // a process name that can safely be passed to the script as one argument
 const validApp = a => typeof a === "string" && /^\w[\w .()+-]{0,63}$/.test(a); // never starts with "-"
 
-const label = app => NAMES[app.toLowerCase()] || app.charAt(0).toUpperCase() + app.slice(1);
+const label = app => app.toLowerCase() === "system" ? require("./i18n").tr(NAMES.system) : NAMES[app.toLowerCase()] || app.charAt(0).toUpperCase() + app.slice(1);
 
 // script output -> rows playing now first, then by name; System sounds last
 function rows(list) {

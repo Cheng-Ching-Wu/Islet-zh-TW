@@ -57,10 +57,11 @@ function result(output, failedTool = false) {
 
 // "12 passed" / "2 of 14 failed" / "Build passed" / "Tests failed"
 function label(k, r) {
+  const { tr } = require("./i18n");
   if (r.passed !== null && r.failed !== null && (r.ok || r.failed)) {
-    return r.failed ? `${r.failed} of ${r.passed + r.failed} failed` : `${r.passed} passed`;
+    return r.failed ? tr("{failed} of {total} failed", { failed: r.failed, total: r.passed + r.failed }) : tr("{n} passed", { n: r.passed });
   }
-  return `${k === "test" ? "Tests" : "Build"} ${r.ok ? "passed" : "failed"}`;
+  return tr(`${k === "test" ? "Tests" : "Build"} ${r.ok ? "passed" : "failed"}`);
 }
 
 module.exports = { kind, result, label };

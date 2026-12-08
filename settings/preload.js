@@ -1,6 +1,8 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("settings", {
+  i18n: () => ipcRenderer.sendSync("i18n:get"),
+  onLang: fn => ipcRenderer.on("lang", (_, d) => fn(d)),
   load: () => ipcRenderer.invoke("settings:load"),
   onCalendarStatus: fn => ipcRenderer.on("calendarStatus", (_, ev) => fn(ev)),
   save: values => ipcRenderer.invoke("settings:save", values),

@@ -128,7 +128,7 @@ test("search reads notes and snippets once and updates memory only after success
   let reads=0;
   const context={loadNotes:()=>{reads++;return "notes";},saveNotes:(dir,t)=>{if(t==="fail")throw Error("disk");return t;},app:{getPath:()=>"dir"},devTools:{loadSnippets:()=>{reads++;return [];},saveSnippets:(dir,x)=>x}};
   const start=source.indexOf("let notesText = null"), end=source.indexOf("const saveResult",start);
-  vm.runInNewContext(source.slice(start,end)+'; globalThis.api={notesValue,snippetsValue,storeNotes,storeSnippets}',context);
+  vm.runInNewContext(source.slice(start,end)+'; globalThis.api={notesValue,snippetsValue,storeNotes,storeSnippets}', Object.assign(context, { tr: require("../src/i18n").tr })) // zh-TW fork: UI text goes through tr();
   for(let i=0;i<10;i++){ context.api.notesValue(); context.api.snippetsValue(); }
   assert.strictEqual(reads,2); context.api.storeNotes("new"); assert.strictEqual(context.api.notesValue(),"new");
   assert.throws(()=>context.api.storeNotes("fail")); assert.strictEqual(context.api.notesValue(),"new");
@@ -136,7 +136,7 @@ test("search reads notes and snippets once and updates memory only after success
 test("closing search releases keyboard focus and the default hotkey leaves Alt+Space free (#316, #332)", () => {
   const handlers={}, keys=[], context={ipcMain:{on:(n,f)=>handlers[n]=f},win:{isDestroyed:()=>false,blur:()=>keys.push("blur"),setIgnoreMouseEvents(){},show(){},focus(){}},send(){},config:{universalSearch:true},globalShortcut:{register:k=>{keys.push(k);return true;},unregister(){}},console};
   const start=source.indexOf("let searchFocused = false"),end=source.indexOf("// ---- file shelf:",start);
-  vm.runInNewContext(source.slice(start,end)+'; openSearch(); applySearchHotkey();',context);
+  vm.runInNewContext(source.slice(start,end)+'; openSearch(); applySearchHotkey();', Object.assign(context, { tr: require("../src/i18n").tr })) // zh-TW fork: UI text goes through tr();
   handlers.closeSearch(); assert.deepStrictEqual(keys,["Control+Alt+Space","blur"]);
 });
 test("Enter waits for the current search and preserves an existing arrow selection (#315)", async () => {
@@ -144,7 +144,7 @@ test("Enter waits for the current search and preserves an existing arrow selecti
   const nodes={searchInput:{value:"n"},searchEmpty:{},searchList:{replaceChildren(){}}};
   const context={$:id=>nodes[id],openPanel:"searchPanel",showPanel(){},setOpen(){},PANELS:[],document:{createElement:()=>({setAttribute(){},append(){}})},window:{bridge:{search:q=>new Promise(resolve=>requests.push({q,resolve})),searchRun:id=>opened.push(id)}}};
   const start=renderer.indexOf("let searchHits = []"),end=renderer.indexOf("window.bridge.onSearch(",start);
-  vm.runInNewContext(renderer.slice(start,end),context);
+  vm.runInNewContext(renderer.slice(start,end), Object.assign(context, { tr: require("../src/i18n").tr })) // zh-TW fork: UI text goes through tr();
   nodes.searchInput.oninput(); nodes.searchInput.value="note"; nodes.searchInput.oninput();
   const enter=nodes.searchInput.onkeydown({key:"Enter",preventDefault(){}});
   requests[0].resolve([{id:"old",title:"old"}]); await new Promise(r=>setImmediate(r)); assert.deepStrictEqual(opened,[]);
@@ -155,7 +155,7 @@ test("Enter waits for the current search and preserves an existing arrow selecti
 test("GitHub services return stop functions that are used on settings changes (#336)", () => {
   const stopped=[],started=[],context={config:{githubNotify:true,githubLive:true},githubNotify:{start:()=>{started.push("notifications");return ()=>stopped.push("notifications");}},ghActivity:{start:()=>{started.push("live");return ()=>stopped.push("live");}},knownCwds:new Set(),send(){}};
   const start=source.indexOf("let stopGithubNotify"),end=source.indexOf("let applied = null",start);
-  vm.runInNewContext(source.slice(start,end)+'; globalThis.start = startGithubServices',context);
+  vm.runInNewContext(source.slice(start,end)+'; globalThis.start = startGithubServices', Object.assign(context, { tr: require("../src/i18n").tr })) // zh-TW fork: UI text goes through tr();
   context.start(); context.config.githubNotify=false; context.config.githubLive=false; context.start();
   assert.deepStrictEqual(started,["notifications","live"]); assert.deepStrictEqual(stopped,["notifications","live"]);
 });

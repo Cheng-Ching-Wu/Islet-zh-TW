@@ -1,7 +1,13 @@
 const $ = id => document.getElementById(id);
+// display language (zh-TW fork): the dictionary comes from main before anything is drawn
+const { tr, trn } = window.I18N;
+{ const l = window.bridge.i18n?.(); if (l) window.I18N.setLang(l.lang, l.strings); window.I18N.translateDom(document); }
+const loc = () => window.I18N.locale();
 const notch = $("notch");
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-const ago = ms => { const s = Math.round(ms / 1000); return s < 5 ? "now" : s < 60 ? `${s}s` : s < 3600 ? `${Math.round(s / 60)}m` : `${Math.round(s / 3600)}h`; };
+const ago = ms => { const s = Math.round(ms / 1000); return s < 5 ? tr("now") : s < 60 ? tr("{n}s", { n: s }) : s < 3600 ? tr("{n}m", { n: Math.round(s / 60) }) : tr("{n}h", { n: Math.round(s / 3600) }); };
+// timer labels come from main in English (focusing() looks for "Focus" in them) and are shown translated
+const tlabel = l => { const m = /^Focus (\d+)\/(\d+)$/.exec(l || ""); return m ? tr("Focus {n}/{m}", { n: m[1], m: m[2] }) : tr(l || "Timer"); };
 const PLAY = '<path d="M8 5v14l11-7z"/>', PAUSE = '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>';
 
 let track = null, lastArt = null, extras = { connected: false };
@@ -124,7 +130,7 @@ function nextToast() {
     badge.textContent = t.badge || (t.app || "?")[0].toUpperCase();
     badge.style.background = t.color || "";
   }
-  $("tApp").textContent = t.app || "";
+  $("tApp").textContent = tr(t.app || ""); // Islet's own app names are English keys; other apps' names pass through
   $("tTitle").textContent = t.title || "";
   $("tBody").textContent = t.body || "";
   $("tBar").hidden = t.bar == null; // volume / brightness HUD level
@@ -169,7 +175,7 @@ $("tActs").addEventListener("click", e => {
   e.stopPropagation();
   const act = b.dataset.act;
   if (act === "open" || act === "reply") window.bridge.openNotification(t.id);
-  else if (act === "snooze") setTimeout(() => toast({ ...t, app: `${t.app.replace(/ · snoozed$/, "")} · snoozed` }), SNOOZE_MS);
+  else if (act === "snooze") setTimeout(() => toast({ ...t, app: `${tr(t.app).split(" · ")[0]} · ${tr("snoozed")}` }), SNOOZE_MS);
   else if (act === "dismiss") window.bridge.dismissNotification(t.id);
   endToast();
 });
@@ -211,11 +217,11 @@ window.bridge.onVolumeHud(h => {
   if (notch.classList.contains("hidden")) return;
   const pct = Math.round(h.level * 100);
   if (h.kind === "mic") { // no level bar: it is only on or off
-    toast({ hud: "mic", app: "Microphone", svg: h.muted ? HUD_ICONS.micOff : HUD_ICONS.mic, color: h.muted ? "#5c2323" : "#3a3a3c", title: h.muted ? "Microphone muted" : "Microphone on", ms: 1600 });
+    toast({ hud: "mic", app: "Microphone", svg: h.muted ? HUD_ICONS.micOff : HUD_ICONS.mic, color: h.muted ? "#5c2323" : "#3a3a3c", title: h.muted ? tr("Microphone muted") : tr("Microphone on"), ms: 1600 });
     return;
   }
   const icon = h.kind === "brightness" ? HUD_ICONS.brightness : h.muted || pct === 0 ? HUD_ICONS.mute : pct < 40 ? HUD_ICONS.low : HUD_ICONS.high;
-  const title = h.kind === "mute" ? (h.muted ? "Muted" : "Unmuted") : h.kind === "brightness" ? `Brightness ${pct}%` : h.muted ? "Muted" : `Volume ${pct}%`;
+  const title = h.kind === "mute" ? (h.muted ? tr("Muted") : tr("Unmuted")) : h.kind === "brightness" ? tr("Brightness {n}%", { n: pct }) : h.muted ? tr("Muted") : tr("Volume {n}%", { n: pct });
   toast({ hud: h.kind === "brightness" ? "brightness" : "volume", app: h.kind === "brightness" ? "Display" : "Sound", svg: icon, color: "#3a3a3c", title, bar: h.muted ? 0 : h.level, ms: 1600 });
 });
 window.bridge.onNotification(n => toast({ ...n, color: APP_COLORS[n.app] }));
@@ -225,7 +231,7 @@ function battIcon(level, charging) {
   const w = Math.max(1, Math.round(14 * level));
   return `<svg viewBox="0 0 20 10" aria-hidden="true"><rect class="shell" x=".5" y=".5" width="16" height="9" rx="2.5"/><rect class="cap" x="17.5" y="3" width="1.5" height="4" rx=".7"/><rect class="lvl" x="1.5" y="1.5" width="${w}" height="7" rx="1.5"/>${charging ? '<path class="bolt" d="M10.2 .4 5.4 5.8h2.9L7.2 9.6 12 4.2H9.1z"/>' : ""}</svg>`;
 }
-let battery = null;
+let battery = null, battShow = null; // battShow: redraws the battery text (also on a language change)
 // plug in / unplug: black hole. Only real transitions play (first report just sets the state),
 // flaky connectors are debounced, and a new event interrupts whatever is playing
 let ac = null, acTimer;
@@ -249,17 +255,18 @@ navigator.getBattery?.().then(b => {
       if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
       el.classList.toggle("charging", b.charging);
       el.classList.toggle("low", !b.charging && b.level <= 0.2);
-      el.title = b.charging ? `Charging, ${pct}%` : `Battery ${pct}%`;
+      el.title = b.charging ? tr("Charging, {n}%", { n: pct }) : tr("Battery {n}%", { n: pct });
     }
     $("batt").hidden = false;
     // Windows' own estimate, once it has one (Infinity until then)
-    const left = s => { const m = Math.round(s / 60); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
+    const left = s => { const m = Math.round(s / 60); return m >= 60 ? tr("{h}h {m}m", { h: Math.floor(m / 60), m: m % 60 }) : tr("{n}m", { n: m }); };
     const est = b.charging ? b.chargingTime : b.dischargingTime, known = Number.isFinite(est) && est > 0;
-    $("power").textContent = b.charging ? (b.level >= 1 ? "Fully charged" : known ? `Full in ${left(est)}` : "Charging") : known ? `${left(est)} left` : "On battery";
+    $("power").textContent = b.charging ? (b.level >= 1 ? tr("Fully charged") : known ? tr("Full in {time}", { time: left(est) }) : tr("Charging")) : known ? tr("{time} left", { time: left(est) }) : tr("On battery");
     $("pillBatt").hidden = !b.charging; // pill only shows it while plugged in
     notch.classList.toggle("charging", b.charging);
   };
   show();
+  battShow = show;
   b.addEventListener("chargingchange", show);
   b.addEventListener("levelchange", show);
   b.addEventListener("chargingtimechange", show);
@@ -275,7 +282,7 @@ navigator.getBattery?.().then(b => {
   let warned = false;
   const pct = () => `${Math.round(b.level * 100)}%`;
   b.addEventListener("levelchange", () => {
-    if (!b.charging && b.level <= 0.2 && !warned) { warned = true; toast({ app: "Battery", svg: NOTE_ICONS.batteryLow, color: "#d1453b", title: "Battery low", body: `${pct()} left. Plug in soon.` }); }
+    if (!b.charging && b.level <= 0.2 && !warned) { warned = true; toast({ app: "Battery", svg: NOTE_ICONS.batteryLow, color: "#d1453b", title: tr("Battery low"), body: tr("{pct} left. Plug in soon.", { pct: pct() }) }); }
     if (b.level > 0.25) warned = false;
   });
 });
@@ -405,8 +412,8 @@ function renderBuild(now) {
   el.hidden = !b;
   if (!b) return false;
   el.dataset.state = b.state;
-  setText(el.querySelector("b"), b.label);
-  el.title = `${b.label}${b.project ? ` in ${b.project}` : ""}`;
+  setText(el.querySelector("b"), tr(b.label));
+  el.title = b.project ? tr("{label} in {project}", { label: tr(b.label), project: b.project }) : tr(b.label);
   return true;
 }
 
@@ -425,7 +432,7 @@ function renderRec(now) {
   const r = recNow(now), pill = $("pillRec"), card = $("recCard");
   pill.hidden = card.hidden = !r;
   if (!r) return false;
-  const time = window.Rec.clock(now - r.start), what = `${r.paused ? "Paused" : REC_WORD[r.mode]} · ${r.name}`;
+  const time = window.Rec.clock(now - r.start), what = `${tr(r.paused ? "Paused" : REC_WORD[r.mode])} · ${r.name}`;
   for (const el of [pill, card]) { el.dataset.mode = r.mode; el.classList.toggle("paused", r.paused); }
   setText(pill.querySelector("b"), time);
   pill.title = what;
@@ -434,7 +441,7 @@ function renderRec(now) {
   card.title = what;
   card.dataset.proc = r.proc;
   $("recPause").hidden = $("recStop").hidden = !r.obs;
-  const word = r.paused ? "Resume recording" : "Pause recording";
+  const word = r.paused ? tr("Resume recording") : tr("Pause recording");
   if ($("recPause").title !== word) {
     $("recPause").title = word; $("recPause").setAttribute("aria-label", word);
     $("recPause").querySelector("svg").innerHTML = r.paused ? '<path d="M8 5.5v13a1 1 0 0 0 1.5.86l10-6.5a1 1 0 0 0 0-1.72l-10-6.5A1 1 0 0 0 8 5.5z"/>' : '<rect x="7" y="5" width="3" height="14" rx="1"/><rect x="14" y="5" width="3" height="14" rx="1"/>';
@@ -449,13 +456,13 @@ window.bridge.obsRec().then(r => { if (r && obsRec === undefined) takeObs(r); })
 // ---- developer live activities: GitHub Actions runs, PR checks, deployments (#219) ----
 let ghLive = [];
 const GH_ICON = { run: NOTE_ICONS.run, pr: NOTE_ICONS.pr, deploy: NOTE_ICONS.deploy };
-const GH_WORD = { pass: "passed", fail: "failed", cancel: "cancelled", skip: "skipped" };
+const GH_WORD = { pass: "{label} passed", fail: "{label} failed", cancel: "{label} cancelled", skip: "{label} skipped" };
 window.bridge.onGhLive(({ live, finished }) => {
   ghLive = live;
   if (!dndOn && !focusing()) for (const a of finished.filter(x => x.state !== "skip").slice(0, 3)) {
     const ok = a.state === "pass";
     toast({ app: "GitHub", svg: a.kind === "run" && ok ? NOTE_ICONS.passed : a.kind === "run" && a.state === "fail" ? NOTE_ICONS.failed : GH_ICON[a.kind] || NOTE_ICONS.github, color: ok ? "#1f883d" : a.state === "fail" ? "#cf222e" : "#57606a",
-      title: a.kind === "pr" ? a.label : `${a.label} ${GH_WORD[a.state]}`, body: `${a.detail ? a.detail + " · " : ""}${a.repo}`, open: a.url, ms: 7000 });
+      title: a.kind === "pr" ? tr(a.label) : tr(GH_WORD[a.state], { label: tr(a.label) }), body: `${a.detail ? tr(a.detail) + " · " : ""}${a.repo}`, open: a.url, ms: 7000 });
     if (ok) doneAt = Date.now(); else if (a.state === "fail") lastToastAt = Date.now();
     if (ok && (a.kind === "pr" || a.kind === "run")) petCue("ship"); else if (a.state === "fail") petCue("bughunt");
   }
@@ -478,13 +485,14 @@ function renderAgentNow(now, busy) {
   if (el.hidden) return false;
   const who = s.agent === "codex" ? "Codex" : "Claude";
   el.dataset.status = s.status;
-  el.textContent = s.status === "waiting" ? `${who} needs you` : s.actions[0]?.action || `${who} is working`;
+  el.textContent = s.status === "waiting" ? tr("{who} needs you", { who }) : s.actions[0]?.action || tr("{who} is working", { who });
   el.title = `${who} · ${s.project}`;
   return true;
 }
 
 // ---- Claude ----
 const STATUS = { working: "Working", waiting: "Needs you", done: "Done" };
+const stLabel = k => tr(STATUS[k] || "");
 const keyOf = s => s.key; // agent + full project folder, set in main.js
 const shown = () => sessions.find(s => keyOf(s) === pinned)
   // nothing picked: whoever needs you, else the most recent
@@ -511,9 +519,9 @@ function renderClaude() {
   $("cProject").disabled = !s?.cwd;
   // name the agent once both are around (or always for Codex)
   const named = s && sessions.some(x => x.agent === "codex");
-  $("cStatus").textContent = s ? `${named ? (s.agent === "codex" ? "Codex · " : "Claude · ") : ""}${STATUS[s.status]}` : "";
+  $("cStatus").textContent = s ? `${named ? (s.agent === "codex" ? "Codex · " : "Claude · ") : ""}${stLabel(s.status)}` : "";
   const ol = $("cActions");
-  const first = s?.actions[0]?.action || "No activity yet";
+  const first = s?.actions[0]?.action || tr("No activity yet");
   ol.replaceChildren(...(s ? s.actions : [{ action: first }]).map(a => Object.assign(document.createElement("li"), { textContent: a.action })));
   if (first !== prevAction) { prevAction = first; ol.firstChild.classList.add("new"); }
   const box = $("cSessions");
@@ -522,7 +530,7 @@ function renderClaude() {
     b.dataset.status = x.status;
     b.setAttribute("aria-pressed", x === s);
     b.dataset.agent = x.agent;
-    b.title = `${x.agent === "codex" ? "Codex" : "Claude"} · ${x.cwd || x.project}: ${STATUS[x.status]}`;
+    b.title = `${x.agent === "codex" ? "Codex" : "Claude"} · ${x.cwd || x.project}: ${stLabel(x.status)}`;
     b.append(document.createElement("i"), x.project);
     // first click picks the project, clicking the picked one opens its folder
     b.onclick = () => { if (x === shown() && x.cwd) window.bridge.openProject(x.cwd); else { pinned = keyOf(x); renderClaude(); } };
@@ -540,7 +548,7 @@ function showPerm() {
   if (!p) { if (!hovering) setOpen(false); return; }
   pinned = null;
   const agent = p.agent === "codex" ? "Codex" : "Claude";
-  $("permTool").textContent = `Allow ${agent} ${p.tool}${p.project ? ` in ${p.project}` : ""}?`;
+  $("permTool").textContent = p.project ? tr("Allow {agent} {tool} in {project}?", { agent, tool: p.tool, project: p.project }) : tr("Allow {agent} {tool}?", { agent, tool: p.tool });
   $("permDetail").textContent = p.detail;
   $("permDetail").parentElement.scrollTop = 0;
   clearTimeout(hoverTimer);
@@ -601,14 +609,14 @@ function render() {
   // time column: clock, and under it the date, or the volume right after a scroll
   const d = new Date(), date = $("date");
   const showVol = now < volShownUntil && volume !== null;
-  setText($("clock"), d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+  setText($("clock"), d.toLocaleTimeString(loc(), { hour: "numeric", minute: "2-digit" }));
   setText($("rowTime"), $("clock").textContent); // stands in for the music bars while no song plays
   setText($("pillTime"), $("clock").textContent);
-  setText(date, showVol ? `Volume ${Math.round(volume * 100)}%` : d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }));
+  setText(date, showVol ? tr("Volume {n}%", { n: Math.round(volume * 100) }) : d.toLocaleDateString(loc(), { weekday: "short", day: "numeric", month: "short" }));
   date.classList.toggle("vol", showVol);
 
   if (track) {
-    setText($("title"), track.title || "Unknown");
+    setText($("title"), track.title || tr("Unknown"));
     setText($("artist"), track.artist || "");
     const pos = shownPos(now);
     setText($("pos"), fmt(pos)); setText($("dur"), fmt(track.duration || 0));
@@ -620,8 +628,8 @@ function render() {
       lyricNow = cur ? (cur.line || "♪") : "";
     }
   } else {
-    setText($("title"), "Nothing playing");
-    setText($("artist"), "Play music in Spotify or a browser to see it here");
+    setText($("title"), tr("Nothing playing"));
+    setText($("artist"), tr("Play music in Spotify or a browser to see it here"));
     setText($("pos"), "0:00"); setText($("dur"), "0:00");
     $("prog").style.width = "0";
   }
@@ -629,24 +637,24 @@ function render() {
   window.Sliders.syncVolume($("volArea"), volume, canChangeVolume());
   const playing = !!track?.playing;
   $("playIcon").innerHTML = playing ? PAUSE : PLAY;
-  $("play").setAttribute("aria-label", playing ? "Pause" : "Play");
+  $("play").setAttribute("aria-label", playing ? tr("Pause") : tr("Play"));
 
   // like only works for Spotify (its shortcut or Web API)
   $("like").hidden = !track || !/spotify/i.test(track.source || "");
   const likedNow = extras.connected ? !!extras.liked : now < likeFlashUntil;
   $("like").setAttribute("aria-pressed", likedNow);
-  $("like").setAttribute("aria-label", extras.connected ? (extras.liked ? "Remove from Liked Songs" : "Save to Liked Songs") : "Like or unlike in Spotify");
-  $("like").title = extras.connected ? "" : "Like / unlike (sends Alt+Shift+B to Spotify)";
+  $("like").setAttribute("aria-label", extras.connected ? (extras.liked ? tr("Remove from Liked Songs") : tr("Save to Liked Songs")) : tr("Like or unlike in Spotify"));
+  $("like").title = extras.connected ? "" : tr("Like / unlike (sends Alt+Shift+B to Spotify)");
   // lyrics win over "up next" when the song has them; a song without any says so once the lookup is done
   const lyricShown = !!(lyricLines && track), noLyrics = lyricLines === false && !!track && !extras.next;
-  setText($("upnext"), lyricShown ? lyricNow : extras.next ? `Up next: ${extras.next.title} · ${extras.next.artist}` : noLyrics ? "No synced lyrics for this song" : "");
+  setText($("upnext"), lyricShown ? lyricNow : extras.next ? tr("Up next: {title} · {artist}", { title: extras.next.title, artist: extras.next.artist }) : noLyrics ? tr("No synced lyrics for this song") : "");
   $("upnext").classList.toggle("lyric", lyricShown);
   $("upnext").classList.toggle("none", noLyrics);
 
   // right of the controls + pill chip: running timer beats the next meeting
   let side = "", chip = "", soon = false, joinable = null;
   if (timerEnd > now) {
-    side = chip = `${timerLabel} ${fmt((timerEnd - now) / 1000)}`;
+    side = chip = `${tlabel(timerLabel)} ${fmt((timerEnd - now) / 1000)}`;
     soon = true;
   } else if (timerEnd && timerEnd <= now) {
     timerEnd = 0; // only the display; main announces the finish (timerDone / focusEvent)
@@ -667,18 +675,18 @@ function render() {
     const mins = Math.round((event.start - now) / 60000);
     if (now >= event.start + 10 * 60000) event = null;
     else {
-      const when = mins <= 0 ? "now" : mins < 60 ? `in ${mins}m` : new Date(event.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      const when = mins <= 0 ? tr("now") : mins < 60 ? tr("in {n}m", { n: mins }) : new Date(event.start).toLocaleTimeString(loc(), { hour: "numeric", minute: "2-digit" });
       side = `${event.title} ${when}`;
-      if (event.link && mins <= 10) { joinable = event.link; side = `Join ${when}`; } // the Join link appears 10 minutes ahead
+      if (event.link && mins <= 10) { joinable = event.link; side = tr("Join {when}", { when }); } // the Join link appears 10 minutes ahead
       soon = mins <= 15;
       if (soon) chip = `${event.title} ${when}`;
-      if (mins <= 5 && eventPeeked !== event.start) { eventPeeked = event.start; toast({ quiet: true, app: "Calendar", svg: NOTE_ICONS.calendar, color: "#e8453c", title: event.title, body: mins <= 0 ? "Starting now" : `Starts in ${mins} min`, link: event.link && mins <= 10 ? event.link : undefined }); }
+      if (mins <= 5 && eventPeeked !== event.start) { eventPeeked = event.start; toast({ quiet: true, app: "Calendar", svg: NOTE_ICONS.calendar, color: "#e8453c", title: event.title, body: mins <= 0 ? tr("Starting now") : tr("Starts in {n} min", { n: mins }), link: event.link && mins <= 10 ? event.link : undefined }); }
     }
   }
   // nothing else to say: the weather
   if (!side && wx) side = wx.error ? "" : `${wx.icon} ${wx.temp}°${wx.unit}`;
   setText($("side"), side);
-  $("side").title = joinable ? `Join ${event.title}` : wx && !wx.error ? `${wx.label}, ${wx.temp}°${wx.unit} in ${wx.place}${wx.windUnit ? `, wind ${wx.wind} ${wx.windUnit}` : ""}${wx.stale ? " (stale forecast)" : wx.cached ? " (cached forecast)" : ""}` : wx?.error || "";
+  $("side").title = joinable ? tr("Join {title}", { title: event.title }) : wx && !wx.error ? `${tr("{label}, {temp} in {place}", { label: tr(wx.label === "Clear" ? "Clear (weather)" : wx.label), temp: `${wx.temp}°${wx.unit}`, place: wx.place })}${wx.windUnit ? tr(", wind {wind} {unit}", { wind: wx.wind, unit: wx.windUnit }) : ""}${wx.stale ? tr(" (stale forecast)") : wx.cached ? tr(" (cached forecast)") : ""}` : wx?.error || "";
   $("side").classList.toggle("soon", soon);
   $("side").classList.toggle("join", !!joinable);
   sideLink = joinable;
@@ -1023,13 +1031,13 @@ new MutationObserver(wakeWave).observe(notch, { attributes: true, attributeFilte
 window.bridge.onSystem(d => {
   fgApp = d.app || "";
   captures = Array.isArray(d.capture) ? d.capture : [];
-  const kinds = [["mic", "Microphone", d.mic], ["cam", "Camera", d.cam], ["screen", "Screen capture", d.screen]];
+  const kinds = [["mic", tr("Microphone"), d.mic], ["cam", tr("Camera"), d.cam], ["screen", tr("Screen capture"), d.screen]];
   privUse = kinds.filter(([, , apps]) => apps?.length);
   for (const box of [$("pillPriv"), $("priv")]) {
     box.replaceChildren(...kinds.filter(([, , apps]) => apps?.length).map(([cls, label, apps]) => {
       const i = document.createElement("i");
       i.className = cls;
-      i.title = `${label} in use: ${apps.join(", ")}`;
+      i.title = tr("{label} in use: {apps}", { label, apps: apps.join(", ") });
       return i;
     }));
   }
@@ -1038,9 +1046,9 @@ window.bridge.onSystem(d => {
 // clicking the dots says which apps use the mic, camera or screen
 $("priv").onclick = () => {
   if (!privUse.length) return;
-  toast({ app: "Privacy", svg: privUse.some(([c]) => c === "cam") ? NOTE_ICONS.camera : HUD_ICONS.mic, color: privUse.some(([c]) => c === "cam") ? "#30d158" : "#ff9f0a", title: privUse.map(([, label]) => label).join(", ") + " in use", body: privUse.map(([, label, apps]) => `${label}: ${apps.join(", ")}`).join(" · ") });
+  toast({ app: "Privacy", svg: privUse.some(([c]) => c === "cam") ? NOTE_ICONS.camera : HUD_ICONS.mic, color: privUse.some(([c]) => c === "cam") ? "#30d158" : "#ff9f0a", title: tr("{labels} in use", { labels: privUse.map(([, label]) => label).join(", ") }), body: privUse.map(([, label, apps]) => `${label}: ${apps.join(", ")}`).join(" · ") });
 };
-window.bridge.onDndSummary(m => toast({ app: "Do Not Disturb", svg: NOTE_ICONS.moon, color: "#5e5ce6", title: "While you were away", body: m.text }));
+window.bridge.onDndSummary(m => toast({ app: "Do Not Disturb", svg: NOTE_ICONS.moon, color: "#5e5ce6", title: tr("While you were away"), body: m.text }));
 
 // ---- album view ----
 $("artBtn").addEventListener("click", () => { if (track?.art) { $("albumv").hidden = false; renderAlbum(); } });
@@ -1053,27 +1061,28 @@ function renderAlbum() {
   $("albumv").querySelectorAll("img").forEach(i => { if (i.src !== track.art) i.src = track.art; });
   setText($("aTitle"), track.title || "");
   setText($("aArtist"), track.artist || "");
-  setText($("aLyric"), lyricLines ? lyricNow : lyricLines === false ? "No synced lyrics" : "");
+  setText($("aLyric"), lyricLines ? lyricNow : lyricLines === false ? tr("No synced lyrics") : "");
   // Spotify's queue, when the account is connected
   const q = extras.queue || [];
   $("aQueue").hidden = !q.length;
-  $("aQueue").replaceChildren(...(q.length ? [Object.assign(document.createElement("small"), { textContent: "Up next" })] : []),
+  $("aQueue").replaceChildren(...(q.length ? [Object.assign(document.createElement("small"), { textContent: tr("Up next") })] : []),
     ...q.map(s => Object.assign(document.createElement("li"), { textContent: `${s.title} · ${s.artist}` })));
 }
 setInterval(renderAlbum, 500);
 
 // ---- Do Not Disturb ----
-window.bridge.onDnd(on => {
+function applyDnd(on) {
   dndOn = !!on;
   $("dndBtn").setAttribute("aria-pressed", on);
-  $("dndBtn").title = on ? "Do Not Disturb is on. Click to turn off." : "Do Not Disturb: pause notification pop-ups";
+  $("dndBtn").title = on ? tr("Do Not Disturb is on. Click to turn off.") : tr("Do Not Disturb: pause notification pop-ups");
   $("pillMoon").toggleAttribute("hidden", !on); // svg has no .hidden property
-});
+}
+window.bridge.onDnd(applyDnd);
 $("dndBtn").onclick = () => window.bridge.toggleDnd();
 function drawHello() {
-  const h = new Date().getHours(), part = h < 5 ? "Still up" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-  $("dashHello").textContent = theme.name ? `${part}, ${theme.name}` : part;
-  $("dashDate").textContent = new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  const h = new Date().getHours(), part = tr(h < 5 ? "Still up" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening");
+  $("dashHello").textContent = theme.name ? tr("{part}, {name}", { part, name: theme.name }) : part;
+  $("dashDate").textContent = new Date().toLocaleDateString(loc(), { weekday: "long", day: "numeric", month: "long" });
 }
 
 // ---- tools: one panel at a time, in the tall view with the dock under it ----
@@ -1133,7 +1142,7 @@ const SPEAKER_ON = SPEAKER + '<path d="M16 9a5 5 0 0 1 0 6"/>', SPEAKER_OFF = SP
 let mixerSeq = 0;
 function drawMixer(list) {
   const ul = $("qMixer");
-  if (!list.length) { ul.replaceChildren(Object.assign(document.createElement("li"), { className: "empty", textContent: "No app is using the speakers" })); return; }
+  if (!list.length) { ul.replaceChildren(Object.assign(document.createElement("li"), { className: "empty", textContent: tr("No app is using the speakers") })); return; }
   // rows being dragged keep their slider; everything else is rebuilt
   const held = document.activeElement?.closest?.(".qmixer li")?.dataset.app;
   ul.replaceChildren(...list.map(r => {
@@ -1143,16 +1152,16 @@ function drawMixer(list) {
     li.classList.toggle("active", r.active);
     li.classList.toggle("muted", r.mute);
     mute.type = "button";
-    mute.title = r.mute ? `Unmute ${r.name}` : `Mute ${r.name}`;
+    mute.title = r.mute ? tr("Unmute {name}", { name: r.name }) : tr("Mute {name}", { name: r.name });
     mute.setAttribute("aria-pressed", r.mute);
     mute.innerHTML = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${r.mute ? SPEAKER_OFF : SPEAKER_ON}</svg>`;
     mute.onclick = () => mixerDo(r.app, "mute", !r.mute);
     Object.assign(range, { type: "range", min: 0, max: 100, value: Math.round(r.vol * 100) });
-    range.setAttribute("aria-label", `${r.name} volume`);
+    range.setAttribute("aria-label", tr("{name} volume", { name: r.name }));
     out.textContent = range.value;
     let t;
     range.oninput = () => { out.textContent = range.value; clearTimeout(t); t = setTimeout(() => mixerDo(r.app, "vol", range.value / 100), 120); };
-    li.append(Object.assign(document.createElement("b"), { textContent: r.name, title: r.active ? `${r.name} · playing` : r.name }), mute, range, out);
+    li.append(Object.assign(document.createElement("b"), { textContent: r.name, title: r.active ? tr("{name} · playing", { name: r.name }) : r.name }), mute, range, out);
     return li;
   }));
 }
@@ -1183,7 +1192,7 @@ let searchHits = [], searchPick = 0, searchSeq = 0, searchQuery = null, searchPe
 function drawSearch() {
   const typed = $("searchInput").value.trim() !== "";
   $("searchEmpty").hidden = searchHits.length > 0;
-  $("searchEmpty").textContent = typed ? "No matches" : "Type to search. Enter opens, the arrow keys move, Esc closes.";
+  $("searchEmpty").textContent = typed ? tr("No matches") : tr("Type to search. Enter opens, the arrow keys move, Esc closes.");
   $("searchList").replaceChildren(...searchHits.map((h, i) => {
     const li = document.createElement("li"), b = document.createElement("button");
     b.className = i === searchPick ? "sel" : "";
@@ -1244,17 +1253,17 @@ function drawClips() {
     const li = document.createElement("li"), b = document.createElement("button");
     const label = (pin ? "📌 " : "") + text;
     b.textContent = label;
-    b.title = "Copy again · right-click to " + (pin ? "unpin" : "pin");
-    b.onclick = () => { window.bridge.copyClip(id); b.textContent = "Copied"; setTimeout(() => (b.textContent = label), 900); };
+    b.title = pin ? tr("Copy again · right-click to unpin") : tr("Copy again · right-click to pin");
+    b.onclick = () => { window.bridge.copyClip(id); b.textContent = tr("Copied"); setTimeout(() => (b.textContent = label), 900); };
     b.oncontextmenu = e => { e.preventDefault(); window.bridge.pinClip(id); };
     const more = document.createElement("button");
-    more.className = "lx clipMore"; more.title = "Actions: clean, convert, format"; more.setAttribute("aria-label", "Actions");
+    more.className = "lx clipMore"; more.title = tr("Actions: clean, convert, format"); more.setAttribute("aria-label", tr("Actions"));
     more.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4M19 14v4M10 2v2M7 8H3M21 16h-4M11 3H9"/></svg>';
     more.onclick = () => toggleClipActs(li, id);
     li.className = "clipRow";
     const pinButton = document.createElement("button");
-    pinButton.className = "clipMore clipPin"; pinButton.textContent = pin ? "Unpin" : "Pin";
-    pinButton.setAttribute("aria-label", pin ? "Unpin clipboard item" : "Pin clipboard item");
+    pinButton.className = "clipMore clipPin"; pinButton.textContent = pin ? tr("Unpin") : tr("Pin");
+    pinButton.setAttribute("aria-label", pin ? tr("Unpin clipboard item") : tr("Pin clipboard item"));
     pinButton.setAttribute("aria-pressed", String(pin));
     pinButton.onclick = () => window.bridge.pinClip(id);
     li.append(b, pinButton, more);
@@ -1268,13 +1277,13 @@ async function toggleClipActs(li, id) {
   if (open) return;
   const acts = await window.bridge.clipActions(id), box = document.createElement("div");
   box.className = "clipActs";
-  if (!acts.length) box.append(Object.assign(document.createElement("span"), { textContent: "Nothing to change here" }));
+  if (!acts.length) box.append(Object.assign(document.createElement("span"), { textContent: tr("Nothing to change here") }));
   box.append(...acts.map(a => {
     const c = document.createElement("button");
-    c.textContent = a.label;
+    c.textContent = tr(a.label);
     c.onclick = async () => {
       const ok = await window.bridge.runClipAction(id, a.id);
-      toast({ hud: "clip", app: "Clipboard", svg: hudSvg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), color: "#3a3a3c", title: ok ? a.label + ": copied" : "Couldn't " + a.label.toLowerCase(), ms: 1600 });
+      toast({ hud: "clip", app: "Clipboard", svg: hudSvg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), color: "#3a3a3c", title: ok ? tr("{action}: copied", { action: tr(a.label) }) : tr("Couldn't {action}", { action: window.I18N.lang() === "en" ? a.label.toLowerCase() : tr(a.label) }), ms: 1600 });
     };
     return c;
   }));
@@ -1288,7 +1297,7 @@ $("clipClear").onclick = () => window.bridge.clearClips();
 let notesSave, notesDirty = false;
 window.bridge.onNotes(t => { if (document.activeElement !== $("notesText")) $("notesText").value = t; });
 // a failed save says so and keeps the text in the box; the next edit (or a click on the message) tries again
-const saveError = (id, r) => { $(id).hidden = r.ok; if (!r.ok) $(id).textContent = `Not saved (${r.error})`; return r.ok; };
+const saveError = (id, r) => { $(id).hidden = r.ok; if (!r.ok) $(id).textContent = tr("Not saved ({error})", { error: r.error }); return r.ok; };
 async function saveNotesNow() {
   notesDirty = true;
   clearTimeout(notesSave);
@@ -1304,31 +1313,34 @@ $("notesErr").onclick = saveNotesNow;
 $("notesClear").onclick = () => { $("notesText").value = ""; saveNotesNow(); };
 
 window.bridge.onShelfNotice(msg => toast({ app: "Shelf", title: msg }));
-window.bridge.onShelf(files => {
+let shelfFiles = [];
+window.bridge.onShelf(drawShelf);
+function drawShelf(files) {
+  shelfFiles = files;
   $("shelfEmpty").hidden = files.length > 0;
   $("shelfList").replaceChildren(...files.map(f => {
     const li = document.createElement("li");
     const b = document.createElement("button");
     b.className = "file";
     b.draggable = true;
-    b.title = `${f.name}\nDrag out to use it, double-click to show in folder, right-click to resize, convert or compress`;
+    b.title = `${f.name}\n${tr("Drag out to use it, double-click to show in folder, right-click to resize, convert or compress")}`;
     if (f.icon) b.append(Object.assign(document.createElement("img"), { src: f.icon, alt: "" }));
     b.append(Object.assign(document.createElement("span"), { textContent: f.name }));
     b.classList.toggle("unavailable", !!f.unavailable);
-    b.title = f.unavailable ? f.name + " (drive unavailable)" : f.name;
+    b.title = f.unavailable ? f.name + tr(" (drive unavailable)") : f.name;
     b.draggable = !f.unavailable;
     b.ondragstart = e => { e.preventDefault(); if (!f.unavailable) window.bridge.shelfDrag(f.path); };
     b.ondblclick = () => window.bridge.shelfOpen(f.path);
     b.oncontextmenu = e => { e.preventDefault(); window.bridge.shelfMenu(f.path); };
-    const x = Object.assign(document.createElement("button"), { className: "x", textContent: "✕", title: `Remove ${f.name} from shelf` });
+    const x = Object.assign(document.createElement("button"), { className: "x", textContent: "✕", title: tr("Remove {name} from shelf", { name: f.name }) });
     x.onclick = () => window.bridge.shelfRemove(f.path);
     li.append(b, x);
     return li;
   }));
-});
+}
 window.bridge.onShelfAction(d => toast(d.ok
-  ? { id: "shelf-" + d.name, app: "Shelf", svg: NOTE_ICONS.image, color: "#30d158", title: d.name, body: `${d.label} done. It's on the shelf, next to the original.` }
-  : { id: "shelf-err", app: "Shelf", svg: NOTE_ICONS.alert, color: "#ff453a", title: d.label, body: `Couldn't do that: ${d.error}` }));
+  ? { id: "shelf-" + d.name, app: "Shelf", svg: NOTE_ICONS.image, color: "#30d158", title: d.name, body: tr("{action} done. It's on the shelf, next to the original.", { action: tr(d.label) }) }
+  : { id: "shelf-err", app: "Shelf", svg: NOTE_ICONS.alert, color: "#ff453a", title: tr(d.label), body: tr("Couldn't do that: {error}", { error: tr(d.error) }) }));
 $("shelfAddBtn").onclick = () => window.bridge.shelfPick();
 // dropping files anywhere on the notch opens it on the shelf and adds them
 notch.addEventListener("dragover", e => {
@@ -1348,9 +1360,9 @@ notch.addEventListener("drop", e => {
 // ---- weather + downloads ----
 window.bridge.onWeather(w => { wx = w; render(); });
 window.bridge.onDownloads(list => { dls = list; render(); });
-window.bridge.onUpdateReady(v => toast({ update: true, app: "Islet", svg: NOTE_ICONS.update, color: "#30d158", title: `Islet ${v} is ready`, body: "Click to restart and update, or it installs when you quit.", ms: 10000 }));
-window.bridge.onDownloadDone(d => toast({ quiet: true, id: d.id, app: "Downloads", svg: NOTE_ICONS.download, color: "#0a84ff", title: d.name, body: "Downloaded. Click to show in folder." }));
-window.bridge.onScreenshot(d => toast({ quiet: true, id: d.id, app: "Screenshot", svg: NOTE_ICONS.image, color: "#30d158", title: d.name, body: "On the shelf. Drag it out, or click to show in folder." }));
+window.bridge.onUpdateReady(v => toast({ update: true, app: "Islet", svg: NOTE_ICONS.update, color: "#30d158", title: tr("Islet {version} is ready", { version: v }), body: tr("Click to restart and update, or it installs when you quit."), ms: 10000 }));
+window.bridge.onDownloadDone(d => toast({ quiet: true, id: d.id, app: "Downloads", svg: NOTE_ICONS.download, color: "#0a84ff", title: d.name, body: tr("Downloaded. Click to show in folder.") }));
+window.bridge.onScreenshot(d => toast({ quiet: true, id: d.id, app: "Screenshot", svg: NOTE_ICONS.image, color: "#30d158", title: d.name, body: tr("On the shelf. Drag it out, or click to show in folder.") }));
 
 // ---- look ----
 window.bridge.onTheme(t => {
@@ -1370,11 +1382,11 @@ window.bridge.onTheme(t => {
 
 // ---- phone drop ----
 async function startPhone() {
-  $("phoneMsg").textContent = "Starting…"; $("phoneUrl").textContent = ""; $("phoneQr").hidden = true;
+  $("phoneMsg").textContent = tr("Starting…"); $("phoneUrl").textContent = ""; $("phoneQr").hidden = true;
   const r = await window.bridge.phoneStart();
   if (openPanel !== "phonePanel") return window.bridge.phoneStop();
   if (r.error) { $("phoneMsg").textContent = r.error; return; }
-  $("phoneMsg").textContent = "Scan to connect";
+  $("phoneMsg").textContent = tr("Scan to connect");
   $("phoneUrl").textContent = r.url;
   $("phoneQr").src = r.qr; $("phoneQr").hidden = false;
 }
@@ -1389,7 +1401,7 @@ function drawLinks() {
     b.className = "lk"; b.title = l.url;
     b.append(Object.assign(document.createElement("i"), { textContent: favicon(l.url) }), Object.assign(document.createElement("span"), { textContent: l.title }));
     b.onclick = () => window.bridge.openLink(l.url);
-    x.className = "lx"; x.textContent = "×"; x.title = "Remove"; x.setAttribute("aria-label", `Remove ${l.title}`);
+    x.className = "lx"; x.textContent = "×"; x.title = tr("Remove"); x.setAttribute("aria-label", tr("Remove {name}", { name: l.title }));
     x.onclick = () => saveLinksNow(links.filter((_, k) => k !== i));
     li.append(b, x);
     return li;
@@ -1410,29 +1422,29 @@ const loadCities = () => { try { const c = JSON.parse(localStorage.getItem("cloc
 let cities = loadCities();
 const saveCities = () => { try { localStorage.setItem("clocks", JSON.stringify(cities)); } catch {} };
 function drawClocks() {
-  const now = new Date(), mine = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const now = new Date(), mine = now.toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit" });
   const sel = $("clockAdd");
-  if (sel.options.length === 1) sel.append(...Object.keys(CITIES).map(c => new Option(c, c)));
-  const offset = tz => { const d = new Date(now.toLocaleString("en-US", { timeZone: tz })), h = Math.round((d - new Date(now.toLocaleString("en-US"))) / 36e5 * 2) / 2; return h === 0 ? "Same time" : `${h > 0 ? "+" : ""}${h}h`; };
+  if (sel.options.length === 1) sel.append(...Object.keys(CITIES).map(c => new Option(tr(c), c))); // shown translated, stored by its English name
+  const offset = tz => { const d = new Date(now.toLocaleString("en-US", { timeZone: tz })), h = Math.round((d - new Date(now.toLocaleString("en-US"))) / 36e5 * 2) / 2; return h === 0 ? tr("Same time") : tr("{n}h", { n: `${h > 0 ? "+" : ""}${h}` }); };
   const row = (name, time, sub, tz) => {
     const li = document.createElement("li");
-    li.append(Object.assign(document.createElement("b"), { textContent: name }), Object.assign(document.createElement("small"), { textContent: sub }), Object.assign(document.createElement("strong"), { textContent: time }));
-    if (tz) { const x = Object.assign(document.createElement("button"), { className: "lx", textContent: "×", title: `Remove ${name}` }); x.onclick = () => { cities = cities.filter(c => c !== name); saveCities(); drawClocks(); }; li.append(x); }
+    li.append(Object.assign(document.createElement("b"), { textContent: tr(name) }), Object.assign(document.createElement("small"), { textContent: sub }), Object.assign(document.createElement("strong"), { textContent: time }));
+    if (tz) { const x = Object.assign(document.createElement("button"), { className: "lx", textContent: "×", title: tr("Remove {name}", { name: tr(name) }) }); x.onclick = () => { cities = cities.filter(c => c !== name); saveCities(); drawClocks(); }; li.append(x); }
     return li;
   };
-  $("clockList").replaceChildren(row("Here", mine, now.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })),
-    ...cities.map(c => row(c, now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: CITIES[c] }), offset(CITIES[c]), CITIES[c])));
+  $("clockList").replaceChildren(row("Here", mine, now.toLocaleDateString(loc(), { weekday: "short", day: "numeric", month: "short" })),
+    ...cities.map(c => row(c, now.toLocaleTimeString(loc(), { hour: "2-digit", minute: "2-digit", timeZone: CITIES[c] }), offset(CITIES[c]), CITIES[c])));
 }
 $("clockAdd").onchange = e => { const c = e.target.value; if (c && !cities.includes(c)) { cities.push(c); saveCities(); } e.target.value = ""; drawClocks(); };
 
 // ---- timer and focus: the same timers as the tray, plus the stopwatch ----
 function drawTimer() {
   const now = Date.now(), left = Math.max(0, (timerEnd - now) / 1000);
-  if (timerEnd > now) { $("timerBig").textContent = fmt(left); $("timerWhat").textContent = timerLabel; }
-  else if (stopwatchStart) { $("timerBig").textContent = fmt((now - stopwatchStart) / 1000); $("timerWhat").textContent = "Stopwatch"; }
-  else { $("timerBig").textContent = "0:00"; $("timerWhat").textContent = "No timer running"; }
-  $("timerSub").textContent = timerEnd > now ? "Running" : "Pick a length";
-  $("swBtn").textContent = stopwatchStart ? "Stop stopwatch" : "Stopwatch";
+  if (timerEnd > now) { $("timerBig").textContent = fmt(left); $("timerWhat").textContent = tlabel(timerLabel); }
+  else if (stopwatchStart) { $("timerBig").textContent = fmt((now - stopwatchStart) / 1000); $("timerWhat").textContent = tr("Stopwatch"); }
+  else { $("timerBig").textContent = "0:00"; $("timerWhat").textContent = tr("No timer running"); }
+  $("timerSub").textContent = timerEnd > now ? tr("Running") : tr("Pick a length");
+  $("swBtn").textContent = stopwatchStart ? tr("Stop stopwatch") : tr("Stopwatch");
 }
 $("timerChips").onclick = e => {
   const b = e.target.closest("button");
@@ -1450,14 +1462,14 @@ let lastPhaseDone = 0;
 window.bridge.onTimerDone(e => {
   if (!e || e.id === lastPhaseDone) return;
   lastPhaseDone = e.id;
-  toast({ app: "Timer", svg: NOTE_ICONS.timer, color: "#5e5ce6", title: "Time's up", body: `${e.label} has finished.` });
+  toast({ app: "Timer", svg: NOTE_ICONS.timer, color: "#5e5ce6", title: tr("Time's up"), body: tr("{label} has finished.", { label: tlabel(e.label) }) });
 });
 window.bridge.onFocusEvent(e => {
   if (e.id) { if (e.id === lastPhaseDone) return; lastPhaseDone = e.id; }
   if (e.plant) growPlant(e.id);
   drawFocusStats(e.stats);
   const svg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg>';
-  if (e.kind === "summary") toast({ id: "focus", app: "Focus", svg, color: "#5e5ce6", title: "Focus session done", body: `${e.body} ${e.stats}.` });
+  if (e.kind === "summary") toast({ id: "focus", app: "Focus", svg, color: "#5e5ce6", title: tr("Focus session done"), body: `${e.body} ${e.stats}${tr(".")}` });
   else toast({ id: "focus", app: "Focus", svg, color: e.kind === "break" ? "#30d158" : "#5e5ce6", title: e.title, body: e.body });
   if (e.kind === "break") peek(5000);
 });
@@ -1480,8 +1492,8 @@ function drawColors() {
   const f = window.Colors.formats(colors[0]);
   $("colorSwatch").style.setProperty("--c", f?.hex || "");
   $("colorCodes").replaceChildren(...(f ? Object.values(f) : []).map(code => {
-    const b = Object.assign(document.createElement("button"), { textContent: code, title: "Copy" });
-    b.onclick = () => { window.bridge.copyText(code); b.textContent = "Copied"; setTimeout(() => { b.textContent = code; }, 900); };
+    const b = Object.assign(document.createElement("button"), { textContent: code, title: tr("Copy") });
+    b.onclick = () => { window.bridge.copyText(code); b.textContent = tr("Copied"); setTimeout(() => { b.textContent = code; }, 900); };
     return b;
   }));
   $("colorRecent").replaceChildren(...colors.slice(1).map(hex => {
@@ -1498,7 +1510,7 @@ function pickedColor(hex, copy = true) {
   drawColors();
 }
 $("colorPick").hidden = !("EyeDropper" in window);
-if ($("colorPick").hidden) $("colorHint").textContent = "Picking from the screen isn't available in this version.";
+if ($("colorPick").hidden) $("colorHint").textContent = tr("Picking from the screen isn't available in this version.");
 $("colorPick").onclick = async () => {
   try { pickedColor((await new EyeDropper().open()).sRGBHex); } catch {} // Esc cancels
 };
@@ -1506,25 +1518,25 @@ $("colorPick").onclick = async () => {
 // ---- system: CPU, memory, disk, battery, Bluetooth batteries, uptime ----
 let btDevices = [];
 window.bridge.onDevices(list => { btDevices = list || []; });
-window.bridge.onDeviceLow(d => toast({ app: "Bluetooth", svg: NOTE_ICONS.batteryLow, color: "#d1453b", title: `${d.name} battery low`, body: `${d.battery}% left. Charge it soon.` }));
+window.bridge.onDeviceLow(d => toast({ app: "Bluetooth", svg: NOTE_ICONS.batteryLow, color: "#d1453b", title: tr("{name} battery low", { name: d.name }), body: tr("{n}% left. Charge it soon.", { n: d.battery }) }));
 // Bluetooth device island: a pop-up when a device connects or disconnects
 const btIcon = n => /bud|pod|ear|head|phone|airdopes|buzz|sound|audio|speaker|jbl|sony|wh-|wf-/i.test(n) ? NOTE_ICONS.headphones : /mouse/i.test(n) ? NOTE_ICONS.mouse : /keyboard|keys/i.test(n) ? NOTE_ICONS.keyboard : NOTE_ICONS.bluetooth;
-const btBody = b => b == null ? "Connected" : `Connected · ${b}% battery`;
+const btBody = b => b == null ? tr("Connected") : tr("Connected · {n}% battery", { n: b });
 window.bridge.onBtConnect(e => toast(e.type === "connected"
   ? { quiet: true, id: "bt-" + e.name, app: "Bluetooth", svg: btIcon(e.name), color: "#0a84ff", title: e.name, body: btBody(e.battery), ms: 4000 }
-  : { quiet: true, id: "bt-" + e.name, app: "Bluetooth", svg: btIcon(e.name), color: "#636366", title: e.name, body: "Disconnected", ms: 3000 }));
+  : { quiet: true, id: "bt-" + e.name, app: "Bluetooth", svg: btIcon(e.name), color: "#636366", title: e.name, body: tr("Disconnected"), ms: 3000 }));
 window.bridge.onBtBattery(d => toast({ quiet: true, id: "bt-" + d.name, app: "Bluetooth", svg: btIcon(d.name), color: "#0a84ff", title: d.name, body: btBody(d.battery), ms: 4000 }));
-window.bridge.onAgentUpdate(u => toast({ quiet: true, app: u.name, svg: NOTE_ICONS.update, color: "#6b5bd6", title: `${u.name} ${u.version} is out`, body: `Update with: ${u.update}`, ms: 7000 }));
+window.bridge.onAgentUpdate(u => toast({ quiet: true, app: u.name, svg: NOTE_ICONS.update, color: "#6b5bd6", title: tr("{name} {version} is out", { name: u.name, version: u.version }), body: tr("Update with: {command}", { command: u.update }), ms: 7000 }));
 const gb = n => `${(n / 1024 ** 3).toFixed(1)} GB`;
 async function drawSys() {
   const s = await window.bridge.sysStats();
-  $("sysCpuName").textContent = `${s.cpuName} · ${s.cores} threads`;
+  $("sysCpuName").textContent = tr("{cpu} · {n} threads", { cpu: s.cpuName, n: s.cores });
   const used = s.mem.total - s.mem.free, up = Math.floor(s.uptime / 3600);
-  const m = [["CPU", s.cpu, `${s.cpu}%`], ["Memory", Math.round(100 * used / s.mem.total), `${gb(used)} of ${gb(s.mem.total)}`]];
-  if (s.disk) m.push(["Disk", Math.round(100 * (1 - s.disk.free / s.disk.total)), `${gb(s.disk.free)} free`]);
-  if (battery) m.push(["Battery", Math.round(battery.level * 100), battery.charging ? "Charging" : "On battery"]);
+  const m = [["CPU", s.cpu, `${s.cpu}%`], [tr("Memory"), Math.round(100 * used / s.mem.total), tr("{used} of {total}", { used: gb(used), total: gb(s.mem.total) })]];
+  if (s.disk) m.push([tr("Disk"), Math.round(100 * (1 - s.disk.free / s.disk.total)), tr("{size} free", { size: gb(s.disk.free) })]);
+  if (battery) m.push([tr("Battery"), Math.round(battery.level * 100), battery.charging ? tr("Charging") : tr("On battery")]);
   for (const d of btDevices) m.push([d.name, d.battery, "Bluetooth"]);
-  m.push(["Uptime", null, up >= 24 ? `${Math.floor(up / 24)}d ${up % 24}h` : `${up}h ${Math.floor(s.uptime % 3600 / 60)}m`]);
+  m.push([tr("Uptime"), null, up >= 24 ? tr("{d}d {h}h", { d: Math.floor(up / 24), h: up % 24 }) : tr("{h}h {m}m", { h: up, m: Math.floor(s.uptime % 3600 / 60) })]);
   $("sysMeters").replaceChildren(...m.map(([name, pct, text]) => {
     const d = document.createElement("div");
     d.append(Object.assign(document.createElement("small"), { textContent: name, title: name }), Object.assign(document.createElement("strong"), { textContent: pct == null ? text : `${pct}%` }));
@@ -1542,12 +1554,12 @@ async function drawGit() {
   const g = s ? await window.bridge.devGit(s.cwd) : null;
   $("gitRepo").textContent = g ? g.repo : "";
   if (!g) {
-    $("gitLine").textContent = s ? "Not a git repository" : "Start Claude Code or Codex in a project to see its git status";
+    $("gitLine").textContent = s ? tr("Not a git repository") : tr("Start Claude Code or Codex in a project to see its git status");
     $("gitFiles").replaceChildren(); $("tabGitN").textContent = "";
     return;
   }
-  const sync = [g.ahead ? `↑${g.ahead}` : "", g.behind ? `↓${g.behind}` : ""].filter(Boolean).join(" ") || "in sync";
-  $("gitLine").replaceChildren(el("b", { textContent: g.branch }), el("span", { textContent: ` · ${sync} · ${g.files.length ? `${g.files.length} changed` : "clean"}` }));
+  const sync = [g.ahead ? `↑${g.ahead}` : "", g.behind ? `↓${g.behind}` : ""].filter(Boolean).join(" ") || tr("in sync");
+  $("gitLine").replaceChildren(el("b", { textContent: g.branch }), el("span", { textContent: ` · ${sync} · ${g.files.length ? tr("{n} changed", { n: g.files.length }) : tr("clean")}` }));
   $("tabGitN").textContent = g.files.length || "";
   $("gitFiles").replaceChildren(...g.files.slice(0, 30).map(f => el("li", { title: f.file }, el("i", { textContent: f.code, className: `c${f.code === "?" ? "N" : f.code}` }), el("span", { textContent: f.file }))));
 }
@@ -1555,20 +1567,20 @@ async function drawPorts() {
   const list = await window.bridge.devPorts();
   $("tabPortsN").textContent = list.length || "";
   $("portsList").replaceChildren(...(list.length ? list.map(p => {
-    const open = el("button", { className: "link", textContent: "Open", title: `Open localhost:${p.port}`, onclick: () => window.bridge.devOpenPort(p.port) });
-    const kill = el("button", { className: "link stop", textContent: "Stop", title: `End ${p.name || "process"} (${p.pid})` });
+    const open = el("button", { className: "link", textContent: tr("Open"), title: tr("Open localhost:{port}", { port: p.port }), onclick: () => window.bridge.devOpenPort(p.port) });
+    const kill = el("button", { className: "link stop", textContent: tr("Stop"), title: tr("End {name} ({pid})", { name: p.name || tr("process"), pid: p.pid }) });
     let armed = false;
-    const cancel = el("button", { className: "link", textContent: "Cancel", hidden: true });
-    cancel.onclick = () => { armed = false; kill.textContent = "Stop"; cancel.hidden = true; };
+    const cancel = el("button", { className: "link", textContent: tr("Cancel"), hidden: true });
+    cancel.onclick = () => { armed = false; kill.textContent = tr("Stop"); cancel.hidden = true; };
     kill.onclick = async () => {
-      if (!armed) { armed = true; kill.textContent = "Stop " + (p.name || "process") + " (" + p.pid + ") and its children?"; cancel.hidden = false; return; }
+      if (!armed) { armed = true; kill.textContent = tr("Stop {name} ({pid}) and its children?", { name: p.name || tr("process"), pid: p.pid }); cancel.hidden = false; return; }
       kill.disabled = true; cancel.disabled = true;
       const ok = await window.bridge.devKill(p.pid);
-      if (!ok) toast({ app: "Dev", title: "Couldn't stop the process. Refresh the ports list and try again." });
+      if (!ok) toast({ app: "Dev", title: tr("Couldn't stop the process. Refresh the ports list and try again.") });
       drawPorts();
     };
     return el("li", {}, el("b", { textContent: `:${p.port}` }), el("span", { textContent: p.name.replace(/\.exe$/i, "") || `pid ${p.pid}` }), open, kill, cancel);
-  }) : [el("li", { className: "none", textContent: "No dev servers running" })]));
+  }) : [el("li", { className: "none", textContent: tr("No dev servers running") })]));
 }
 $("portsRefresh").onclick = drawPorts;
 // a failed save (#256) keeps the edit on screen as snipPending and says "Not saved"; clicking the
@@ -1577,9 +1589,9 @@ let snippets = [], snipPending = null;
 async function drawSnippets() {
   if (!snipPending) snippets = await window.bridge.snippetsGet();
   $("snipList").replaceChildren(...snippets.map((sn, i) => {
-    const copy = el("button", { className: "snip", title: sn.text }, el("b", { textContent: sn.name }), el("code", { textContent: sn.text }));
+    const copy = el("button", { className: "snip", title: sn.text }, el("b", { textContent: tr(sn.name) }), el("code", { textContent: sn.text }));
     copy.onclick = () => { window.bridge.copySnippet(sn.text); copy.classList.add("copied"); setTimeout(() => copy.classList.remove("copied"), 900); };
-    const del = el("button", { className: "link", textContent: "×", title: "Remove" });
+    const del = el("button", { className: "link", textContent: "×", title: tr("Remove") });
     del.onclick = () => saveSnips(snippets.filter((_, j) => j !== i));
     return el("li", {}, copy, del);
   }));
@@ -1595,8 +1607,8 @@ $("snipAdd").onclick = async () => { const r = await window.bridge.snippetFromCl
 $("snipErr").onclick = () => { if (snipPending) saveSnips(snipPending); };
 async function drawDecode() {
   const d = await window.bridge.devDecode();
-  $("decTitle").textContent = d ? d.title : "";
-  $("decText").textContent = d ? d.text : "Copy JSON, a JWT, Base64, a timestamp or a URL-encoded string to decode it here.";
+  $("decTitle").textContent = d ? tr(d.title) : "";
+  $("decText").textContent = d ? d.text : tr("Copy JSON, a JWT, Base64, a timestamp or a URL-encoded string to decode it here.");
   $("decText").classList.toggle("none", !d);
 }
 // dock: a tool's name appears above it after a short hover
@@ -1610,7 +1622,7 @@ for (const b of document.querySelectorAll(".dock button")) {
 window.bridge.onOpenPanel(id => { if (PANELS.includes(id)) { setOpen(true); showPanel(id, false); } });
 window.bridge.onGithub(list => {
   if (dndOn || focusing()) return; // Do Not Disturb and focus rounds keep GitHub quiet
-  for (const n of list.slice(0, 3)) toast({ app: "GitHub", svg: NOTE_ICONS.github, color: "#24292f", title: n.title, body: `${n.reason} · ${n.repo}`, open: n.url, ms: 7000 });
+  for (const n of list.slice(0, 3)) toast({ app: "GitHub", svg: NOTE_ICONS.github, color: "#24292f", title: n.title, body: `${tr(n.reason)} · ${n.repo}`, open: n.url, ms: 7000 });
 });
 
 // ---- AI coding: every Claude Code and Codex session with its last actions ----
@@ -1619,15 +1631,15 @@ function drawAi() {
   $("aiList").replaceChildren(...sessions.map(s => {
     const li = document.createElement("li"), head = document.createElement("button");
     li.dataset.status = s.status;
-    head.append(Object.assign(document.createElement("i"), {}), Object.assign(document.createElement("b"), { textContent: s.project }), Object.assign(document.createElement("small"), { textContent: `${s.agent === "codex" ? "Codex" : "Claude"} · ${STATUS[s.status]} · ${ago(Date.now() - s.time)}` }));
-    head.title = s.cwd ? "Open project folder" : "";
+    head.append(Object.assign(document.createElement("i"), {}), Object.assign(document.createElement("b"), { textContent: s.project }), Object.assign(document.createElement("small"), { textContent: `${s.agent === "codex" ? "Codex" : "Claude"} · ${stLabel(s.status)} · ${ago(Date.now() - s.time)}` }));
+    head.title = s.cwd ? tr("Open project folder") : "";
     head.onclick = () => s.cwd && window.bridge.openProject(s.cwd);
-    li.append(head, Object.assign(document.createElement("p"), { textContent: s.actions.map(a => a.action).join(" · ") || "No activity yet" }));
+    li.append(head, Object.assign(document.createElement("p"), { textContent: s.actions.map(a => a.action).join(" · ") || tr("No activity yet") }));
     if (s.context) {
       const c = s.context, m = document.createElement("div");
       m.className = "ctx"; m.dataset.level = c.pct >= 85 ? "high" : c.pct >= 65 ? "mid" : "ok";
-      m.title = `Context window: ${c.tokens.toLocaleString()} of ${c.limit.toLocaleString()} tokens`;
-      m.append(Object.assign(document.createElement("i"), {}), Object.assign(document.createElement("small"), { textContent: `Context ${c.pct}%` }));
+      m.title = tr("Context window: {used} of {limit} tokens", { used: c.tokens.toLocaleString(loc()), limit: c.limit.toLocaleString(loc()) });
+      m.append(Object.assign(document.createElement("i"), {}), Object.assign(document.createElement("small"), { textContent: tr("Context {n}%", { n: c.pct }) }));
       m.firstChild.style.width = c.pct + "%";
       li.append(m);
     }
@@ -1642,7 +1654,7 @@ async function drawLimits(force) {
   if (!force && Date.now() - limitsAt < 30000) return;
   limitsAt = Date.now();
   const r = await window.bridge.aiLimits().catch(() => null), now = Date.now(), cards = [];
-  const until = t => { const m = Math.max(0, Math.round((t - now) / 60000)); return m >= 1440 ? `${Math.round(m / 1440)}d ${Math.round((m % 1440) / 60)}h` : m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
+  const until = t => { const m = Math.max(0, Math.round((t - now) / 60000)); return m >= 1440 ? tr("{d}d {h}h", { d: Math.round(m / 1440), h: Math.round((m % 1440) / 60) }) : m >= 60 ? tr("{h}h {m}m", { h: Math.floor(m / 60), m: m % 60 }) : tr("{n}m", { n: m }); };
   // a ring with rounded ends that fills to pct; null draws an empty track with a number in it
   const ring = (label, pct, center, sub, title) => {
     const box = el("div", { className: "lring", title }), C = 2 * Math.PI * 22;
@@ -1666,25 +1678,26 @@ async function drawLimits(force) {
     if (foot) c.append(el("p", { textContent: foot }));
     cards.push(c);
   };
-  const LBL = { session: "5-hour", week: "Weekly" };
+  const LBL = { session: tr("5-hour"), week: tr("Weekly") };
+  const LIMIT = { session: "Claude 5-hour limit", week: "Claude weekly limit" }, CX_LIMIT = { session: "Codex 5-hour limit, as Codex last reported it", week: "Codex weekly limit, as Codex last reported it" };
   // Claude: plan percentages when the usage call works, otherwise the tokens counted locally
   const cp = r?.claudePlan, cu = r?.claude;
   if (cp || cu) {
     const rings = ["session", "week"].map(k => {
       const p = cp?.[k], w = cu?.[k];
-      return p ? ring(LBL[k], p.pct, String(p.pct), p.resetsAt ? `${until(p.resetsAt)} left` : "used", `Claude ${LBL[k].toLowerCase()} limit`)
-        : ring(LBL[k], null, w ? short(w.tokens) : "—", "tokens", `Claude Code tokens in the last ${k === "session" ? "5 hours" : "7 days"}, from local transcripts`);
+      return p ? ring(LBL[k], p.pct, String(p.pct), p.resetsAt ? tr("{time} left", { time: until(p.resetsAt) }) : tr("used"), tr(LIMIT[k]))
+        : ring(LBL[k], null, w ? short(w.tokens) : "—", tr("tokens"), k === "session" ? tr("Claude Code tokens in the last 5 hours, from local transcripts") : tr("Claude Code tokens in the last 7 days, from local transcripts"));
     });
     const s = cu?.session;
-    card("claude", "Claude", cp ? "Plan limits" : "Tracked locally", rings, s && cp ? `${short(s.tokens)} tokens · ${s.turns} replies in the last 5 h` : "");
+    card("claude", "Claude", cp ? tr("Plan limits") : tr("Tracked locally"), rings, s && cp ? tr("{tokens} tokens · {n} replies in the last 5 h", { tokens: short(s.tokens), n: s.turns }) : "");
   }
   const cx = r?.codex;
   if (cx) {
     const rings = ["session", "week"].filter(k => cx[k]).map(k => {
       const w = cx[k], fresh = w.resetsAt && w.resetsAt <= now; // the window rolled over since Codex last ran
-      return ring(LBL[k], fresh ? 0 : w.pct, String(fresh ? 0 : w.pct), fresh ? "fresh" : w.resetsAt ? `${until(w.resetsAt)} left` : "used", `Codex ${LBL[k].toLowerCase()} limit, as Codex last reported it`);
+      return ring(LBL[k], fresh ? 0 : w.pct, String(fresh ? 0 : w.pct), fresh ? tr("fresh") : w.resetsAt ? tr("{time} left", { time: until(w.resetsAt) }) : tr("used"), tr(CX_LIMIT[k]));
     });
-    card("codex", "Codex", cx.at ? `Updated ${now - cx.at >= 864e5 ? `${Math.round((now - cx.at) / 864e5)}d ago` : ago(now - cx.at) === "now" ? "now" : `${ago(now - cx.at)} ago`}` : "Plan limits", rings);
+    card("codex", "Codex", cx.at ? tr("Updated {when}", { when: now - cx.at >= 864e5 ? tr("{n}d ago", { n: Math.round((now - cx.at) / 864e5) }) : now - cx.at < 4500 ? tr("now") : tr("{time} ago", { time: ago(now - cx.at) }) }) : tr("Plan limits"), rings);
   }
   $("aiLimits").replaceChildren(...cards);
   $("aiLimits").hidden = !cards.length;
@@ -1710,3 +1723,14 @@ function sendBox() {
 }
 new ResizeObserver(sendBox).observe(notch);
 sendBox();
+
+// ---- display language switched in settings: static text first, then whatever scripts drew ----
+window.bridge.onLang?.(({ lang, strings }) => {
+  window.I18N.setLang(lang, strings);
+  window.I18N.translateDom(document);
+  $("clockAdd").length = 1; // city names are added again in the new language
+  prevAction = "";
+  applyDnd(dndOn); battShow?.(); drawShelf(shelfFiles); drawClips(); drawSearch(); renderClaude(); renderAlbum();
+  if (openPanel) OPENED[openPanel]?.();
+  render();
+});

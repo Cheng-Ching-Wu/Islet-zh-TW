@@ -9,8 +9,11 @@ function missedLog() {
       apps = new Map();
       const count = list.reduce((n, [, k]) => n + k, 0);
       if (!count) return null;
-      const names = list.slice(0, 3).map(([a]) => a), more = list.length - names.length;
-      return { count, apps: names, text: `${count} notification${count === 1 ? "" : "s"} from ${names.join(", ")}${more ? ` and ${more} more` : ""}` };
+      const { tr } = require("./i18n");
+      const names = list.slice(0, 3).map(([a]) => (a === "An app" ? tr(a) : a)), more = list.length - names.length;
+      const from = names.join(", ");
+      return { count, apps: names, text: count === 1 ? tr("1 notification from {apps}", { apps: from }) + (more ? tr(" and {n} more", { n: more }) : "")
+        : tr("{n} notifications from {apps}", { n: count, apps: from }) + (more ? tr(" and {n} more", { n: more }) : "") };
     },
   };
 }

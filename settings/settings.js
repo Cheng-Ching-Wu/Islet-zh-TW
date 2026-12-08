@@ -1,4 +1,7 @@
 // Settings form: every change is saved straight away.
+// display language (zh-TW fork): the page's own text is translated in place; script text goes through tr()
+const { tr } = window.I18N;
+{ const l = window.settings.i18n?.(); if (l) window.I18N.setLang(l.lang, l.strings); window.I18N.translateDom(document); }
 const form = document.querySelector("main");
 const field = n => form.querySelector(`[name="${n}"]`);
 const status = document.getElementById("status");
@@ -38,9 +41,9 @@ async function save() {
   try {
     saved = await window.settings.save(collect());
     if (mine === saves) fill(saved, since); // a newer save's answer is still to come
-    status.textContent = "Saved.";
+    status.textContent = tr("Saved.");
   } catch (e) {
-    status.textContent = `Couldn't save: ${e.message}`;
+    status.textContent = tr("Couldn't save: {error}", { error: e.message });
   }
   clearTimeout(form._t);
   form._t = setTimeout(() => (status.textContent = ""), 2000);
@@ -52,29 +55,29 @@ form.addEventListener("input", () => { inputDirty = true; if (loaded) save(); el
 window.addEventListener?.("beforeunload", e => {
   if (!loaded || !inputDirty) return;
   const result = window.settings.saveSync(collect());
-  if (!result.ok) { e.preventDefault(); e.returnValue = false; status.textContent = "Couldn't save: " + result.error; }
+  if (!result.ok) { e.preventDefault(); e.returnValue = false; status.textContent = tr("Couldn't save: {error}", { error: result.error }); }
 });
 // picking a colour means using it
 field("accentColor").addEventListener("input", () => { form.querySelector('[name="accentMode"][value="fixed"]').checked = true; });
 
 // custom pet: shown by name, picked or cleared through the main process
 function drawPet(s) {
-  document.getElementById("petName").textContent = s.petName || "the cat";
+  document.getElementById("petName").textContent = s.petName || tr("the cat");
   document.getElementById("petClear").hidden = !s.petName;
   document.getElementById("petDoudou").hidden = s.customPet === "doudou";
 }
 for (const [id, call] of [["petDoudou", "useDoudou"], ["petPick", "pickPet"], ["petClear", "clearPet"]]) {
   document.getElementById(id).addEventListener("click", async () => {
-    try { saved = await window.settings[call](); fill(saved, snapshot()); drawPet(saved); status.textContent = saved.petName ? `Pet: ${saved.petName}` : "Back to the cat."; }
-    catch (e) { status.textContent = `Couldn't use that pet: ${e.message.replace(/^.*Error: /, "")}`; }
+    try { saved = await window.settings[call](); fill(saved, snapshot()); drawPet(saved); status.textContent = saved.petName ? tr("Pet: {name}", { name: saved.petName }) : tr("Back to the cat."); }
+    catch (e) { status.textContent = tr("Couldn't use that pet: {error}", { error: e.message.replace(/^.*Error: /, "") }); }
   });
 }
 
 // Theme Studio: share the current look as a code, or apply someone else's
 document.getElementById("themeCopy").addEventListener("click", async () => {
   const code = await window.settings.themeCode();
-  try { await navigator.clipboard.writeText(code); status.textContent = "Theme code copied."; }
-  catch { document.getElementById("themeCode").value = code; status.textContent = "Copy the code from the box."; }
+  try { await navigator.clipboard.writeText(code); status.textContent = tr("Theme code copied."); }
+  catch { document.getElementById("themeCode").value = code; status.textContent = tr("Copy the code from the box."); }
 });
 document.getElementById("themeApply").addEventListener("click", async () => {
   const box = document.getElementById("themeCode");
@@ -82,14 +85,26 @@ document.getElementById("themeApply").addEventListener("click", async () => {
     saved = await window.settings.themeApply(box.value);
     fill(saved, snapshot());
     box.value = "";
-    status.textContent = "Theme applied.";
-  } catch { status.textContent = "That isn't an Islet theme code."; }
+    status.textContent = tr("Theme applied.");
+  } catch { status.textContent = tr("That isn't an Islet theme code."); }
 });
 
 function calendarStatus(ev) {
-  document.getElementById("calendarStatus").textContent = ev?.error || (ev ? "Next: " + ev.title + " at " + new Date(ev.start).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "No upcoming event (or calendar off).");
+  lastCalendar = ev;
+  document.getElementById("calendarStatus").textContent = ev?.error || (ev ? tr("Next: {title} at {time}", { title: ev.title, time: new Date(ev.start).toLocaleTimeString(window.I18N.locale(), { hour: "numeric", minute: "2-digit" }) }) : tr("No upcoming event (or calendar off)."));
 }
+let lastCalendar = null;
 window.settings.onCalendarStatus?.(calendarStatus);
+// the language was switched (here or from the tray): redraw in place, nothing is saved again
+window.settings.onLang?.(({ lang, strings }) => {
+  window.I18N.setLang(lang, strings);
+  window.I18N.translateDom(document);
+  status.textContent = "";
+  if (saved) drawPet(saved);
+  calendarStatus(lastCalendar);
+  const sel = field("language");
+  if (sel && sel.value !== lang && document.activeElement !== sel) sel.value = lang;
+});
 const atStart = snapshot();
 window.settings.load().then(s => {
   calendarStatus(s.calendarState);

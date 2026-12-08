@@ -1,0 +1,70 @@
+# 安全審查（SECURITY_REVIEW）
+
+審查日期：2026-12-08。範圍：本分支相對於上游 goprocker/Islet（版本 2.6.15）的所有修改，以及既有的網路請求與資料儲存。
+
+## 結論
+
+- 在地化修改**沒有新增任何網路請求、遙測、使用者行為追蹤或雲端同步**。
+- 沒有新增任何 npm 相依套件。`package.json` 的 `dependencies` 與 `devDependencies` 都沒有變動。
+- 沒有移除任何既有功能所需的網路連線。
+- 剪貼簿、筆記、檔案內容不會被本分支傳送到任何外部服務。翻譯完全在本機進行，語系檔隨程式一起打包。
+- Electron 安全設定維持上游原樣，沒有更動。
+- 沒有要求額外的系統管理員權限。安裝版和上游一樣採全機安裝，需要管理員權限，原因是寫入 Program Files 和新增手機傳檔的防火牆規則。免安裝版不需要管理員權限。
+- 沒有偽造程式碼簽章。發行檔**未簽章**，README 與 Release 說明都已明確標示。
+
+## 本分支的修改與安全相關性
+
+| 修改 | 安全影響 |
+| --- | --- |
+| `src/i18n.js`：純字串查表與 DOM 文字替換 | 只修改文字節點的 `nodeValue` 和指定屬性（title、placeholder、aria-label、alt、label），**不使用 `innerHTML`**，不會引入 XSS。翻譯值沒有被當成 HTML 解析。 |
+| `ipcMain.on("i18n:get")`：同步 IPC | 只回傳語言代碼和字串表，不接受任何參數，也不讀取使用者指定的檔案。 |
+| preload 新增 `i18n()`、`onLang()` | 透過 `contextBridge` 暴露，只傳遞語言資料，沒有開放 Node API。 |
+| `config.language` | 由 `i18n.normalize()` 限制在 `zh-TW`／`en`；`config-check.js` 也會驗證。 |
+| 手機傳檔頁面的翻譯 | 翻譯字串以 `JSON.stringify` 注入頁內的 script，並把 `<` 跳脫，避免 `</script>` 截斷。頁面原有的 HMAC 驗證機制沒有變動。 |
+| 防火牆規則改名 | 規則內容相同（入站、僅私人網路設定檔、以程式路徑限定），只改名稱，避免與官方版互相刪除。 |
+| `src/lyrics.js` User-Agent | 只把識別字串改成本分支網址，請求內容不變。 |
+| `.github/workflows/zh-tw-*.yml` | `permissions` 最小化：CI 為 `contents: read`，發行為 `contents: write`。action 都固定到 commit SHA，與上游相同。不使用任何第三方 secret。 |
+
+## 既有的網路請求（上游原有，本分支未變更）
+
+| 目的地 | 用途 | 觸發條件 | 傳送的資料 |
+| --- | --- | --- | --- |
+| `geocoding-api.open-meteo.com`、`api.open-meteo.com` | 天氣 | 有設定城市（`weatherCity`）時定期查詢 | 城市名稱、經緯度 |
+| `lrclib.net` | 歌詞 | 播放音樂並開啟歌詞時 | 歌名、歌手、專輯、長度 |
+| `accounts.spotify.com`、`api.spotify.com` | Spotify 控制 | 只有使用者自行填寫 Client ID 並登入後 | OAuth PKCE 權杖、播放控制指令 |
+| `api.anthropic.com/api/oauth/usage` | 顯示 Claude 方案用量 | 開啟 AI 面板，且本機有 Claude Code 登入資訊時 | Claude Code 既有的 OAuth 權杖，只送往 api.anthropic.com |
+| `registry.npmjs.org` | 檢查 Claude Code／Codex 等 CLI 是否有新版 | 定期 | 套件名稱 |
+| 使用者設定的 iCal 網址 | 行事曆 | 有設定 iCal 網址時 | 只有 GET 該網址 |
+| GitHub（經由本機 `gh` CLI） | GitHub 通知、PR／部署狀態 | 已安裝並登入 `gh` 時 | 由 `gh` 自行處理驗證 |
+| GitHub Releases：**Cheng-Ching-Wu/Islet-zh-TW** | 自動更新 | 安裝版啟動時和每 6 小時 | 下載 `latest.yml` 和安裝檔。**本分支已改為指向自己的 repo**，不會下載官方版。 |
+| 本機 `127.0.0.1:47321` | 接收 Claude Code／Codex hook 事件 | 常駐 | 僅限本機，並以 `~/.islet-hook-token` 驗證 |
+| 區域網路（隨機連接埠） | 手機傳檔 | 使用者開啟手機傳檔時 | 手機上傳的檔案。以 QR code 內的金鑰做 HMAC 驗證；防火牆僅允許私人網路 |
+
+## 資料儲存位置
+
+安裝版的 userData 為 `%APPDATA%\Islet-zh-TW`；從原始碼以 `npm start` 執行時為 `%APPDATA%\islet-zh-tw`。兩者都與官方版的資料夾分開。
+
+| 檔案 | 內容 |
+| --- | --- |
+| `config.json` | 所有設定，包含新的 `language` |
+| `notes.txt` | 筆記內容（純文字） |
+| `clip-pins.json` | 釘選的剪貼簿項目；未釘選的剪貼簿紀錄只保存在記憶體中 |
+| `shelf.json` | 暫存區的檔案路徑清單 |
+| `links.json` | 連結工具儲存的網址 |
+| `focus.json` | 專注紀錄（保留 60 天） |
+| `weather.json` | 天氣快取 |
+| `spotify-token.json` | Spotify 權杖；系統支援時以 Electron `safeStorage`（Windows DPAPI）加密，不支援時為明文（上游行為） |
+| `agent-updates.json`、`banners.json`、`lid-awake.json` | 狀態旗標 |
+| `pets\<id>\` | 使用者匯入的自訂寵物 |
+| `hooks-set`、`codex-hooks-set`、`build-hooks-set`、`login-set*` | 首次執行的設定旗標 |
+
+使用者家目錄中的檔案：
+
+- `~/.islet-hook-token`：hook 驗證權杖。
+- `~/.claude/settings.json`、`~/.codex/`：首次執行時加入 Islet 的 hook 設定。這是上游原有行為；可在設定中移除。
+
+## 已知風險與限制
+
+- **未簽章**：SmartScreen 會警告。本分支不嘗試繞過 SmartScreen，也不宣稱已簽章。
+- **與官方版同時執行**：兩者使用相同的 hook 連接埠（47321）和 `~/.islet-hook-token`。同時執行時，後啟動的一方無法接收 AI hook 事件，Claude Code 的 hook 設定也可能互相覆蓋。建議只安裝其中一個。這是上游的設計，為了降低與上游的差異，本分支未修改。
+- **`asar: false`**：沿用上游設定，安裝目錄中的程式碼是明文。這不是新的風險。

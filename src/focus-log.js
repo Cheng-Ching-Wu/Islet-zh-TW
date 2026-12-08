@@ -1,6 +1,7 @@
 // Focus Mode 2.0 (#226): minutes focused per day, a streak, break tips and a session summary.
 // The log is { days: { "YYYY-MM-DD": { min, rounds } } }, kept for 60 days in userData/focus.json.
 const KEEP_DAYS = 60;
+const { tr } = require("./i18n");
 
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -38,19 +39,19 @@ function stats(log, d = new Date()) {
   return { min: t.min, rounds: t.rounds, streak: streak(log, d) };
 }
 
-const mins = m => m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? `${m % 60} min` : ""}`.trim() : `${m} min`;
+const mins = m => m >= 60 ? (m % 60 ? tr("{h} h {m} min", { h: Math.floor(m / 60), m: m % 60 }) : tr("{h} h", { h: Math.floor(m / 60) })) : tr("{n} min", { n: m });
 
 const TIPS = ["Stand up and stretch.", "Look at something far away for a bit.", "Get some water.", "Roll your shoulders and breathe out slowly.", "Step away from the screen."];
-const breakTip = round => TIPS[(Math.max(1, round) - 1) % TIPS.length];
+const breakTip = round => tr(TIPS[(Math.max(1, round) - 1) % TIPS.length]);
 
 // one line for the end of a session; null when nothing was focused
 function summary(session) {
   if (!session || (!session.rounds && session.min < 1)) return null;
-  if (!session.rounds) return `${mins(session.min)} focused.`;
-  const r = session.rounds === 1 ? "1 round" : `${session.rounds} rounds`;
-  return `${r}, ${mins(session.min)} focused.`;
+  if (!session.rounds) return tr("{time} focused.", { time: mins(session.min) });
+  const r = session.rounds === 1 ? tr("1 round") : tr("{n} rounds", { n: session.rounds });
+  return tr("{rounds}, {time} focused.", { rounds: r, time: mins(session.min) });
 }
 
-const statsLine = s => !s.min ? "No focus time yet today" : `Today ${mins(s.min)}${s.rounds ? ` · ${s.rounds === 1 ? "1 round" : `${s.rounds} rounds`}` : ""}${s.streak > 1 ? ` · ${s.streak}-day streak` : ""}`;
+const statsLine = s => !s.min ? tr("No focus time yet today") : `${tr("Today {time}", { time: mins(s.min) })}${s.rounds ? ` · ${s.rounds === 1 ? tr("1 round") : tr("{n} rounds", { n: s.rounds })}` : ""}${s.streak > 1 ? ` · ${tr("{n}-day streak", { n: s.streak })}` : ""}`;
 
 module.exports = { dayKey, clean, add, streak, stats, breakTip, summary, statsLine, mins };

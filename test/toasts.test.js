@@ -31,7 +31,7 @@ function setup() {
     clearTimeout: id => timers.delete(id),
   };
   vm.runInNewContext(`${piece}
-    globalThis.api = { toast, get queue() { return toasts.map(t => t.title); }, get busy() { return toastBusy; }, get current() { return current?.title; } };`, context);
+    globalThis.api = { toast, get queue() { return toasts.map(t => t.title); }, get busy() { return toastBusy; }, get current() { return current?.title; } };`, Object.assign(context, { tr: require("../src/i18n").tr })); // zh-TW fork: UI text goes through tr()
   // run whatever is scheduled until the queue has nothing left to do
   const runTimers = () => { while (timers.size) { const [id, fn] = timers.entries().next().value; timers.delete(id); fn(); } };
   const runOne = () => { const [id, fn] = timers.entries().next().value; timers.delete(id); fn(); };

@@ -41,6 +41,11 @@ const { missedLog } = require("./missed");
 const { shapeRect, sameRect } = require("./shape");
 const QRCode = require("qrcode");
 const petPack = require("./pet-pack");
+// display language (zh-TW fork): every module's text goes through tr(); see LOCALIZATION.md
+const i18n = require("./i18n");
+const { tr } = i18n;
+// timer labels stay English inside (the notch looks for "Focus" in them) and are translated when shown
+const tlabel = l => { const m = /^Focus (\d+)\/(\d+)$/.exec(l || ""); return m ? tr("Focus {n}/{m}", { n: m[1], m: m[2] }) : tr(l || "Timer"); };
 const petsDir = () => path.join(app.getPath("userData"), "pets");
 // pets that ship with Islet; one the user imported with the same id wins
 const BUILTIN_PETS = path.join(__dirname, "..", "builtin-pets");
@@ -67,7 +72,7 @@ const mixer = require("./mixer");
 const recording = require("./recording");
 const studio = require("./theme-studio");
 const configPath = () => path.join(app.getPath("userData"), "config.json");
-const DEFAULTS = { spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true };
+const DEFAULTS = { language: i18n.DEFAULT_LANG, spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true };
 let config = { ...DEFAULTS };
 // only a missing file is created; one that can't be read or parsed (a hand edit in
 // progress, a half-written save) is left alone and the current settings stay in use.
@@ -99,6 +104,21 @@ function saveConfig() {
 }
 // a helper line or timer can land after the window is gone during quit; sending then would throw
 const send = (ch, d) => { if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) win.webContents.send(ch, d); };
+
+// ---- display language: set from config.language; every open window and the tray follow a change ----
+ipcMain.on("i18n:get", e => { e.returnValue = { lang: i18n.lang(), strings: i18n.strings() }; });
+let appliedLang = null;
+function applyLanguage() {
+  const lang = i18n.normalize(config.language);
+  if (lang === appliedLang) return false;
+  const first = appliedLang === null;
+  appliedLang = i18n.setLang(lang);
+  if (first) return true; // windows ask for it as they load
+  const msg = { lang: i18n.lang(), strings: i18n.strings() };
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed() && !w.webContents.isDestroyed()) w.webContents.send("lang", msg);
+  if (tray) buildMenu();
+  return true;
+}
 
 // ---- window, on the chosen monitor ----
 function targetDisplay() {
@@ -330,24 +350,24 @@ function describe(block) {
   const short = value => String(value || "").replace(/\s+/g, " ").trim().slice(0, 60);
   const file = i.file_path ? path.basename(i.file_path) : "";
   switch (block.name) {
-    case "Edit": case "MultiEdit": return `Edited ${file}`;
-    case "Write": return `Wrote ${file}`;
-    case "Read": return `Read ${file}`;
+    case "Edit": case "MultiEdit": return tr("Edited {file}", { file });
+    case "Write": return tr("Wrote {file}", { file });
+    case "Read": return tr("Read {file}", { file });
     // Codex hooks canonicalize shell tools to Bash; accept raw tool names too.
     case "Bash": case "PowerShell": case "exec_command": case "shell": case "shell_command":
-      return short(i.description) || `Ran ${short(Array.isArray(i.command) ? i.command.join(" ") : i.command || i.cmd) || "shell command"}`;
-    case "Grep": case "Glob": return `Searched for ${i.pattern}`;
-    case "WebSearch": return `Searched the web for ${i.query}`;
-    case "WebFetch": return `Fetched ${i.url}`;
-    case "Agent": case "Task": return `Started agent: ${i.description || ""}`;
-    case "spawn_agent": return `Started agent: ${short(i.description || i.message) || "task"}`;
-    case "update_plan": return "Updated plan";
+      return short(i.description) || tr("Ran {command}", { command: short(Array.isArray(i.command) ? i.command.join(" ") : i.command || i.cmd) || tr("shell command") });
+    case "Grep": case "Glob": return tr("Searched for {pattern}", { pattern: i.pattern });
+    case "WebSearch": return tr("Searched the web for {query}", { query: i.query });
+    case "WebFetch": return tr("Fetched {url}", { url: i.url });
+    case "Agent": case "Task": return tr("Started agent: {name}", { name: i.description || "" });
+    case "spawn_agent": return tr("Started agent: {name}", { name: short(i.description || i.message) || tr("task") });
+    case "update_plan": return tr("Updated plan");
     case "apply_patch": {
       // Hooks send the patch in command; include deletions and rename targets.
       const files = [...String(i.command || i.input || "").matchAll(/^\*\*\* (?:Update File|Add File|Delete File|Move to): (.+)$/gm)].map(m => path.basename(m[1].trim()));
-      return files.length ? `Edited ${[...new Set(files)].join(", ")}` : "Edited files";
+      return files.length ? tr("Edited {file}", { file: [...new Set(files)].join(", ") }) : tr("Edited files");
     }
-    default: return `Used ${block.name}`;
+    default: return tr("Used {tool}", { tool: block.name });
   }
 }
 // status is worked out on every call from cached entries, so time-based waiting/done still change
@@ -446,7 +466,7 @@ function codexSessions() {
   for (const [id, s] of bridge.codex) {
     if (Date.now() - s.at > 30 * 60 * 1000) { bridge.codex.delete(id); continue; }
     const actions = s.actions.map(a => ({ action: a.text ? a.text.replace(/\s+/g, " ").slice(0, 120) : describe({ name: a.tool, input: a.toolInput || {} }), time: a.time }));
-    if (!actions.length) actions.push({ action: "Started", time: s.at });
+    if (!actions.length) actions.push({ action: tr("Started"), time: s.at });
     out.push({ id, agent: "codex", project: s.cwd ? path.basename(s.cwd) : "Codex", cwd: s.cwd, status: s.status, actions, time: s.at });
   }
   return out;
@@ -642,12 +662,13 @@ ipcMain.handle("search", (_, q) => {
   if (Date.now() - appIndexAt > 600000) refreshApps();
   const notes = notesValue().split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const items = [
-    ...appIndex.map(a => ({ id: "app:" + (a.appId || a.file), title: a.name, sub: "App", kind: "app", file: a.file, appId: a.appId })),
-    ...universalSearch.COMMANDS.map(c => ({ ...c, kind: "command" })),
-    ...universalSearch.TOOLS.map(c => ({ ...c, kind: "tool" })),
-    ...snippetsValue().map((sn, i) => ({ id: "snip:" + i, title: sn.name, sub: "Snippet: copy", kind: "snip", text: sn.text })),
-    ...(config.clipboardHistory ? clipStore().view().map(c => ({ id: "clip:" + c.id, title: oneLine(c.text), sub: "Clipboard: copy again", kind: "clip", text: clipStore().text(c.id) })) : []),
-    ...notes.map((l, i) => ({ id: "note:" + i, title: oneLine(l), sub: "Note: copy line", kind: "note", text: l })),
+    ...appIndex.map(a => ({ id: "app:" + (a.appId || a.file), title: a.name, sub: tr("App"), kind: "app", file: a.file, appId: a.appId })),
+    // shown in the display language; the English title stays a keyword, so both find it
+    ...universalSearch.COMMANDS.map(c => ({ ...c, title: tr(c.title), sub: tr(c.sub), keywords: [...c.keywords, c.title], kind: "command" })),
+    ...universalSearch.TOOLS.map(c => ({ ...c, title: tr(c.title), sub: tr(c.sub), keywords: [...c.keywords, c.title], kind: "tool" })),
+    ...snippetsValue().map((sn, i) => ({ id: "snip:" + i, title: tr(sn.name), sub: tr("Snippet: copy"), kind: "snip", text: sn.text })),
+    ...(config.clipboardHistory ? clipStore().view().map(c => ({ id: "clip:" + c.id, title: oneLine(c.text), sub: tr("Clipboard: copy again"), kind: "clip", text: clipStore().text(c.id) })) : []),
+    ...notes.map((l, i) => ({ id: "note:" + i, title: oneLine(l), sub: tr("Note: copy line"), kind: "note", text: l })),
   ];
   const top = universalSearch.withFiles(universalSearch.rank(q, items, 8), universalSearch.rank(q, fileIndex, 3, 60)); // files must contain what was typed
   searchResults = new Map(top.map(r => [r.id, r]));
@@ -658,11 +679,11 @@ function toggleRadio(kind) {
   const p = spawn("powershell.exe", [...PS, path.join(__dirname, "radios.ps1"), "toggle", kind], { windowsHide: true });
   let out = "";
   p.stdout.on("data", d => { out += d; });
-  p.on("error", e => send("searchDone", `Couldn't change ${name}: ${e.message}`));
+  p.on("error", e => send("searchDone", tr("Couldn't change {name}: {error}", { name, error: e.message })));
   p.on("exit", () => {
     let r = null;
     try { r = JSON.parse(out.trim()); } catch {}
-    send("searchDone", r?.[kind] ? `${name} turned ${String(r[kind]).toLowerCase()}` : `No ${name} found on this PC`);
+    send("searchDone", r?.[kind] ? (String(r[kind]).toLowerCase() === "on" ? tr("{name} turned on", { name }) : tr("{name} turned off", { name })) : tr("No {name} found on this PC", { name }));
   });
 }
 // ---- quick settings panel: radio tiles, volume and brightness sliders ----
@@ -755,13 +776,13 @@ ipcMain.handle("quickSet", async (_, kind, value) => {
 });
 ipcMain.on("searchRun", (_, id) => {
   const r = typeof id === "string" ? searchResults.get(id) : null;
-  if (!r) { send("searchDone", "That result is no longer available. Search again."); return; }
+  if (!r) { send("searchDone", tr("That result is no longer available. Search again.")); return; }
   if (r.kind === "file") shell.openPath(r.path).then(err => err && console.warn("open file", err));
   else if (r.kind === "app") {
     if (r.appId) spawn("explorer.exe", ["shell:AppsFolder" + String.fromCharCode(92) + r.appId], { detached: true, windowsHide: true }).on("error", e => console.warn("open app", e.message)).unref();
     else shell.openPath(r.file).then(err => err && console.warn("open app", err));
   }
-  else if (r.text !== undefined) { lastClip = r.text; clipboard.writeText(r.text).catch(e => console.warn("clipboard", e.message)); send("searchDone", "Copied"); }
+  else if (r.text !== undefined) { lastClip = r.text; clipboard.writeText(r.text).catch(e => console.warn("clipboard", e.message)); send("searchDone", tr("Copied")); }
   else if (r.uri) shell.openExternal(r.uri);
   else if (r.panel) send("openPanel", r.panel);
   else if (r.islet) openSettings();
@@ -807,13 +828,13 @@ async function shelfAdd(paths, restore = false) {
     added++;
   }
   saveShelf();
-  if (!restore && paths.length > 12) send("shelfNotice", "Added " + Math.min(added, 12) + " of " + paths.length + " selected files (shelf limit: 12). Originals remain on disk.");
+  if (!restore && paths.length > 12) send("shelfNotice", tr("Added {added} of {total} selected files (shelf limit: 12). Originals remain on disk.", { added: Math.min(added, 12), total: paths.length }));
 }
 function saveShelf() {
   const kept = shelf.filter(f => fs.existsSync(f.path) || shelfOffline(f.path));
   const removed = kept.slice(0, Math.max(0, kept.length - 12));
   shelf = kept.slice(-12).map(f => ({ ...f, unavailable: !fs.existsSync(f.path) }));
-  if (removed.length) send("shelfNotice", "Shelf full: removed " + removed.length + " " + (removed.length === 1 ? removed[0].name : "older items") + ". The files remain on disk.");
+  if (removed.length) send("shelfNotice", removed.length === 1 ? tr("Shelf full: removed 1 {name}. The files remain on disk.", { name: removed[0].name }) : tr("Shelf full: removed {n} older items. The files remain on disk.", { n: removed.length }));
   // icons live exactly as long as their file is on the shelf (removed, evicted or deleted on disk)
   const live = new Set(shelf.map(f => f.path));
   for (const p of dragIcons.keys()) if (!live.has(p)) dragIcons.delete(p);
@@ -828,7 +849,7 @@ async function loadShelf() {
 }
 ipcMain.on("shelfAdd", (_, paths) => shelfAdd(Array.isArray(paths) ? paths : []));
 ipcMain.on("shelfPick", async () => {
-  const r = await dialog.showOpenDialog({ title: "Add files to the Islet shelf", properties: ["openFile", "multiSelections"] });
+  const r = await dialog.showOpenDialog({ title: tr("Add files to the Islet shelf"), properties: ["openFile", "multiSelections"] });
   if (!r.canceled) shelfAdd(r.filePaths);
 });
 ipcMain.on("shelfRemove", (_, p) => { shelfPending.delete(p); shelf = shelf.filter(f => f.path !== p); saveShelf(); });
@@ -844,14 +865,14 @@ ipcMain.on("shelfMenu", (e, p) => {
   if (!shelf.some(f => f.path === p)) return;
   let dir = false;
   try { dir = fs.statSync(p).isDirectory(); } catch { return; }
-  const items = fileActions.actionsFor(p, dir).map(a => ({ label: a.label, click: async () => {
+  const items = fileActions.actionsFor(p, dir).map(a => ({ label: tr(a.label), click: async () => {
     try {
       const out = await fileActions.run(p, a.id);
       await shelfAdd([out]);
       send("shelfAction", { ok: true, label: a.label, name: path.basename(out) });
     } catch (err) { send("shelfAction", { ok: false, label: a.label, error: err.message }); }
   } }));
-  items.push({ type: "separator" }, { label: "Show in folder", click: () => shell.showItemInFolder(p) });
+  items.push({ type: "separator" }, { label: tr("Show in folder"), click: () => shell.showItemInFolder(p) });
   Menu.buildFromTemplate(items).popup({ window: BrowserWindow.fromWebContents(e.sender) });
 });
 // ---- phone drop: a phone on the same network sends files to the shelf and takes shelf files back ----
@@ -934,7 +955,7 @@ const APP_ICON = path.join(__dirname, "..", "assets", "logo-apple", "icon.ico");
 function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) return settingsWin.focus();
   settingsWin = new BrowserWindow({
-    width: 780, height: 620, title: "Islet settings", icon: APP_ICON, backgroundColor: "#0b0b0c", autoHideMenuBar: true,
+    width: 780, height: 620, title: tr("Islet settings"), icon: APP_ICON, backgroundColor: "#0b0b0c", autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "..", "settings", "preload.js") },
   });
   const settingsPage = path.join(__dirname, "..", "settings", "settings.html");
@@ -946,7 +967,7 @@ function publishCalendar(ev) { calendarState = ev; send("calendar", ev); if (set
 const settingsView = () => ({ ...config, calendarState, hooks: bridge.installed(), login: login(), petName: loadPet(config.customPet)?.name || "" });
 // custom pet: pick a Codex Pets pack (.zip or pet.json) the user downloaded; it is checked and copied into userData/pets
 ipcMain.handle("settings:pickPet", async () => {
-  const r = await dialog.showOpenDialog(settingsWin, { title: "Choose a pet", properties: ["openFile"], filters: [{ name: "Pet (zip or pet.json)", extensions: ["zip", "json"] }] });
+  const r = await dialog.showOpenDialog(settingsWin, { title: tr("Choose a pet"), properties: ["openFile"], filters: [{ name: tr("Pet (zip or pet.json)"), extensions: ["zip", "json"] }] });
   if (r.canceled || !r.filePaths[0]) return settingsView();
   const pet = await petPack.importPack(r.filePaths[0], petsDir()); // unpacks off the main thread (#203); a bad pack throws and the window shows the message
   config = { ...config, customPet: pet.id, pet: true };
@@ -954,7 +975,7 @@ ipcMain.handle("settings:pickPet", async () => {
   return settingsView();
 });
 ipcMain.handle("settings:useBuiltinPet", (_, id) => {
-  if (!loadPet(id)) throw new Error("That pet isn't available.");
+  if (!loadPet(id)) throw new Error(tr("That pet isn't available."));
   config = { ...config, customPet: petPack.safeId(id), pet: true };
   saveConfig(); sendTheme();
   return settingsView();
@@ -989,8 +1010,10 @@ function saveSettings(v) {
     calendarIcsUrl: /^(https?|webcal):\/\//i.test(str(v.calendarIcsUrl)) ? str(v.calendarIcsUrl).replace(/^webcal:/i, "https:") : "",
     downloadsFolder: str(v.downloadsFolder, 500), clipboardHistory: !!v.clipboardHistory, volumeHud: !!v.volumeHud, focusDnd: !!v.focusDnd, universalSearch: !!v.universalSearch,
     screenshotShelf: !!v.screenshotShelf, agentUpdates: !!v.agentUpdates,
+    language: v.language === undefined ? config.language : i18n.normalize(v.language),
   };
   config = next;
+  applyLanguage();
   updateLyrics();
   saveConfig(); // the settings-file watcher applies the rest
   applyServices();
@@ -1008,7 +1031,7 @@ let welcomePending = false, welcomeWin = null;
 function openWelcome() {
   if (welcomeWin && !welcomeWin.isDestroyed()) return welcomeWin.focus();
   welcomeWin = new BrowserWindow({
-    width: 560, height: 660, title: "Welcome to Islet", icon: APP_ICON, backgroundColor: "#0b0b0c", autoHideMenuBar: true,
+    width: 560, height: 660, title: tr("Welcome to Islet"), icon: APP_ICON, backgroundColor: "#0b0b0c", autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "..", "settings", "welcome-preload.js") },
   });
   const welcomePage = path.join(__dirname, "..", "settings", "welcome.html");
@@ -1197,8 +1220,8 @@ function runTimer(min, label) {
       if (done.phase === "focus") logFocus(done.min, true);
       pomo = pomodoro.next(pomo);
       send("focusEvent", done.phase === "focus"
-        ? { id, kind: "break", plant: true, title: `${done.label} done`, body: `${pomo.label}, ${pomo.min} min. ${focusLog.breakTip(done.round)}`, stats: focusStats() }
-        : { id, kind: "focus", title: "Break's over", body: `${pomo.label} starts now, ${pomo.min} min.`, stats: focusStats() });
+        ? { id, kind: "break", plant: true, title: tr("{label} done", { label: tlabel(done.label) }), body: tr("{label}, {n} min. {tip}", { label: tlabel(pomo.label), n: pomo.min, tip: focusLog.breakTip(done.round) }), stats: focusStats() }
+        : { id, kind: "focus", title: tr("Break's over"), body: tr("{label} starts now, {n} min.", { label: tlabel(pomo.label), n: pomo.min }), stats: focusStats() });
       runTimer(pomo.min, pomo.label);
     }
     else { const label = timerLabel; timerEnd = 0; send("timer", 0); send("timerDone", { id, label }); buildMenu(); }
@@ -1252,28 +1275,28 @@ function buildMenu() {
   const displays = screen.getAllDisplays();
   const current = targetDisplay().id;
   tray.setContextMenu(Menu.buildFromTemplate([
-    ...(updateReady ? [{ label: `Restart to update to ${updateReady}`, click: installUpdate }, { type: "separator" }] : []),
-    { label: "Show / hide Islet  (Ctrl+Alt+N)", click: () => send("toggle") },
+    ...(updateReady ? [{ label: tr("Restart to update to {version}", { version: updateReady }), click: installUpdate }, { type: "separator" }] : []),
+    { label: tr("Show / hide Islet  (Ctrl+Alt+N)"), click: () => send("toggle") },
     {
-      label: timerEnd ? "Timer (running)" : "Timer", submenu: [
-        ...[5, 15, 25, 50].map(m => ({ label: `${m} minutes`, click: () => setTimer(m) })),
-        { label: "Pomodoro (25 / 5)", click: startPomodoro },
+      label: timerEnd ? tr("Timer (running)") : tr("Timer"), submenu: [
+        ...[5, 15, 25, 50].map(m => ({ label: tr("{n} minutes", { n: m }), click: () => setTimer(m) })),
+        { label: tr("Pomodoro (25 / 5)"), click: startPomodoro },
         { type: "separator" },
-        { label: "Cancel timer", enabled: !!timerEnd, click: () => setTimer(0) },
+        { label: tr("Cancel timer"), enabled: !!timerEnd, click: () => setTimer(0) },
       ],
     },
-    { label: stopwatchStart ? "Stop stopwatch" : "Start stopwatch", click: toggleStopwatch },
+    { label: stopwatchStart ? tr("Stop stopwatch") : tr("Start stopwatch"), click: toggleStopwatch },
     {
-      label: "Show on screen (Ctrl+Alt+M: next)", enabled: displays.length > 1, submenu: displays.map((d, i) => ({
-        label: `Screen ${i + 1} (${d.size.width}×${d.size.height})`, type: "radio", checked: d.id === current,
+      label: tr("Show on screen (Ctrl+Alt+M: next)"), enabled: displays.length > 1, submenu: displays.map((d, i) => ({
+        label: tr("Screen {n} ({width}×{height})", { n: i + 1, width: d.size.width, height: d.size.height }), type: "radio", checked: d.id === current,
         click: () => { config.displayId = d.id; saveConfig(); placeWindow(); },
       })),
     },
     { type: "separator" },
     spotify.connected()
-      ? { label: "Disconnect Spotify account", click: () => { spotify.disconnect(); refreshSpotifyExtras(); buildMenu(); } }
+      ? { label: tr("Disconnect Spotify account"), click: () => { spotify.disconnect(); refreshSpotifyExtras(); buildMenu(); } }
       : {
-        label: config.spotifyClientId ? "Connect Spotify account…" : "Connect Spotify account (Premium only; Client ID in settings)",
+        label: config.spotifyClientId ? tr("Connect Spotify account…") : tr("Connect Spotify account (Premium only; Client ID in settings)"),
         enabled: !!config.spotifyClientId,
         click: async () => {
           try { await spotify.connect(config.spotifyClientId); } catch (e) { console.warn("spotify login", e.message); }
@@ -1281,37 +1304,44 @@ function buildMenu() {
         },
       },
     {
-      label: "Connect to Claude Code and Codex", type: "checkbox", checked: bridge.installed(),
-      click: () => { try { bridge.installed() ? bridge.uninstall() : bridge.install(); } catch (e) { dialog.showErrorBox("Islet couldn't change the hooks", e.message); } buildMenu(); },
+      label: tr("Connect to Claude Code and Codex"), type: "checkbox", checked: bridge.installed(),
+      click: () => { try { bridge.installed() ? bridge.uninstall() : bridge.install(); } catch (e) { dialog.showErrorBox(tr("Islet couldn't change the hooks"), e.message); } buildMenu(); },
     },
-    { label: "Do Not Disturb", type: "checkbox", checked: dndActive(), click: toggleDnd },
-    { label: "Show notifications", type: "checkbox", checked: config.notifications, click: () => { config.notifications = !config.notifications; saveConfig(); applyBanners(); } },
-    ...(bannersMissed ? [{ label: `Windows banners still on for ${bannersMissed} apps (registry write blocked)`, enabled: false }] : []),
-    { label: "Settings…", click: openSettings },
-    { label: "Open settings file", click: () => shell.openPath(configPath()) },
-    // the guide ships beside app.asar (extraResources); from source it is at the repo root
-    { label: "User guide (PDF)", click: () => shell.openPath(app.isPackaged ? path.join(process.resourcesPath, "Islet-Guide.pdf") : path.resolve(__dirname, "..", "Islet-Guide.pdf")) },
+    { label: tr("Do Not Disturb"), type: "checkbox", checked: dndActive(), click: toggleDnd },
+    { label: tr("Show notifications"), type: "checkbox", checked: config.notifications, click: () => { config.notifications = !config.notifications; saveConfig(); applyBanners(); } },
+    ...(bannersMissed ? [{ label: tr("Windows banners still on for {n} apps (registry write blocked)", { n: bannersMissed }), enabled: false }] : []),
+    {
+      label: tr("Display language"), submenu: i18n.LANGS.map(l => ({
+        label: i18n.NAMES[l], type: "radio", checked: i18n.lang() === l,
+        click: () => { config.language = l; saveConfig(); applyLanguage(); },
+      })),
+    },
+    { label: tr("Settings…"), click: openSettings },
+    { label: tr("Open settings file"), click: () => shell.openPath(configPath()) },
+    // the guide ships beside app.asar (extraResources); from source it is at the repo root (English only)
+    { label: tr("User guide (PDF)"), click: () => shell.openPath(app.isPackaged ? path.join(process.resourcesPath, "Islet-Guide.pdf") : path.resolve(__dirname, "..", "Islet-Guide.pdf")) },
     // play one of the custom pet's stage scenes now (notch.js SCENES), to see it without waiting for its trigger
-    { label: "Play pet animation", submenu: [["Run across", "run"], ["Peek-a-boo", "peek"], ["Agent finished", "victory"], ["Agent needs you", "wave"],
+    { label: tr("Play pet animation"), submenu: [["Run across", "run"], ["Peek-a-boo", "peek"], ["Agent finished", "victory"], ["Agent needs you", "wave"],
       ["Music dance", "dance"], ["Sleepy", "sleep"], ["Low battery", "tired"], ["Charging zoom", "zoom"], ["Focus plant", "carry"], ["Jump out", "jumpout"],
       ["Coding: typing", "typing"], ["Coding: thinking", "thinking"], ["Tests running", "testing"], ["Tests passed", "pass"], ["Tests failed", "fail"], ["CI failed: bug hunt", "bughunt"], ["Shipped", "ship"],
       ["Ooze from the notch", "ooze"], ["Cold: shiver", "shiver"], ["Hot day", "heat"], ["Meeting rush", "rush"], ["Loved song", "hearts"], ["Focus: meditate", "meditate"],
       ["Good morning", "morning"], ["Music jam", "jam"], ["Idle: stretch", "stretch"], ["Idle: look about", "lookabout"], ["Idle: yawn", "yawn"]]
-      .map(([label, id]) => ({ label, click: () => send("petScene", id) })) },
-    { label: "Start with Windows", type: "checkbox", checked: login(), click: () => { setLogin(!login()); buildMenu(); } },
+      .map(([label, id]) => ({ label: tr(label), click: () => send("petScene", id) })) },
+    { label: tr("Start with Windows"), type: "checkbox", checked: login(), click: () => { setLogin(!login()); buildMenu(); } },
     { type: "separator" },
-    { label: "Quit", click: () => { app.isQuitting = true; app.quit(); } },
+    { label: tr("Quit"), click: () => { app.isQuitting = true; app.quit(); } },
   ]));
 }
 function makeTray() {
   tray = new Tray(APP_ICON);
-  tray.setToolTip("Islet");
+  tray.setToolTip(tr("Islet (Traditional Chinese)"));
   buildMenu();
 }
 
 app.whenReady().then(() => {
   loadConfig();
-  spotify.init(app.getPath("userData"), () => { refreshSpotifyExtras(); buildMenu(); send("spotifyReconnect", "Spotify needs reconnecting. Choose Connect Spotify account from the tray."); });
+  applyLanguage();
+  spotify.init(app.getPath("userData"), () => { refreshSpotifyExtras(); buildMenu(); send("spotifyReconnect", tr("Spotify needs reconnecting. Choose Connect Spotify account from the tray.")); });
   ipcMain.on("hover", (_, over) => { if (!shaped) win.setIgnoreMouseEvents(!over, { forward: true }); });
   welcomePending = needsWelcome(app.getPath("userData"));
   if (!welcomePending) enableLoginOnFirstRun();
@@ -1334,7 +1364,7 @@ app.whenReady().then(() => {
     sendPower();
     iconFor = null; lastMediaLine = ""; readClaude({ force: true }); refreshSpotifyExtras(); send("timerLabel", timerLabel); send("timer", timerEnd); send("stopwatch", stopwatchStart); sendDnd(true); send("shelf", shelf); sendTheme(); lyricsNow.resend();
     sendClips();
-    if (!welcomePending && config.searchShortcutVersion !== 1) { send("searchDone", "Search now uses Ctrl+Alt+Space; Alt+Space stays with Windows."); config.searchShortcutVersion = 1; saveConfig(); }
+    if (!welcomePending && config.searchShortcutVersion !== 1) { send("searchDone", tr("Search now uses Ctrl+Alt+Space; Alt+Space stays with Windows.")); config.searchShortcutVersion = 1; saveConfig(); }
     send("devices", btDevices);
     send("notes", notesValue());
     calendar.poll(config.calendarIcsUrl, publishCalendar);
@@ -1370,7 +1400,7 @@ app.whenReady().then(() => {
   });
   // reload settings when the file is edited by hand
   fs.watchFile(configPath(), { interval: 2000 }, () => {
-    loadConfig(); buildMenu(); placeWindow(); applyVisibility(); sendDnd(); sendTheme(); applyBanners(); applyServices(); updateLyrics(); applySearchHotkey();
+    loadConfig(); applyLanguage(); buildMenu(); placeWindow(); applyVisibility(); sendDnd(); sendTheme(); applyBanners(); applyServices(); updateLyrics(); applySearchHotkey();
   });
   screen.on("display-added", () => { buildMenu(); placeWindow(); });
   screen.on("display-removed", () => { buildMenu(); placeWindow(); });

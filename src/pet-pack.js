@@ -1,6 +1,7 @@
 // Custom pets in the Codex Pets format: a pet.json plus one sprite sheet of 192x208 frames,
 // 8 columns, one row per animation state (9 rows in v1, 11 in v2). The user picks a pack they
 // downloaded (a .zip or its pet.json); it is checked and copied into userData/pets/<id>/.
+const { tr } = require("./i18n");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
@@ -31,16 +32,16 @@ function imageSize(buf) {
 // reads and checks the pack in a folder -> { id, name, version, sheet (absolute path), ext }; throws a readable Error
 function readPack(dir) {
   let meta;
-  try { meta = JSON.parse(fs.readFileSync(path.join(dir, "pet.json"), "utf8")); } catch { throw new Error("This isn't a pet: pet.json is missing or unreadable."); }
+  try { meta = JSON.parse(fs.readFileSync(path.join(dir, "pet.json"), "utf8")); } catch { throw new Error(tr("This isn't a pet: pet.json is missing or unreadable.")); }
   const file = path.basename(String(meta.spritesheetPath || ""));
-  if (!IMAGE.test(file)) throw new Error("The pet's sprite sheet must be a .webp or .png file.");
+  if (!IMAGE.test(file)) throw new Error(tr("The pet's sprite sheet must be a .webp or .png file."));
   const sheet = path.join(dir, file);
-  if (!fs.existsSync(sheet)) throw new Error(`The sprite sheet ${file} is missing next to pet.json.`);
-  if (fs.statSync(sheet).size > MAX_SHEET) throw new Error("The sprite sheet is too large (over 20 MB).");
+  if (!fs.existsSync(sheet)) throw new Error(tr("The sprite sheet {file} is missing next to pet.json.", { file }));
+  if (fs.statSync(sheet).size > MAX_SHEET) throw new Error(tr("The sprite sheet is too large (over 20 MB)."));
   const size = imageSize(fs.readFileSync(sheet));
   const version = meta.spriteVersionNumber === 2 ? 2 : 1;
   const want = SHEETS[version];
-  if (!size || size.w !== want.w || size.h !== want.h) throw new Error(`The sprite sheet should be ${want.w}x${want.h} for a v${version} pet.`);
+  if (!size || size.w !== want.w || size.h !== want.h) throw new Error(tr("The sprite sheet should be {w}x{h} for a v{version} pet.", { w: want.w, h: want.h, version }));
   return { id: safeId(meta.id || meta.displayName), name: String(meta.displayName || meta.id || "Pet").slice(0, 40), version, sheet, ext: path.extname(file).toLowerCase() };
 }
 
@@ -71,11 +72,11 @@ async function unpack(file, exec) {
     // paths travel in the environment, never in the command text, so spaces and quotes are safe;
     // PSModulePath is dropped because one inherited from PowerShell 7 makes 5.1 load the wrong Expand-Archive
     try { await exec(file, tmp); } catch (e) {
-      throw new Error(e.code === 3 ? "That zip is too big to be a pet." : "Couldn't unpack that zip.");
+      throw new Error(e.code === 3 ? tr("That zip is too big to be a pet.") : tr("Couldn't unpack that zip."));
     }
     if (fs.existsSync(path.join(tmp, "pet.json"))) return { dir: tmp, tmp };
     const sub = (await fs.promises.readdir(tmp, { withFileTypes: true })).find(d => d.isDirectory() && fs.existsSync(path.join(tmp, d.name, "pet.json")));
-    if (!sub) throw new Error("No pet.json inside that zip.");
+    if (!sub) throw new Error(tr("No pet.json inside that zip."));
     return { dir: path.join(tmp, sub.name), tmp };
   } catch (e) {
     await fs.promises.rm(tmp, { recursive: true, force: true });

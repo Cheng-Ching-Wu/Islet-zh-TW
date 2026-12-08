@@ -137,7 +137,7 @@ test("Stop requires confirmation and Cancel disarms it (#344)", async () => {
   const nodes={tabPortsN:{},portsList:{replaceChildren(...x){this.children=x;}}};
   const el=(tag,props={},...kids)=>({...props,kids});
   const context={$:id=>nodes[id],el,toast(){},window:{bridge:{devPorts:async()=>[{port:3000,pid:77,name:"node.exe"}],devKill:async pid=>{calls.push(pid);return true;}}}};
-  vm.runInNewContext(source.slice(source.indexOf("async function drawPorts()"),source.indexOf('$("portsRefresh").onclick')),context);
+  vm.runInNewContext(source.slice(source.indexOf("async function drawPorts()"),source.indexOf('$("portsRefresh").onclick')), Object.assign(context, { tr: require("../src/i18n").tr })) // zh-TW fork: UI text goes through tr();
   await context.drawPorts();const row=nodes.portsList.children[0],kill=row.kids[3],cancel=row.kids[4];
   await kill.onclick();assert.deepStrictEqual(calls,[]);assert.match(kill.textContent,/node.exe.*77.*children/);
   cancel.onclick();await kill.onclick();assert.deepStrictEqual(calls,[]);

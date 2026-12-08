@@ -1,5 +1,5 @@
 {
-  "name": "islet",
+  "name": "islet-zh-tw",
   "version": "2.6.15",
   "description": "Islet: a Dynamic-Island style notch for Windows: Spotify now playing + latest Claude Code activity",
   "main": "src/main.js",
@@ -10,14 +10,18 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis portable --x64 --publish never",
+    "i18n:check": "node scripts/i18n-check.js",
+    "lint": "node scripts/lint.js",
+    "checksums": "node scripts/checksums.js dist"
   },
   "build": {
-    "appId": "com.gopin.islet",
-    "productName": "Islet",
+    "appId": "io.github.cheng-ching-wu.islet-zh-tw",
+    "productName": "Islet-zh-TW",
     "asar": false,
     "electronLanguages": [
-      "en-US"
+      "en-US",
+      "zh-TW"
     ],
     "files": [
       "src/**",
@@ -37,13 +41,26 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "goprocker",
-        "repo": "Islet"
+        "owner": "Cheng-Ching-Wu",
+        "repo": "Islet-zh-TW"
       }
     ],
     "win": {
-      "target": "nsis",
-      "artifactName": "Islet-Setup-${version}.${ext}",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Islet-zh-TW-${version}-x64.${ext}",
       "icon": "assets/logo-apple/icon.ico",
       "signAndEditExecutable": true
     },
@@ -51,7 +68,15 @@
       "oneClick": false,
       "perMachine": true,
       "include": "build/installer.nsh",
-      "runAfterFinish": true
+      "runAfterFinish": true,
+      "artifactName": "Islet-zh-TW-Setup-x64.${ext}",
+      "installerLanguages": [
+        "zh_TW",
+        "en_US"
+      ],
+      "language": "1028",
+      "shortcutName": "Islet-zh-TW",
+      "uninstallDisplayName": "Islet-zh-TW ${version}"
     },
     "appx": {
       "applicationId": "Islet",
@@ -65,6 +90,9 @@
         "en-US"
       ],
       "showNameOnTiles": false
+    },
+    "portable": {
+      "artifactName": "Islet-zh-TW-Portable-x64.${ext}"
     }
   },
   "devDependencies": {

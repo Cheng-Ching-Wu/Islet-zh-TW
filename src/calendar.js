@@ -4,6 +4,7 @@
 // BYMONTH, leaves just the first date rather than inventing more. Times follow their TZID; an
 // event in a zone that can't be identified is skipped with a warning rather than shown at
 // a wrong time.
+const { tr } = require("./i18n");
 let timer = null, generation = 0; // each poll() call starts a new generation
 
 function unfold(ics) { return ics.replace(/\r?\n[ \t]/g, ""); }
@@ -229,7 +230,7 @@ function poll(url, onEvent) {
       const text = await r.text();
       if (!/^BEGIN:VCALENDAR\s*$/mi.test(text)) throw new Error('The response is not an iCalendar feed');
       if (gen === generation) onEvent(nextEvent(text));
-    } catch (e) { if (gen === generation) onEvent({ error: "Couldn't read the calendar link: " + e.message }); }
+    } catch (e) { if (gen === generation) onEvent({ error: tr("Couldn't read the calendar link: {error}", { error: tr(e.message) }) }); }
   };
   run();
   timer = setInterval(run, 5 * 60 * 1000);

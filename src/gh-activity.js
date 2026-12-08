@@ -1,6 +1,7 @@
 // Developer live activities: GitHub Actions runs, PR checks and deployments for the repos
 // the coding agents are working in. Everything goes through the GitHub CLI (`gh`), so Islet
 // never stores a token; without gh, or signed out, nothing happens.
+const { tr } = require("./i18n");
 const { execFile } = require("child_process");
 
 const FAST_MS = 20000, SLOW_MS = 90000, NO_GH_MS = 10 * 60000;
@@ -40,7 +41,7 @@ function prChecks(pr, repo) {
   return {
     id: `pr:${repo}:${pr.number}`, kind: "pr", repo,
     state: pending ? "running" : failed ? "fail" : "pass",
-    label: pending ? `PR #${pr.number} · ${total - pending}/${total} checks` : failed ? `PR #${pr.number} · ${failed} failed` : `PR #${pr.number} · checks passed`,
+    label: pending ? tr("PR #{n} · {done}/{total} checks", { n: pr.number, done: total - pending, total }) : failed ? tr("PR #{n} · {failed} failed", { n: pr.number, failed }) : tr("PR #{n} · checks passed", { n: pr.number }),
     detail: String(pr.title || "").slice(0, 80),
     url: typeof pr.url === "string" ? pr.url : "",
   };
@@ -53,7 +54,7 @@ function deployment(dep, statuses, repo) {
   const state = st === "success" ? "pass" : st === "failure" || st === "error" ? "fail" : st === "inactive" ? "skip" : "running";
   return {
     id: `deploy:${repo}:${dep.id}`, kind: "deploy", repo, state,
-    label: `Deploy · ${String(dep.environment || "production").slice(0, 24)}`,
+    label: tr("Deploy · {env}", { env: String(dep.environment || "production").slice(0, 24) }),
     detail: String(dep.ref || "").slice(0, 60),
     url: (Array.isArray(statuses) && statuses[0]?.environment_url) || `https://github.com/${repo}/deployments`,
   };

@@ -19,6 +19,7 @@ const CHECKS = {
   size: v => ["compact", "normal", "large"].includes(v),
   accent: v => v === "album" || (text(v) && /^#[0-9a-f]{6}$/i.test(v)),
   powerAnimStyle: v => v === "cinematic" || v === "subtle",
+  language: v => require("./i18n").LANGS.includes(v),
   themeBase: v => Object.hasOwn(studio.THEMES, v), pillShape: v => Object.hasOwn(studio.SHAPES, v), motion: v => Object.hasOwn(studio.MOTIONS, v),
 };
 

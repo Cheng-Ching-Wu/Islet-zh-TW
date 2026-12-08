@@ -1,5 +1,6 @@
 // Receives Claude Code and Codex hook events (hooks/islet-hook.js) on 127.0.0.1:47321
 // and installs/removes those hooks in ~/.claude/settings.json and ~/.codex/hooks.json.
+const { tr } = require("./i18n");
 const http = require("http");
 const { StringDecoder } = require("string_decoder");
 const fs = require("fs");
@@ -178,14 +179,14 @@ function readJson(file) {
   let text;
   try { text = fs.readFileSync(file, "utf8"); } catch (e) {
     if (e.code === "ENOENT") return {};
-    throw new Error(`Couldn't read ${file} (${e.code || e.message}). Islet left it unchanged.`);
+    throw new Error(tr("Couldn't read {file} ({error}). Islet left it unchanged.", { file, error: e.code || e.message }));
   }
   let s;
   try { s = JSON.parse(text); } catch (e) {
-    throw new Error(`${file} isn't valid JSON (${e.message}). Fix it and try again; Islet left it unchanged.`);
+    throw new Error(tr("{file} isn't valid JSON ({error}). Fix it and try again; Islet left it unchanged.", { file, error: e.message }));
   }
   const lists = s?.hooks === undefined || (s.hooks && typeof s.hooks === "object" && !Array.isArray(s.hooks) && Object.values(s.hooks).every(Array.isArray));
-  if (!s || typeof s !== "object" || Array.isArray(s) || !lists) throw new Error(`${file} doesn't look like a hooks settings file. Islet left it unchanged.`);
+  if (!s || typeof s !== "object" || Array.isArray(s) || !lists) throw new Error(tr("{file} doesn't look like a hooks settings file. Islet left it unchanged.", { file }));
   return s;
 }
 const targets = () => [

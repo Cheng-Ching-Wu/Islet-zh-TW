@@ -124,14 +124,16 @@
     love: "Love this one!", happy: "Your agent finished. Nice work!", charge: "Mmm, power!", rush: "Meeting soon, get ready!", zen: "Shh… focus time", cold: "Brr, it's cold out", hot: "Phew, it's hot today", sleepy: "It's late… bedtime?", hello: "Hi there!" };
   // idle chat, so a quiet spell isn't just "Hello" again and again; {who} becomes ", name"
   const IDLE_LINES = ["Just hanging out here{who}", "Need a break? Stretch a bit!", "Drink some water{who}", "All quiet up here", "Psst… I'm still here", "Want to start a focus timer?", "Looking good today{who}!", "*yawn*"];
+  // display language: the notch loads src/i18n.js first; tests and main get it with require
+  const { tr } = typeof I18N !== "undefined" ? I18N : require("../src/i18n");
   function line(ctx) {
-    const who = ctx.name ? `, ${ctx.name}` : "";
+    const who = ctx.name ? tr(", {name}", { name: ctx.name }) : "";
     if (ctx.firstToday || !ctx.mood) { // a greeting always says the time of day
       const part = ctx.hour < 5 ? "Still up" : ctx.hour < 12 ? "Good morning" : ctx.hour < 17 ? "Good afternoon" : "Good evening";
-      return `${part}${who}!`;
+      return tr("{part}{who}!", { part: tr(part), who });
     }
-    if (ctx.mood === "idle") return IDLE_LINES[Math.floor((ctx.roll ?? Math.random()) * IDLE_LINES.length)].replace("{who}", who);
-    return MOOD_LINES[ctx.mood] || `Hello${who}!`; // an unknown mood
+    if (ctx.mood === "idle") return tr(IDLE_LINES[Math.floor((ctx.roll ?? Math.random()) * IDLE_LINES.length)], { who });
+    return MOOD_LINES[ctx.mood] ? tr(MOOD_LINES[ctx.mood]) : tr("Hello{who}!", { who }); // an unknown mood
   }
 
   // shows text beside the pet for a few seconds, on whichever side has more room in the notch

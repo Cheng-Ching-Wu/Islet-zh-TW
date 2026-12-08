@@ -2,6 +2,9 @@ const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 const on = ch => fn => ipcRenderer.on(ch, (_, d) => fn(d));
 contextBridge.exposeInMainWorld("bridge", {
+  // display language: { lang, strings } now, and again whenever it changes in settings
+  i18n: () => ipcRenderer.sendSync("i18n:get"),
+  onLang: on("lang"),
   onMedia: on("media"),
   onClaude: on("claude"),
   aiLimits: () => ipcRenderer.invoke("aiLimits"),

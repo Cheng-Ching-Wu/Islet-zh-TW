@@ -29,7 +29,7 @@ function open(initial) {
   const load = deferred(), saves = [];
   const context = {
     document: { querySelector: () => form, getElementById: () => ({ textContent: "", hidden: false, addEventListener() {} }) },
-    window: { settings: {
+    window: { I18N: { ...require("../src/i18n"), translateDom() {} }, settings: { // zh-TW fork: UI text goes through tr()
       load: () => load.promise,
       save: v => { const d = deferred(); saves.push({ values: v, ...d }); return d.promise; },
     } },

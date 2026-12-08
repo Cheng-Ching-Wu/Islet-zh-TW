@@ -17,7 +17,7 @@
   --ok: #63d47a;
   /* one spacing scale (4px steps), one mono stack, two easings */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px;
-  --mono: "Cascadia Code", "Cascadia Mono", Consolas, monospace;
+  --mono: "Cascadia Code", "Cascadia Mono", Consolas, "Microsoft JhengHei UI", monospace;
   --ease-out: cubic-bezier(.22,1,.36,1);
   /* a soft spring: overshoots ~3% and settles */
   --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 20.3%, 1.043 24%, 1.034 28.6%, 1.007 37.7%, .997 47.5%, 1);
@@ -36,7 +36,7 @@
 [hidden] { display: none !important; }
 html, body { background: transparent; overflow: hidden; height: 100%; }
 body {
-  font: 12px/1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font: 12px/1.35 "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", system-ui, sans-serif;
   color: var(--text); user-select: none;
   -webkit-font-smoothing: antialiased;
 }
@@ -393,7 +393,7 @@ button.link:hover { color: var(--text); }
 .notch.bh .bhv { opacity: 1; transition-duration: .15s; }
 #bhCanvas { width: 112px; height: 84px; flex: none; }
 .bhmeta { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; text-align: right; }
-.bhmeta b { font: 600 28px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; color: #fafafa; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.bhmeta b { font: 600 28px/1 "Segoe UI Variable Display", "Segoe UI", "Microsoft JhengHei UI", sans-serif; color: #fafafa; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 .bhmeta small { font-size: 9.5px; font-weight: 600; letter-spacing: .22em; color: #9ca3af; }
 .bhmeta > * { opacity: 0; transform: translateY(3px); transition: opacity .4s ease, transform .4s ease; }
 .bhv.show-pct b, .bhv.show-label small { opacity: 1; transform: none; }

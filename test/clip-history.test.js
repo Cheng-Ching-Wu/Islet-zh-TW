@@ -78,7 +78,7 @@ test("the production poll skips secret text before reading or storing it (#309)"
   const context = { config: { clipboardHistory: true }, lastClip: "previous", privateCopy,
     clipboard: { has: () => true, readText: () => { reads++; return "password"; } },
     clipStore: () => ({ add() { stored++; } }), sendClips() {} };
-  vm.runInNewContext(piece + "; globalThis.poll = pollClipboard", context);
+  vm.runInNewContext(piece + "; globalThis.poll = pollClipboard", Object.assign(context, { tr: require("../src/i18n").tr })) // zh-TW fork: UI text goes through tr();
   await context.poll(); assert.equal(reads, 0); assert.equal(stored, 0); assert.equal(context.lastClip, "");
 });
 test("Pin is a normal button with pressed state and the row's stable id (#341)", () => {
@@ -87,7 +87,7 @@ test("Pin is a normal button with pressed state and the row's stable id (#341)",
   const node = () => ({ children: [], attrs: {}, append(...x) { this.children.push(...x); }, setAttribute(k,v) { this.attrs[k]=v; } });
   const nodes = { clipSearch: { value: "" }, clipEmpty: {}, clipList: { replaceChildren(...x) { this.children=x; } } }, pins = [];
   const context = { $: id => nodes[id], document: { createElement: node }, window: { bridge: { pinClip: id => pins.push(id) } } };
-  vm.runInNewContext(piece + '; clipItems = [{id:"clip-7",text:"hello",pin:false}]; drawClips();', context);
+  vm.runInNewContext(piece + '; clipItems = [{id:"clip-7",text:"hello",pin:false}]; drawClips();', Object.assign(context, { tr: require("../src/i18n").tr })) // zh-TW fork: UI text goes through tr();
   const button = nodes.clipList.children[0].children[1];
   assert.equal(button.textContent, "Pin"); assert.equal(button.attrs["aria-pressed"], "false");
   button.onclick(); assert.deepEqual(pins, ["clip-7"]);

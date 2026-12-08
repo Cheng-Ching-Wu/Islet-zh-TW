@@ -20,6 +20,7 @@ permissions:
 
 jobs:
   build:
+    if: github.repository == 'goprocker/Islet' # zh-TW fork: upstream only; the fork uses zh-tw-ci.yml / zh-tw-release.yml
     runs-on: windows-latest
     env:
       SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}

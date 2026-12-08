@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   test:
+    if: github.repository == 'goprocker/Islet' # zh-TW fork: upstream only; the fork uses zh-tw-ci.yml / zh-tw-release.yml
     name: Electron (syntax, packaging checks, tests)
     runs-on: windows-latest
     timeout-minutes: 15
@@ -40,6 +41,7 @@ jobs:
         shell: bash
 
   installer:
+    if: github.repository == 'goprocker/Islet' # zh-TW fork: upstream only; the fork uses zh-tw-ci.yml / zh-tw-release.yml
     name: Windows installer build
     needs: test
     runs-on: windows-latest
@@ -61,6 +63,7 @@ jobs:
           retention-days: 7
 
   landing:
+    if: github.repository == 'goprocker/Islet' # zh-TW fork: upstream only; the fork uses zh-tw-ci.yml / zh-tw-release.yml
     name: Landing site build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -87,6 +90,7 @@ jobs:
           retention-days: 7
 
   film:
+    if: github.repository == 'goprocker/Islet' # zh-TW fork: upstream only; the fork uses zh-tw-ci.yml / zh-tw-release.yml
     name: Launch film (lint, typecheck, build)
     runs-on: ubuntu-latest
     timeout-minutes: 15

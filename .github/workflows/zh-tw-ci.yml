@@ -1,0 +1,67 @@
+# Islet zh-TW fork: install, lint, i18n check, tests and a Windows x64 build (installer +
+# portable) on every push and pull request. The upstream ci.yml only runs in goprocker/Islet.
+# Type check: not applicable. The app is plain JavaScript with no TypeScript or JSDoc types,
+# so the "lint" step (node --check on every file + locale JSON + i18n check) stands in for it.
+name: zh-TW CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: zh-tw-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, i18n check, tests
+    if: github.repository != 'goprocker/Islet'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint (syntax + locale files)
+        run: npm run lint
+      - name: i18n check (missing keys, untranslated text, placeholders, wording)
+        run: npm run i18n:check
+      - name: Packaging check
+        run: node scripts/check-build-files.js
+      - name: Tests
+        run: npm test
+        shell: bash
+
+  build:
+    name: Windows x64 build
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build installer and portable (unsigned, not published)
+        run: npx electron-builder --win nsis portable --x64 --publish never
+      - name: SHA256SUMS.txt
+        run: node scripts/checksums.js dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: islet-zh-tw-windows-x64
+          path: |
+            dist/Islet-zh-TW-Setup-x64.exe
+            dist/Islet-zh-TW-Portable-x64.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14

@@ -34,7 +34,7 @@ function setup(existing = []) {
     Set,
     Map,
   };
-  vm.runInNewContext(`${piece}; globalThis.shelfApi = { shelfAdd, saveShelf, loadShelf };`, context);
+  vm.runInNewContext(`${piece}; globalThis.shelfApi = { shelfAdd, saveShelf, loadShelf };`, Object.assign(context, { tr: require("../src/i18n").tr })) // zh-TW fork: UI text goes through tr();
   const emit = (name, ...args) => handlers.get(name)({ sender: { startDrag: value => drags.push(value) } }, ...args);
   return { ...context.shelfApi, emit, writes, sent, drags, files, context };
 }

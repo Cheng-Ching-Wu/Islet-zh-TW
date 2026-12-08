@@ -1,5 +1,6 @@
 // Smart file actions for the shelf: resize, convert and compress. Each action writes a
 // new file next to the original (never overwriting anything) and returns its path.
+const { tr } = require("./i18n");
 const fs = require("fs");
 const path = require("path");
 const { execFile } = require("child_process");
@@ -50,7 +51,7 @@ function zip(src, out, exec = execFile) {
       { env: { ...process.env, ISLET_SRC: src, ISLET_OUT: tmp }, windowsHide: true, timeout: 10 * 60000 },
       (err, stdout, stderr) => {
         try {
-          if (err) throw new Error(err.killed ? "ZIP creation timed out after 10 minutes" : firstLine(stderr) || err.message || "couldn't make the ZIP");
+          if (err) throw new Error(err.killed ? tr("ZIP creation timed out after 10 minutes") : firstLine(stderr) || err.message || tr("couldn't make the ZIP"));
           // Copy exclusively off the main thread, including on drives without hard links.
           fs.copyFile(tmp, out, fs.constants.COPYFILE_EXCL, error => {
             if (error && error.code !== "EEXIST") { try { fs.rmSync(out, { force: true }); } catch {} }
@@ -72,7 +73,7 @@ function runImageScript(env) {
   return new Promise((resolve, reject) => {
     execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", SCRIPT],
       { env: { ...process.env, ...env }, windowsHide: true, timeout: 120000 },
-      (err, stdout, stderr) => err ? reject(new Error(firstLine(stderr) || "couldn't process the image")) : resolve(String(stdout).trim()));
+      (err, stdout, stderr) => err ? reject(new Error(firstLine(stderr) || tr("couldn't process the image"))) : resolve(String(stdout).trim()));
   });
 }
 let queue = Promise.resolve();
@@ -84,9 +85,9 @@ async function run(p, id, { exec = runImageScript } = {}) {
     const isDir = fs.statSync(p).isDirectory();
     return zip(p, outPath(p, "", ".zip", fs.existsSync, isDir));
   }
-  if (!isImage(p)) throw new Error("not an image");
+  if (!isImage(p)) throw new Error(tr("not an image"));
   const job = IMAGE_JOB[id];
-  if (!job) throw new Error("unknown action");
+  if (!job) throw new Error(tr("unknown action"));
   const ext = path.extname(p).toLowerCase(), jpgIn = ext === ".jpg" || ext === ".jpeg";
   const [mode, fixed, quality] = job;
   // resizing keeps a JPG a JPG and makes anything else a PNG, as before

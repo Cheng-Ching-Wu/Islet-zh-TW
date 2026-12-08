@@ -1,5 +1,6 @@
 // Current weather from Open-Meteo (free, no key) for the city in settings.
 // Only the city name (to find it) and its coordinates are sent.
+const { tr } = require("./i18n");
 let timer = null, place = null, generation = 0; // each poll() call starts a new generation
 
 // WMO weather codes -> short label + emoji
@@ -43,7 +44,7 @@ function poll(city, unit, onWeather) {
   const run = async () => {
     try {
       const p = await locate(city);
-      if (!p) return publish({ error: `Couldn't find "${city}". Check weatherCity in settings.` });
+      if (!p) return publish({ error: tr("Couldn't find \"{city}\". Check weatherCity in settings.", { city }) });
       const q = new URLSearchParams({ latitude: p.lat, longitude: p.lon, current: "temperature_2m,weather_code,is_day,relative_humidity_2m,wind_speed_10m", hourly: "temperature_2m,weather_code,is_day", daily: "weather_code,temperature_2m_max,temperature_2m_min", forecast_days: 5, timezone: "auto", temperature_unit: unit === "F" ? "fahrenheit" : "celsius", wind_speed_unit: unit === "F" ? "mph" : "kmh" });
       const r = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`);
       if (!r.ok) throw new Error("Forecast: HTTP " + r.status);
@@ -51,7 +52,7 @@ function poll(city, unit, onWeather) {
       if (!c || !Number.isFinite(c.temperature_2m)) throw new Error("Invalid weather response");
       const [icon, label] = describe(c.weather_code, c.is_day === 1);
       publish({ place: p.name, temp: Math.round(c.temperature_2m), unit: unit === "F" ? "F" : "C", icon, label, humidity: c.relative_humidity_2m, wind: Math.round(c.wind_speed_10m), windUnit: unit === "F" ? "mph" : "km/h", ...forecast(data) });
-    } catch (e) { publish({ error: "Couldn't refresh weather: " + e.message }); }
+    } catch (e) { publish({ error: tr("Couldn't refresh weather: {error}", { error: e.message }) }); }
   };
   run();
   timer = setInterval(run, 15 * 60 * 1000);
