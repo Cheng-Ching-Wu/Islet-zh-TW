@@ -25,6 +25,6 @@
 
 ## Key facts for agents
 
-- Shortcuts: Alt+Space search, Ctrl+Alt+N cycles pill/open/hidden, Ctrl+Alt+M moves to the next monitor.
+- Shortcuts: Ctrl+Alt+Space search, Ctrl+Alt+N cycles pill/open/hidden, Ctrl+Alt+M moves to the next monitor.
 - Agent hooks go into ~/.claude/settings.json and ~/.codex/hooks.json, post to 127.0.0.1 only, and need Node.js on PATH.
 - Report problems: https://github.com/goprocker/Islet/issues/new

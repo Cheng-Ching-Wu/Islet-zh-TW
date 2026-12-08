@@ -26,7 +26,7 @@ const posts = [
 <p>On first run, Islet asks about three things: <strong>Start with Windows</strong>, notifications, and the agent hooks for Claude Code and Codex. It changes none of them until you click <strong>Continue</strong>, and you can change each one later from the tray menu or Settings.</p>
 <h2>4. Learn four shortcuts</h2>
 <ul>
-<li><kbd>Alt</kbd>+<kbd>Space</kbd> opens search for apps, files, folders, Wi-Fi, Bluetooth, clipboard and notes.</li>
+<li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> opens search for apps, files, folders, Wi-Fi, Bluetooth, clipboard and notes.</li>
 <li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> cycles the notch between pill, open and hidden.</li>
 <li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd> moves Islet to the next monitor.</li>
 <li>Right-click the tray icon for the menu and Settings.</li>
@@ -91,7 +91,7 @@ const posts = [
 <li><strong>Notifications:</strong> Windows toasts drop out of the notch with the real app logo, and Do Not Disturb can follow a schedule.</li>
 <li><strong>Battery and system:</strong> a black-hole animation when the charger goes in, mic and camera dots, and CPU, memory and disk on demand.</li>
 <li><strong>AI agents:</strong> Claude Code and Codex sessions, with Allow and Deny from the notch.</li>
-<li><strong>Tools:</strong> search with Alt+Space, clipboard history, notes, a file shelf, Phone drop over a QR code, a world clock, a timer and weather.</li>
+<li><strong>Tools:</strong> search with Ctrl+Alt+Space, clipboard history, notes, a file shelf, Phone drop over a QR code, a world clock, a timer and weather.</li>
 </ul>
 <h2>Free and open source</h2>
 <p>Islet is MIT licensed, with no paid tier. It runs on Windows 10 (1903 or later) and Windows 11. It only goes online to check GitHub for updates and for extras you turn on, such as lyrics, weather and your calendar. See the <a href="../privacy">privacy page</a>.</p>
