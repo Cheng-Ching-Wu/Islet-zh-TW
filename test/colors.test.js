@@ -25,3 +25,30 @@ test("recent colours put the newest first without repeats", () => {
   assert.strictEqual(addRecent(Array.from({ length: 8 }, (_, i) => `#00000${i}`), "#ffffff").length, 8);
   assert.deepStrictEqual(addRecent(["#111111"], "nope"), ["#111111"]);
 });
+
+// ---- zh-TW fork: "Pick from screen" without EyeDropper (src/screen-picker.js) ----
+{
+  const sp = require("../src/screen-picker");
+  test("screen picker: each display gets its own capture, by id or else in order", () => {
+    const displays = [{ id: 5 }, { id: 1 }];
+    const byId = sp.matchSources([{ display_id: "1", name: "b" }, { display_id: "5", name: "a" }], displays);
+    assert.deepStrictEqual(byId.map(p => [p.display.id, p.source.name]), [[5, "a"], [1, "b"]]);
+    const noIds = sp.matchSources([{ display_id: "", name: "x" }, { display_id: "", name: "y" }], displays);
+    assert.deepStrictEqual(noIds.map(p => p.source.name), ["x", "y"]);
+    assert.deepStrictEqual(sp.matchSources([{ display_id: "9", name: "z" }], displays), [], "a capture of an unknown display is not guessed");
+  });
+  test("screen picker: a point in the window maps to the capture's pixel, scaled and kept inside", () => {
+    const bounds = { width: 1280, height: 720 }, size = { width: 2560, height: 1440 }; // a 200% screen
+    assert.deepStrictEqual(sp.pointToPixel(10.5, 20.2, bounds, size), { px: 21, py: 40 });
+    assert.deepStrictEqual(sp.pointToPixel(1280, 720, bounds, size), { px: 2559, py: 1439 });
+    assert.deepStrictEqual(sp.pointToPixel(-3, -3, bounds, size), { px: 0, py: 0 });
+  });
+  test("screen picker: the pixel's colour is read from a BGRA bitmap", () => {
+    // 2 x 1 pixels: (B,G,R,A) = (0x30,0x20,0x10,ff) and (0xcc,0xbb,0xaa,ff)
+    const bmp = Buffer.from([0x30, 0x20, 0x10, 0xff, 0xcc, 0xbb, 0xaa, 0xff]);
+    assert.strictEqual(sp.hexAt(bmp, 2, 0, 0), "#102030");
+    assert.strictEqual(sp.hexAt(bmp, 2, 1, 0), "#aabbcc");
+    assert.strictEqual(sp.hexAt(bmp, 2, 2, 0), null);
+    assert.strictEqual(sp.hexAt(bmp, 2, 0, 1), null);
+  });
+}

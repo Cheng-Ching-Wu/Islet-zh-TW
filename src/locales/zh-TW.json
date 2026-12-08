@@ -738,5 +738,8 @@
   "Code block": "程式碼區塊",
   "Quote": "引用",
   "Scroll left": "往左捲動",
-  "Scroll right": "往右捲動"
+  "Scroll right": "往右捲動",
+  "Couldn't capture the screen ({error})": "無法擷取螢幕畫面（{error}）",
+  "Pick a colour": "取色",
+  "Click to pick a colour · Esc to cancel": "點一下取色 · 按 Esc 取消"
 }

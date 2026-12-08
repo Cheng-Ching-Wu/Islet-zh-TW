@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld("bridge", {
   linksSave: list => ipcRenderer.invoke("linksSave", list),
   openLink: url => ipcRenderer.send("openLink", url),
   copyText: t => ipcRenderer.send("copyText", t),
+  pickColor: () => ipcRenderer.invoke("pickColor"), // zh-TW fork: { ok, value: "#rrggbb" | null (cancelled) } or { ok: false, error }
   devGit: cwd => ipcRenderer.invoke("devGit", cwd),
   devPorts: () => ipcRenderer.invoke("devPorts"),
   devKill: pid => ipcRenderer.invoke("devKill", pid),

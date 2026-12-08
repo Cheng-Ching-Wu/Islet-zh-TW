@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+<title>Pick a colour</title>
+<style>
+  * { margin: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; cursor: crosshair; user-select: none; }
+  #shot { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: auto; }
+  #lens { position: fixed; left: 0; top: 0; display: none; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+  #zoom { width: 132px; height: 132px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #0006, 0 6px 20px #0008; image-rendering: pixelated; background: #000; }
+  .z { position: relative; }
+  /* the pixel a click takes: the middle one of the 11 x 11 shown */
+  .z::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; translate: -50% -50%; box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #fff; }
+  #code { padding: 3px 8px; border-radius: 6px; background: #18181bee; color: #fafafa; font: 600 12px/1.4 "Cascadia Code", Consolas, monospace; box-shadow: 0 2px 8px #0006; display: flex; align-items: center; gap: 6px; }
+  #chip { width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px #fff6; }
+  #hint { position: fixed; left: 50%; top: 24px; translate: -50% 0; padding: 6px 12px; border-radius: 8px; background: #18181bdd; color: #fafafa; font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", sans-serif; pointer-events: none; }
+</style>
+</head>
+<body>
+  <img id="shot" alt="">
+  <p id="hint">Click to pick a colour · Esc to cancel</p>
+  <div id="lens"><div class="z"><canvas id="zoom" width="11" height="11"></canvas></div><span id="code"><i id="chip"></i><b id="hex"></b></span></div>
+<script src="../src/i18n.js"></script>
+<script src="picker.js"></script>
+</body>
+</html>

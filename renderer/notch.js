@@ -1651,10 +1651,12 @@ function pickedColor(hex, copy = true) {
   if (copy) window.bridge.copyText(colors[0]);
   drawColors();
 }
-$("colorPick").hidden = !("EyeDropper" in window);
-if ($("colorPick").hidden) $("colorHint").textContent = tr("Picking from the screen isn't available in this version.");
+// zh-TW fork: Electron has no working EyeDropper (open() rejects at once), so main shows its own
+// full-screen picker over a still capture of every screen (src/screen-picker.js). Esc or right-click cancels.
 $("colorPick").onclick = async () => {
-  try { pickedColor((await new EyeDropper().open()).sRGBHex); } catch {} // Esc cancels
+  const r = await window.bridge.pickColor();
+  if (!r.ok) { $("colorHint").textContent = tr("Couldn't capture the screen ({error})", { error: r.error }); return; }
+  if (r.value) pickedColor(r.value);
 };
 
 // ---- system: CPU, memory, disk, battery, Bluetooth batteries, uptime ----

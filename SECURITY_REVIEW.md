@@ -31,6 +31,7 @@
 | `src/lyrics.js` User-Agent | 只把識別字串改成本分支網址，請求內容不變。 |
 | 桌面便利貼（`src/sticky-windows.js`、`renderer/sticky.*`） | 每張便利貼是獨立的無框視窗，使用 `sticky-preload.js`，同樣透過 `contextBridge`、沒有開放 Node API，並套用與其他視窗相同的 `window-guard`（禁止導覽、禁止開新視窗）。視窗只能讀寫自己那一張便利貼：由主程序依傳送者的 webContents 判斷，不採信視窗送來的 id。 |
 | 便利貼的 Markdown 編輯器（Tiptap） | Markdown 先轉成 HTML，再由 ProseMirror 依固定的 schema 解析；schema 以外的標籤（例如 `<script>`、`<img>`、`<iframe>`）會被捨棄，不會執行。點連結不會在便利貼視窗內導覽；Ctrl+點一下時，主程序只用系統瀏覽器開啟 `https:`、`http:`、`mailto:` 連結，其他協定一律忽略。 |
+| 取色器「從螢幕取色」（`src/screen-picker.js`、`renderer/picker.*`） | Electron 沒有實作 EyeDropper，所以改由主程序用 Electron 內建的 `desktopCapturer` 截取每個螢幕，再用全螢幕視窗顯示凍結畫面供使用者點選。只有使用者按下「從螢幕取色」時才截圖；截圖只放在記憶體，取色結束（點選、Esc、右鍵或切換到其他程式）就丟棄，不寫入檔案也不傳送到任何地方。取色視窗使用 `picker-preload.js`，只能取得自己那個螢幕的截圖並回報點選位置，像素由主程序讀取；並套用與其他視窗相同的 `window-guard`。 |
 | `.github/workflows/zh-tw-*.yml` | `permissions` 最小化：CI 為 `contents: read`，發行為 `contents: write`。action 都固定到 commit SHA，與上游相同。不使用任何第三方 secret。 |
 
 ## 既有的網路請求（上游原有，本分支未變更）

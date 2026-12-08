@@ -1,4 +1,4 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, shell, clipboard, dialog, powerMonitor, powerSaveBlocker } = require("electron");
+const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, shell, clipboard, dialog, powerMonitor, powerSaveBlocker, desktopCapturer } = require("electron");
 const { spawn, spawnSync, execFile } = require("child_process");
 const { StringDecoder } = require("string_decoder");
 const fs = require("fs");
@@ -678,6 +678,8 @@ const snippetsValue = () => snippetsCache ??= devTools.loadSnippets(app.getPath(
 const storeSnippets = list => snippetsCache = devTools.saveSnippets(app.getPath("userData"), list);
 const saveResult = (what, fn) => { try { return { ok: true, value: fn() }; } catch (e) { console.warn(what, e.message); return { ok: false, error: e.code || e.message }; } };
 // zh-TW fork: sticky notes (any number; each can be pinned to the desktop) and a to-do list, both local only
+// zh-TW fork: "Pick from screen" (Electron has no EyeDropper): full-screen windows over a still capture of each screen
+require("./screen-picker").register({ BrowserWindow, screen, ipcMain, desktopCapturer, windowGuard });
 const notes = stickyWindows.register({ app, BrowserWindow, screen, ipcMain, tr, send: (...a) => send(...a), saveResult });
 ipcMain.handle("todosGet", () => loadTodos(app.getPath("userData")));
 ipcMain.handle("todosSave", (_, list) => saveResult("todos", () => saveTodos(app.getPath("userData"), list)));
