@@ -106,3 +106,32 @@ test("DND suppresses informational pop-ups while low-battery alerts remain (#342
   assert.strictEqual(s.api.queue.length,0);s.api.toast({title:"Battery low"});s.drain();
   assert.deepStrictEqual(s.seen,["Battery low"]);
 });
+
+// zh-TW fork: an agent finishing must not close a notch that is already open (notes were shut mid-sentence)
+function peekSetup({ open = false, typingIn = null } = {}) {
+  const classes = new Set(open ? ["open"] : []), timers = [];
+  const field = typingIn && { tagName: typingIn };
+  const notch = { classList: { contains: c => classes.has(c) }, contains: el => el === field };
+  const ctx = { notch, hovering: false, perms: [], hoverTimer: 0, document: { activeElement: field || null },
+    setOpen: o => { if (o) classes.add("open"); else classes.delete("open"); },
+    setTimeout: fn => timers.push(fn), clearTimeout() {} };
+  vm.runInNewContext(between("// zh-TW fork: a text field", "// ---- toasts") + "; globalThis.peek = peek;", ctx);
+  return { peek: ms => ctx.peek(ms), open: () => classes.has("open"), run: () => timers.splice(0).forEach(fn => fn()) };
+}
+test("a peek opens a closed notch and closes it again", () => {
+  const s = peekSetup();
+  s.peek(4000);
+  assert.strictEqual(s.open(), true);
+  s.run();
+  assert.strictEqual(s.open(), false);
+});
+test("a peek leaves an already open notch alone", () => {
+  const s = peekSetup({ open: true });
+  s.peek(4000); s.run();
+  assert.strictEqual(s.open(), true);
+});
+test("a peek does nothing while a text field in the notch has the caret", () => {
+  const s = peekSetup({ typingIn: "TEXTAREA" });
+  s.peek(4000); s.run();
+  assert.strictEqual(s.open(), false);
+});

@@ -87,12 +87,16 @@ window.bridge.onToggle(() => {
   else setOpen(true);
 });
 
-// open briefly on its own (new song, Claude needs you), unless hidden or already in use
+// zh-TW fork: a text field in the notch has the caret (notes, search, links, ...): the person is using it
+const typing = () => { const a = document.activeElement; return !!a && a !== notch && notch.contains(a) && (a.isContentEditable || /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)); };
+// open briefly on its own (new song, Claude needs you), unless hidden or already in use.
+// zh-TW fork: already open counts as in use too: a peek used to close an open notch 4 s later, which
+// shut the notes panel mid-sentence whenever an agent finished while the pointer was elsewhere
 function peek(ms) {
-  if (notch.classList.contains("hidden") || hovering) return;
+  if (notch.classList.contains("hidden") || hovering || typing() || notch.classList.contains("open")) return;
   setOpen(true);
   clearTimeout(hoverTimer);
-  hoverTimer = setTimeout(() => { if (!hovering && !perms.length) setOpen(false); }, ms);
+  hoverTimer = setTimeout(() => { if (!hovering && !perms.length && !typing()) setOpen(false); }, ms);
 }
 
 // ---- toasts: notifications, battery, timer; one at a time ----
@@ -541,18 +545,19 @@ function renderClaude() {
 }
 // ---- permission requests from Claude Code hooks: Allow / Deny right here ----
 const perms = [];
+let permOpened = false; // zh-TW fork: the permission card opened the notch, so it may close it again
 function showPerm() {
   const p = perms[0];
   notch.classList.toggle("has-perm", !!p);
   $("perm").hidden = !p;
-  if (!p) { if (!hovering) setOpen(false); return; }
+  if (!p) { if (permOpened && !hovering && !typing()) setOpen(false); permOpened = false; return; }
   pinned = null;
   const agent = p.agent === "codex" ? "Codex" : "Claude";
   $("permTool").textContent = p.project ? tr("Allow {agent} {tool} in {project}?", { agent, tool: p.tool, project: p.project }) : tr("Allow {agent} {tool}?", { agent, tool: p.tool });
   $("permDetail").textContent = p.detail;
   $("permDetail").parentElement.scrollTop = 0;
   clearTimeout(hoverTimer);
-  if (!notch.classList.contains("hidden")) setOpen(true); // stays open until answered
+  if (!notch.classList.contains("hidden")) { if (!notch.classList.contains("open")) permOpened = true; setOpen(true); } // stays open until answered
 }
 function answerPerm(decision) {
   const p = perms.shift();
