@@ -71,9 +71,16 @@ notch.addEventListener("mouseleave", () => {
   hovering = false;
   window.bridge.hover(false);
   clearTimeout(hoverTimer);
-  // an open permission card keeps the notch open
-  hoverTimer = setTimeout(() => { if (!perms.length) setOpen(false); }, 400);
+  // an open permission card keeps the notch open; zh-TW fork: so does the caret in one of its text fields
+  // (notes, search, ...): leaving with the pointer mid-sentence no longer shrinks it. Esc, the hotkey or a
+  // click outside still close it, and so does moving the caret out of the field (focusout below)
+  hoverTimer = setTimeout(() => { if (!perms.length && !typing()) setOpen(false); }, 400);
 });
+notch.addEventListener("focusout", () => setTimeout(() => {
+  if (hovering || perms.length || typing() || !document.hasFocus()) return; // a click outside: the blur handler closes it
+  clearTimeout(hoverTimer);
+  hoverTimer = setTimeout(() => { if (!hovering && !perms.length && !typing()) setOpen(false); }, 400);
+}));
 // clicking anywhere outside takes focus from the window: shrink back to the pill
 window.addEventListener("blur", () => {
   window.bridge.hover(hovering); // the hotkey made the window take mouse clicks; back to click-through unless the pointer is on it

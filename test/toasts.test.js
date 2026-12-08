@@ -135,3 +135,46 @@ test("a peek does nothing while a text field in the notch has the caret", () => 
   s.peek(4000); s.run();
   assert.strictEqual(s.open(), false);
 });
+
+// zh-TW fork: with the caret in a text field (notes), moving the pointer away doesn't shrink the notch
+function hoverSetup() {
+  const on = {}, classes = new Set(["open"]), timers = [];
+  const state = { typing: false, focused: true };
+  const ctx = {
+    notch: { classList: { contains: c => classes.has(c) }, addEventListener: (ev, fn) => { on[ev] = fn; } },
+    window: { addEventListener() {}, bridge: { hover() {} } },
+    document: { hasFocus: () => state.focused },
+    perms: [], typing: () => state.typing,
+    setOpen: o => { if (o) classes.add("open"); else classes.delete("open"); },
+    setTimeout: fn => timers.push(fn), clearTimeout() {},
+  };
+  vm.runInNewContext(between("// hover opens", "window.addEventListener(\"blur\""), ctx);
+  return { on, state, open: () => classes.has("open"), run: () => { while (timers.length) timers.shift()(); } };
+}
+test("leaving the notch shrinks it", () => {
+  const s = hoverSetup();
+  s.on.mouseenter(); s.on.mouseleave(); s.run();
+  assert.strictEqual(s.open(), false);
+});
+test("leaving the notch while typing in a text field keeps it open", () => {
+  const s = hoverSetup();
+  s.state.typing = true;
+  s.on.mouseenter(); s.on.mouseleave(); s.run();
+  assert.strictEqual(s.open(), true);
+});
+test("moving the caret out of the field with the pointer away shrinks it", () => {
+  const s = hoverSetup();
+  s.state.typing = true;
+  s.on.mouseenter(); s.on.mouseleave(); s.run();
+  s.state.typing = false;
+  s.on.focusout(); s.run();
+  assert.strictEqual(s.open(), false);
+});
+test("focus leaving the whole window is left to the blur handler", () => {
+  const s = hoverSetup();
+  s.state.typing = true;
+  s.on.mouseenter(); s.on.mouseleave(); s.run();
+  s.state.focused = false;
+  s.on.focusout(); s.run();
+  assert.strictEqual(s.open(), true);
+});
