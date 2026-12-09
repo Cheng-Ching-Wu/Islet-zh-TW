@@ -18,7 +18,7 @@ A Dynamic-Island-style pill at the top of your screen for **music**, **Claude Co
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
 <img alt="Windows 10 / 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=flat-square&logo=windows11&logoColor=white">
 <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45-47848f?style=flat-square&logo=electron&logoColor=white">
-<img alt="449 tests passing" src="https://img.shields.io/badge/tests-449%20passing-34c759?style=flat-square">
+<img alt="495 tests passing" src="https://img.shields.io/badge/tests-495%20passing-34c759?style=flat-square">
 
 <sub>Featured on <a href="https://makerroster.com/products/islet">MakerRoster</a> · <a href="https://www.sideprojectors.com/project/115638/islet-dynamic-island-for-windows">SideProjectors</a></sub>
 
@@ -48,7 +48,7 @@ A Dynamic-Island-style pill at the top of your screen for **music**, **Claude Co
 
 <table>
   <tr>
-    <td align="center"><kbd>Alt</kbd> + <kbd>Space</kbd><br><sub>Search</sub></td>
+    <td align="center"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Space</kbd><br><sub>Search</sub></td>
     <td align="center"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd><br><sub>Pill / open / hidden</sub></td>
     <td align="center"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>M</kbd><br><sub>Next monitor</sub></td>
     <td align="center"><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd><br><sub>Like on Spotify</sub></td>
@@ -72,6 +72,7 @@ The open notch, left to right: **agent sessions** → **music** → **time and b
 
 | | |
 |---|---|
+| 🤖 **2.6: plan limits and Clawd** | The AI coding panel shows your Claude and Codex plan limits as percentage rings, one card per tool. A floating glossy pill with Clawd stage scenes, a **Lid awake** quick tile to keep running with the lid closed, and low-battery warnings at 20%, 10% and 5%. |
 | 🎨 **2.5: control and style** | Theme Studio (6 themes, 3 pill shapes, motion presets, shareable `islet-theme:` codes), per-app volume, a screen-recording timer with OBS controls, notification actions (Open, Snooze, Dismiss, Reply), Focus Mode 2.0, a tabbed Dev panel (git, ports, snippets) and Clipboard Actions. The AI coding panel shows how full each Claude session's context window is. |
 | ⚡ **2.4: live activities** | GitHub Actions runs, PR checks and deploys in the pill (needs a signed-in `gh` CLI), Bluetooth connect pop-ups with battery level, smart shelf actions (resize, convert, compress, ZIP) and a much lighter idle notch. |
 | 🐾 **2.3: bring your own pet** | Load any pet in the Codex Pets format. The pet talks in the closed pill, codes along with your agent, asks when it needs you and plants a flower after focus sessions. |
@@ -83,13 +84,14 @@ The open notch, left to right: **agent sessions** → **music** → **time and b
 | 🔄 **2.1: installer and auto-update** | A proper installer, a welcome screen that asks before changing anything, authenticated agent hooks and updates from GitHub Releases. |
 
 <details>
-<summary><b>2.3.2 fixes</b></summary>
+<summary><b>Recent fixes and polish</b></summary>
 
-- Phone drop download links keep pointing at the file you picked, even if the shelf changes (a removed file now returns 404).
-- A phone upload that is cut off no longer leaves a half-written file on the PC.
-- The phone page reports network failures per file, carries on with the rest and lets you retry.
-- Importing a pet from a `.zip` works again.
-- The downloads page no longer overlaps its header on phones.
+- Calendar Join links stay available for ten minutes after a meeting starts. Calendar failures are shown in Settings. Weather tooltips label wind speed (mph with Fahrenheit, km/h with Celsius), and identify cached or stale forecasts.
+- Clipboard history honours password-manager privacy markers. Each row has a keyboard-accessible Pin/Unpin button; its pressed state is exposed to assistive technology.
+- The shelf holds the newest 12 items and reports when older entries are removed; the original files stay on disk. Entries on disconnected drives remain until the drive returns. ZIP actions include hidden files and folders and remove incomplete output on errors or timeout.
+- Search now uses Ctrl+Alt+Space for existing and new users, leaving Alt+Space available to Windows. Settings includes separate GitHub notification and live-activity switches; each applies without a restart. Text edits save while typing and flush before Settings closes.
+- Notes are saved as you type and flushed before closing. Dev > Ports asks for a second click before ending a process tree, with a Cancel button. Do Not Disturb suppresses informational Islet pop-ups; low-battery warnings and permission cards stay available. A revoked Spotify refresh token clears the session and asks you to reconnect. Agent hooks include Claude Code PowerShell activity.
+- Phone drop prefers physical Wi-Fi/Ethernet over known virtual adapters, with a virtual-only fallback. A reload in the same tab keeps its session key in sessionStorage; if tab storage is unavailable, rescan the QR code. The key remains out of HTTP requests.
 
 </details>
 
@@ -177,7 +179,7 @@ The dock row opens a tall view with every tool, each in its own panel:
 | 📋 **Clipboard** · 📝 **Notes** · 🗂️ **Shelf** | History with pins, quick notes, drag files in and out |
 | ⏱️ **Timer** | Timer, Pomodoro, stopwatch, Focus Mode |
 | 💻 **Dev** | Git status, listening ports, snippets and clipboard decoding |
-| 📊 **System** · 🤖 **AI coding** | Live PC stats; your agent sessions with each Claude session's context use |
+| 📊 **System** · 🤖 **AI coding** | Live PC stats; your agent sessions, context use and Claude / Codex plan limits |
 
 The **pet** reacts to your PC. The first matching mood wins:
 
@@ -339,7 +341,7 @@ src/main.js ── window, tray, hotkeys, powerMonitor, config, IPC
 ### 🛠️ Develop
 
 ```powershell
-npm test     # 66 test files, node --test
+npm test     # 69 test files, node --test
 node_modules\electron\dist\electron.exe . --remote-debugging-port=9333   # then chrome://inspect
 ```
 
@@ -380,10 +382,3 @@ Issues and pull requests are welcome. See the [contributing guide](CONTRIBUTING.
 **Islet** · A product by [LoopFound](https://www.loopfound.in) · Free and open source under [MIT](LICENSE) · Guide PDF © 2026 Gopinath, all rights reserved
 
 </div>
-
-Calendar Join links stay available for ten minutes after a meeting starts. Calendar failures are shown in Settings. Weather tooltips label wind speed (mph with Fahrenheit, km/h with Celsius), and identify cached or stale forecasts.
-Clipboard history honours password-manager privacy markers. Each row has a keyboard-accessible Pin/Unpin button; its pressed state is exposed to assistive technology.
-The shelf holds the newest 12 items and reports when older entries are removed; the original files stay on disk. Entries on disconnected drives remain until the drive returns. ZIP actions include hidden files and folders and remove incomplete output on errors or timeout.
-Search now uses Ctrl+Alt+Space for existing and new users, leaving Alt+Space available to Windows. Settings includes separate GitHub notification and live-activity switches; each applies without a restart. Text edits save while typing and flush before Settings closes.
-Notes are saved as you type and flushed before closing. Dev > Ports asks for a second click before ending a process tree, with a Cancel button. Do Not Disturb suppresses informational Islet pop-ups; low-battery warnings and permission cards stay available. A revoked Spotify refresh token clears the session and asks you to reconnect. Agent hooks include Claude Code PowerShell activity.
-Phone drop prefers physical Wi-Fi/Ethernet over known virtual adapters, with a virtual-only fallback. A reload in the same tab keeps its session key in sessionStorage; if tab storage is unavailable, rescan the QR code. The key remains out of HTTP requests.
