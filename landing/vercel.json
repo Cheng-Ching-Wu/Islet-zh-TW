@@ -5,6 +5,10 @@
   "buildCommand": "node build.js",
   "outputDirectory": "public",
   "cleanUrls": true,
+  "rewrites": [
+    { "source": "/ingest/static/:path*", "destination": "https://eu-assets.i.posthog.com/static/:path*" },
+    { "source": "/ingest/:path*", "destination": "https://eu.i.posthog.com/:path*" }
+  ],
   "redirects": [
     { "source": "/Islet-Setup-2.6.16.exe", "destination": "https://github.com/goprocker/Islet/releases/download/v2.6.16/Islet-Setup-2.6.16.exe", "statusCode": 302 },
     { "source": "/own", "destination": "https://github.com/goprocker/Islet/releases/download/v2.6.16/Islet-Update-2.6.16.exe", "statusCode": 302 },
