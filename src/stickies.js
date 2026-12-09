@@ -1,5 +1,6 @@
 // Sticky notes (zh-TW fork): replaces the single quick-notes text with any number of notes, each of which
-// can be pinned to the desktop as its own small window. Kept in userData/stickies.json; local only.
+// can be pinned to the desktop as its own small window. Kept in userData/stickies.json; synced between computers
+// only when the user picks a folder for it (src/sticky-sync.js).
 // Each note keeps its text, tags, desktop visibility and window bounds locally.
 // The first time, the old userData/notes.txt becomes the first note (the file itself is left alone).
 const fs = require("fs");
@@ -9,7 +10,8 @@ const { writeAtomic } = require("./todos");
 const markdownText = require("./markdown-text");
 const { normalizeTags } = require("./note-tags");
 
-const MAX = 50, TEXT_MAX = 20000, TITLE_MAX = 100;
+// MAX: how many notes can be made here; LIMIT: how many are kept (notes synced from other computers can pass MAX)
+const MAX = 50, LIMIT = 500, TEXT_MAX = 20000, TITLE_MAX = 100;
 const COLORS = ["yellow", "blue", "green", "pink", "purple", "gray"]; // PinNote order
 const file = dir => path.join(dir, "stickies.json");
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -26,7 +28,7 @@ function cleanBounds(b) {
 
 function clean(s) {
   if (!s || typeof s !== "object") return null;
-  return {
+  const out = {
     id: typeof s.id === "string" && /^[a-z0-9]{4,24}$/.test(s.id) ? s.id : newId(),
     title: typeof s.title === "string" ? s.title.replace(/[\r\n]+/g, " ").slice(0, TITLE_MAX) : "",
     text: typeof s.text === "string" ? s.text.slice(0, TEXT_MAX) : "",
@@ -38,10 +40,13 @@ function clean(s) {
     bounds: cleanBounds(s.bounds),
     at: Number.isFinite(s.at) ? s.at : Date.now(),
   };
+  // when the title, text, tags or colour last changed (what sync compares); older files only had `at`
+  out.modifiedAt = Number.isFinite(s.modifiedAt) ? s.modifiedAt : out.at;
+  return out;
 }
 function cleanList(list) {
   const seen = new Set();
-  return (Array.isArray(list) ? list : []).map(clean).filter(s => s && !seen.has(s.id) && seen.add(s.id)).slice(0, MAX);
+  return (Array.isArray(list) ? list : []).map(clean).filter(s => s && !seen.has(s.id) && seen.add(s.id)).slice(0, LIMIT);
 }
 
 // a new note, in the next colour after the last one so neighbours differ
@@ -79,4 +84,4 @@ const firstLine = s => markdownText.firstLine(s?.text);
 // what a note is called in lists: its title, else its first line
 const title = s => String(s?.title || "").trim().slice(0, 80) || firstLine(s);
 
-module.exports = { loadStickies, saveStickies, clean, cleanList, create, title, firstLine, COLORS, MAX, TEXT_MAX, TITLE_MAX };
+module.exports = { loadStickies, saveStickies, clean, cleanList, create, title, firstLine, COLORS, MAX, LIMIT, TEXT_MAX, TITLE_MAX };

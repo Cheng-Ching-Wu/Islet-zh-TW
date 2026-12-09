@@ -44,6 +44,10 @@
     <label class="row"><span>Shrink to a thin line when nothing is happening</span><input type="checkbox" name="idleHide"></label>
     <label class="row"><span>Show a pet in the notch</span><input type="checkbox" name="pet"></label>
     <label class="row"><span>Snap desktop sticky notes while dragging or resizing<br><small>Hold Alt to move or resize freely</small></span><input type="checkbox" name="stickySnap"></label>
+    <h3 class="sub">Sticky note sync</h3>
+    <div class="row"><span>Sync sticky notes across computers<br><small id="stickySyncFolder">Off</small><br><small id="stickySyncStatus" role="status"></small></span>
+      <span class="btns"><button type="button" id="stickySyncRecreate" hidden>Recreate folder and upload</button><button type="button" id="stickySyncNow" hidden>Sync now</button><button type="button" id="stickySyncOff" hidden>Stop syncing</button><button type="button" class="primary" id="stickySyncChoose">Choose folder…</button></span></div>
+    <p class="hint">Choose a folder inside Google Drive, OneDrive or Dropbox on each computer. Islet keeps the notes in an "Islet Sync" folder there and the drive's app copies it to your other computers. Title, text, tags and colour sync; position, size and whether a note is on the desktop stay on each computer.</p>
     <div class="row"><span>Pet: <b id="petName">the cat</b><br><small>Use any pet from codex-pets.net: download it, then choose the .zip or its pet.json.</small></span><span class="btns"><button type="button" id="petDoudou">Use Doudou</button><button type="button" class="primary" id="petPick">Choose a pet…</button><button type="button" id="petClear" hidden>Use the cat</button></span></div>
     <label class="row col"><span>Your name</span><input type="text" name="userName" maxlength="40" placeholder="The cat and the dashboard greet you by it. Empty uses your Windows name"></label>
     <label class="row"><span>Hide while a fullscreen app is in front</span><input type="checkbox" name="hideInFullscreen"></label>
@@ -176,6 +180,7 @@
 <script src="../src/i18n.js"></script>
 <script src="editor-settings.js"></script>
 <script src="update-settings.js"></script>
+<script src="sticky-sync-settings.js"></script>
 <script src="settings.js"></script>
 <script src="tabs.js"></script>
 </body>

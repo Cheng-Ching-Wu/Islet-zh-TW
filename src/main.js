@@ -25,6 +25,7 @@ const { clipHistory } = require("./clip-history");
 const { privateCopy } = require("./clipboard-private");
 const clipActions = require("./clip-actions");
 const stickyWindows = require("./sticky-windows"); // zh-TW fork: Notes became sticky notes (notes.txt is migrated once)
+const stickySync = require("./sticky-sync"); // zh-TW fork: sticky notes synced through a cloud drive folder (off until a folder is chosen)
 const { loadTodos, saveTodos } = require("./todos");
 const windowGuard = require("./window-guard");
 const { projectToOpen } = require("./open-project");
@@ -757,10 +758,27 @@ const saveResult = (what, fn) => { try { return { ok: true, value: fn() }; } cat
 // zh-TW fork: sticky notes (any number; each can be pinned to the desktop) and a to-do list, both local only
 // zh-TW fork: "Pick from screen" (Electron has no EyeDropper): full-screen windows over a still capture of each screen
 require("./screen-picker").register({ BrowserWindow, screen, ipcMain, desktopCapturer, windowGuard });
+let noteSync = null;
 const notes = stickyWindows.register({
   app, BrowserWindow, screen, ipcMain, tr, send: (...a) => send(...a), saveResult,
   snapEnabled: () => config.stickySnap !== false,
+  changed: () => noteSync?.changed(), deleted: id => noteSync?.deleted(id),
 });
+noteSync = stickySync.create({
+  dir: app.getPath("userData"), tr,
+  notes: { list: () => notes.all(), apply: notes.apply, busy: notes.busy },
+  onStatus: status => { if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("stickySync", status); },
+});
+ipcMain.handle("stickySync:status", () => noteSync.status());
+ipcMain.handle("stickySync:choose", async event => {
+  const owner = BrowserWindow.fromWebContents(event.sender);
+  const r = await dialog.showOpenDialog(owner, { title: tr("Choose a folder in your cloud drive"), properties: ["openDirectory", "createDirectory"] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  return noteSync.setFolder(r.filePaths[0]);
+});
+ipcMain.handle("stickySync:now", () => noteSync.run());
+ipcMain.handle("stickySync:off", () => noteSync.disable());
+ipcMain.handle("stickySync:recreate", () => noteSync.recreate());
 ipcMain.handle("todosGet", () => loadTodos(app.getPath("userData")));
 ipcMain.handle("todosSave", (_, list) => saveResult("todos", () => saveTodos(app.getPath("userData"), list)));
 // Clipboard Actions: offer and run transforms on the full text of an item (the view is cut to 160 chars)
@@ -1670,6 +1688,7 @@ app.whenReady().then(() => {
   startAgentUpdates();
   startLimitAlerts();
   notes.restore();
+  noteSync.start();
   // GitHub notifications through the gh CLI; quiet when gh isn't installed or signed in
   startGithubServices();
   // Actions runs, PR checks and deployments in the repos the agents work in (#219)

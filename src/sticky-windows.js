@@ -15,8 +15,11 @@ const BG = { yellow: "#fff7bf", green: "#def5d8", blue: "#dcecfc", pink: "#fce1e
 const FADED = 0.55; // a note kept on top fades while it is neither focused nor under the pointer
 const DEFAULT_SIZE = { width: 260, height: 240 };
 const WINDOW_KEYS = ["title", "text", "tags", "color", "onTop", "collapsed"]; // what a note window may change about itself
+const SYNCED_KEYS = ["title", "text", "tags", "color"]; // what other computers get (src/sticky-sync.js)
+const BUSY_MS = 5000; // a note changed this recently is left for the next sync
 
-function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult, snapEnabled }) {
+// changed(): a note's synced fields changed here; deleted(id): a note was deleted here (both for sync)
+function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult, snapEnabled, changed = () => {}, deleted = () => {} }) {
   const dir = () => app.getPath("userData");
   let list = null;
   const wins = new Map(), byWc = new Map(), moveTimers = new Map(), seen = new Map(); // seen: id -> { focused, hovered }
@@ -133,9 +136,12 @@ function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult, s
     if (!old) return { ok: false, error: "gone" };
     const keep = {};
     for (const k of [...WINDOW_KEYS, "onDesktop"]) if (patch && k in patch) keep[k] = patch[k];
-    const note = stickies.clean({ ...old, ...keep, at: "text" in keep ? Date.now() : old.at });
+    const edited = SYNCED_KEYS.some(k => k in keep && JSON.stringify(keep[k]) !== JSON.stringify(old[k]));
+    const now = Date.now();
+    const note = stickies.clean({ ...old, ...keep, at: "text" in keep ? now : old.at, modifiedAt: edited ? now : old.modifiedAt });
     const r = store(all().map(s => s.id === id ? note : s));
     if (!r.ok) return r;
+    if (edited) changed();
     sync(find(id));
     publish(fromWc);
     return { ok: true, value: find(id) };
@@ -145,6 +151,7 @@ function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult, s
     const note = { ...stickies.create(all(), text), ...extra };
     const r = store([...all(), note]);
     if (!r.ok) return r;
+    changed();
     sync(find(note.id));
     publish();
     return { ok: true, value: find(note.id) };
@@ -153,6 +160,7 @@ function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult, s
     const w = wins.get(id);
     const r = store(all().filter(s => s.id !== id));
     if (!r.ok) return r;
+    deleted(id);
     if (w && !w.isDestroyed()) { wins.delete(id); w.destroy(); }
     publish();
     return { ok: true, value: true };
@@ -223,8 +231,24 @@ function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult, s
     }
   });
 
+  // ---- sync: take the merged list (and conflicted copies as new notes) from src/sticky-sync.js ----
+  function apply(next, copies = []) {
+    let merged = next;
+    for (const c of copies) merged = [...merged, { ...stickies.create(merged, c.text), title: c.title, tags: c.tags, color: c.color }];
+    if (JSON.stringify(stickies.cleanList(merged)) === JSON.stringify(all())) return { ok: true };
+    const r = store(merged);
+    if (!r.ok) return r;
+    const ids = new Set(all().map(n => n.id));
+    for (const [id, w] of [...wins]) if (!ids.has(id) && !w.isDestroyed()) { wins.delete(id); w.destroy(); } // deleted on another computer
+    for (const n of all()) if (wins.has(n.id)) sync(n);
+    publish();
+    return { ok: true };
+  }
+  // being edited: its window has the focus (the editor keeps what is typed over a new text), or it just changed
+  const busy = id => !!seen.get(id)?.focused || Date.now() - (find(id)?.modifiedAt || 0) < BUSY_MS;
+
   return {
-    all,
+    all, apply, busy,
     openWindows: () => [...wins.values()],
     savePositions: () => [...wins].map(([id, w]) => persistBounds(id, w)).every(Boolean),
     // notes pinned to the desktop come back when Islet starts

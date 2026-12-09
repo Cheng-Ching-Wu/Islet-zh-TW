@@ -24,4 +24,6 @@ contextBridge.exposeInMainWorld("settings", {
   useDoudou: () => ipcRenderer.invoke("settings:useBuiltinPet", "doudou"),
   themeCode: () => ipcRenderer.invoke("settings:themeCode"),
   themeApply: code => ipcRenderer.invoke("settings:themeApply", code),
+  stickySync: action => ipcRenderer.invoke(`stickySync:${["status", "choose", "now", "off", "recreate"].includes(action) ? action : "status"}`),
+  onStickySync: fn => ipcRenderer.on("stickySync", (_, status) => fn(status)),
 });
