@@ -130,3 +130,56 @@ test("an expired session stops accepting requests", { skip: !lan }, async () => 
   await new Promise(r => setTimeout(r, 60));
   await assert.rejects(() => signed(url, "list").get());
 });
+
+test("the page uploads with XHR so progress events arrive, and Cancel aborts the send", { skip: !lan }, async () => {
+  const d = fs.mkdtempSync(os.tmpdir() + "/pdp");
+  const url = await pd.start({ dir: d + "/up", shelf: () => [], onFile() { } });
+  try {
+    const [code, html] = await plain(url);
+    assert.strictEqual(code, 200);
+    assert.match(html, /new XMLHttpRequest\(\)/, "uploads must use XHR to report progress");
+    assert.match(html, /if\(current\)current\.abort/, "a Cancel button must abort the current upload");
+
+    // run the page's own script against a fake DOM and a fake XHR, then drive progress and Cancel
+    const open = html.indexOf(">", html.indexOf("<script")) + 1;
+    const script = html.slice(open, html.indexOf("</script", open));
+    const cancel = /<button id="c"[^>]*onclick="([^"]*)"/.exec(html)[1];
+    const u = new URL(url), els = {};
+    const el = () => ({ textContent: "", hidden: false, value: 0, children: [], append(...c) { this.children.push(...c); }, replaceChildren(...c) { this.children = c; } });
+    class FakeXHR {
+      constructor() { this.upload = {}; this.headers = {}; this.aborted = false; FakeXHR.last = this; }
+      open(method, target) { this.method = method; this.url = String(target); }
+      setRequestHeader(k, v) { this.headers[k] = v; }
+      send(body) { this.sent = body; }
+      abort() { this.aborted = true; this.onabort(); }
+    }
+    const context = {
+      location: { hash: u.hash, pathname: u.pathname, href: url }, history: { replaceState() { } }, TextEncoder, URL, Uint8Array, Uint32Array, DataView,
+      crypto: { getRandomValues: b => b.fill(1) }, fetch: () => new Promise(() => { }), XMLHttpRequest: FakeXHR, setTimeout,
+      document: { getElementById: id => els[id] || (els[id] = el()), createElement: () => el() }
+    };
+    vm.createContext(context);
+    vm.runInContext(script, context);
+
+    const file = { name: "movie.mp4" };
+    const done = els.f.onchange({ target: { files: [file], value: "picked" } });
+    const xhr = FakeXHR.last;
+    assert.strictEqual(xhr.method, "POST");
+    assert.match(xhr.url, /\/up\?name=movie\.mp4$/);
+    assert.strictEqual(xhr.sent, file);
+    assert.ok(xhr.headers["X-Islet-Proof"], "the upload is signed");
+
+    const bar = els.p.children[0].children[0];
+    xhr.upload.onprogress({ lengthComputable: true, loaded: 256, total: 1024 });
+    assert.strictEqual(bar.value, 0.25, "the progress bar follows the upload");
+    assert.strictEqual(els.s.textContent, "Sending movie.mp4... 25%");
+    assert.strictEqual(els.c.hidden, false, "Cancel is shown during the send");
+
+    vm.runInContext(cancel, context);
+    assert.ok(xhr.aborted, "Cancel aborts the XHR");
+    await done;
+    assert.strictEqual(els.s.textContent, "Cancelled 1.");
+    assert.strictEqual(els.c.hidden, true, "Cancel is hidden again afterwards");
+    assert.deepStrictEqual(els.p.children, []);
+  } finally { pd.stop(); }
+});
