@@ -97,6 +97,7 @@ const head = (title, desc, url, type, extra = "") => `<!doctype html>
 <link rel="stylesheet" href="../site.css">
 <link rel="stylesheet" href="../chrome.css">
 <style>${CSS}</style>${extra}
+<script src="/posthog.js"></script>
 </head>
 <body>
 <header class="top"><div class="sbar">
