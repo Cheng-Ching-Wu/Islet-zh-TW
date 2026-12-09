@@ -39,31 +39,35 @@ test("a folder that doesn't exist throws instead of pretending to save", () => {
   assert.throws(() => saveNotes(path.join(tmp(), "no", "such", "dir"), "hi"));
 });
 
-// zh-TW fork: Notes became sticky notes; the same promise holds for the picked note (#320)
-test("Notes sends the latest input immediately and flushes an unfinished save synchronously on close (#320)", async () => {
-  const vm = require("vm"), source = fs.readFileSync(path.join(__dirname, "../renderer/notch.js"), "utf8"), listeners = {}, sent = [];
-  const el = () => ({ style: {}, dataset: {}, value: "", setAttribute() {}, append() {}, replaceChildren() {}, focus() {} });
+// zh-TW fork: the Notes panel only lists the sticky notes; they are written on the desktop (#320 no longer applies:
+// the panel has no text box, and a desktop note flushes its own unfinished edit, see renderer/sticky.js)
+test("the Notes panel lists notes by title and brings one forward on the desktop; New note opens one there", async () => {
+  const vm = require("vm"), source = fs.readFileSync(path.join(__dirname, "../renderer/notch.js"), "utf8"), calls = [];
+  const el = () => ({ style: {}, dataset: {}, children: [], hidden: true, textContent: "", className: "", append(...c) { this.children.push(...c); }, replaceChildren(...c) { this.children = c; } });
   const nodes = {}, $ = id => (nodes[id] ||= el());
-  let answer = { ok: true };
   const bridge = {
     onStickies: fn => { bridge.push = fn; },
-    stickyUpdate: (id, patch) => { sent.push([id, patch.text]); return answer === "never" ? new Promise(() => {}) : Promise.resolve(answer); },
-    stickyFlush: (id, text) => { sent.push(["flush:" + id, text]); return { ok: true }; },
+    stickyShow: async id => { calls.push(["show", id]); return { ok: true }; },
+    stickyNew: async () => { calls.push(["new"]); return { ok: false, error: "disk full" }; },
   };
-  const context = { $, tr: s => s, document: { activeElement: null, createElement: el }, setTimeout() {}, window: { addEventListener: (n, fn) => { listeners[n] = fn; }, bridge } };
+  const context = { $, tr: (s, v) => v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k]) : s, document: { createElement: el }, window: { bridge } };
   const a = source.indexOf("// ---- notes:"), b = source.indexOf("window.bridge.onShelf", a);
   vm.runInNewContext(source.slice(a, b), context);
-  bridge.push([{ id: "note01", text: "old", color: "yellow", onDesktop: false }]);
-  assert.strictEqual(nodes.notesText.value, "old");
-  nodes.notesText.value = "latest";
-  await nodes.notesText.oninput();
-  listeners.beforeunload({});
-  assert.deepStrictEqual(sent, [["note01", "latest"]], "a finished save needs no flush");
-  answer = "never";
-  nodes.notesText.value = "later";
-  nodes.notesText.oninput();
-  listeners.beforeunload({});
-  assert.deepStrictEqual(sent.slice(1), [["note01", "later"], ["flush:note01", "later"]]);
+  bridge.push([
+    { id: "note01", title: "Groceries", text: "milk", color: "blue", onDesktop: true },
+    { id: "note02", title: "", text: "## **Plan** for Friday\nmore", color: "pink", onDesktop: false },
+  ]);
+  const rows = nodes.stickyList.children.map(li => li.children[0]);
+  assert.deepStrictEqual(rows.map(r => r.children[1].textContent), ["Groceries", "Plan for Friday"]);
+  assert.deepStrictEqual(rows.map(r => r.children[2].textContent), ["on desktop", "put away"]);
+  await rows[1].onclick();
+  assert.deepStrictEqual(calls, [["show", "note02"]]);
+  await nodes.stickyNew.onclick();
+  assert.deepStrictEqual(calls.at(-1), ["new"]);
+  assert.strictEqual(nodes.notesErr.hidden, false, "a note that couldn't be made says so");
+  assert.match(nodes.notesErr.textContent, /disk full/);
+  bridge.push([]);
+  assert.strictEqual(nodes.stickyList.children[0].className, "tempty");
 });
 
 // ---- zh-TW fork: sticky notes and the to-do list (src/stickies.js, src/todos.js) ----

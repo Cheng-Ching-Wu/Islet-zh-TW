@@ -741,5 +741,8 @@
   "Scroll right": "Scroll right",
   "Couldn't capture the screen ({error})": "Couldn't capture the screen ({error})",
   "Pick a colour": "Pick a colour",
-  "Click to pick a colour · Esc to cancel": "Click to pick a colour · Esc to cancel"
+  "Click to pick a colour · Esc to cancel": "Click to pick a colour · Esc to cancel",
+  "Bring to front": "Bring to front",
+  "Put back on the desktop": "Put back on the desktop",
+  "put away": "put away"
 }

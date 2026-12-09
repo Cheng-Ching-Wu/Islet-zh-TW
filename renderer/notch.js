@@ -1305,77 +1305,35 @@ window.bridge.onClipboard(list => { clipItems = list; drawClips(); });
 $("clipSearch").oninput = drawClips;
 $("clipClear").onclick = () => window.bridge.clearClips();
 
-// ---- notes: sticky notes (zh-TW fork). Any number of notes; the panel edits the picked one and can pin it to
-// the desktop as its own window (src/sticky-windows.js). Each edit is sent immediately; the page flushes on close ----
-let notesDirty = false, stickyItems = [], stickySel = null, delArmed = 0;
-// the title-bar colours of a note on the desktop (renderer/sticky.css, after PinNote), in PinNote's order
-const STICKY_COLORS = { yellow: ["#fcec8f", "Yellow"], blue: ["#c2dcf7", "Blue"], green: ["#c3eabb", "Green"], pink: ["#f8c8dc", "Pink"], purple: ["#dccdf7", "Purple"], gray: ["#dededb", "Grey"] };
-// a failed save says so and keeps the text in the box; the next edit (or a click on the message) tries again
+// ---- notes: sticky notes (zh-TW fork). Notes are written on the desktop, each in its own window
+// (src/sticky-windows.js, renderer/sticky.*); this panel lists them and brings one forward. New note opens one ----
+let stickyItems = [];
+// the title-bar colours of a note on the desktop (renderer/sticky.css, after PinNote)
+const STICKY_COLORS = { yellow: "#fcec8f", blue: "#c2dcf7", green: "#c3eabb", pink: "#f8c8dc", purple: "#dccdf7", gray: "#dededb" };
+// a failed save says so; the links, to-do and snippets panels use this too
 const saveError = (id, r) => { $(id).hidden = r.ok; if (!r.ok) $(id).textContent = tr("Not saved ({error})", { error: r.error }); return r.ok; };
-const stickyNow = () => stickyItems.find(s => s.id === stickySel) || stickyItems[0] || null;
-// notes are Markdown: a tab shows the title, else the first line without its # / - [ ] / ** markers
+// notes are Markdown: a note is called by its title, else its first line without its # / - [ ] / ** markers
 const stickyLine = l => l.replace(/^\s*(?:#{1,6}\s+|(?:>\s?)+|[-*+]\s+\[[ xX]\]\s+|(?:[-*+]|\d+[.)])\s+)/, "").replace(/(\*\*|__|~~|==|\+\+|`)(.+?)\1/g, "$2").replace(/\\(.)/g, "$1").trim();
-const stickyTitle = s => (s.title?.trim() || s.text.split(/\r?\n/).map(stickyLine).find(l => l && !/^(```|(?:[-*_]\s*){3,}$)/.test(l)) || tr("Empty note")).slice(0, 40);
+const stickyFirst = text => String(text || "").split(/\r?\n/).map(stickyLine).find(l => l && !/^(```|(?:[-*_]\s*){3,}$)/.test(l)) || "";
+const stickyTitle = s => (s.title?.trim() || stickyFirst(s.text) || tr("Empty note")).slice(0, 60);
 function drawStickies() {
-  const s = stickyNow(), ta = $("notesText");
-  stickySel = s?.id ?? null;
-  $("stickyTabs").replaceChildren(...stickyItems.map(n => {
+  const items = stickyItems.map(n => {
     const li = document.createElement("li"), b = document.createElement("button");
-    b.className = "stab"; b.setAttribute("aria-pressed", n === s); b.title = stickyTitle(n);
-    b.append(Object.assign(document.createElement("i"), { style: `background:${STICKY_COLORS[n.color][0]}` }), Object.assign(document.createElement("span"), { textContent: stickyTitle(n) }));
-    if (n.onDesktop) b.append(Object.assign(document.createElement("small"), { textContent: tr("on desktop") }));
-    b.onclick = () => { stickySel = n.id; delArmed = 0; drawStickies(); ta.focus(); };
+    b.className = "snote" + (n.onDesktop ? "" : " off");
+    b.title = n.onDesktop ? tr("Bring to front") : tr("Put back on the desktop");
+    b.append(Object.assign(document.createElement("i"), { style: `background:${STICKY_COLORS[n.color] || STICKY_COLORS.yellow}` }),
+      Object.assign(document.createElement("span"), { textContent: stickyTitle(n) }),
+      Object.assign(document.createElement("small"), { textContent: n.onDesktop ? tr("on desktop") : tr("put away") }));
+    b.onclick = async () => saveError("notesErr", await window.bridge.stickyShow(n.id));
     li.append(b);
     return li;
-  }));
-  $("stickyTools").hidden = !s;
-  ta.disabled = !s;
-  ta.placeholder = s ? tr("Jot something down") : tr("No notes yet. Click New note to start one.");
-  // never overwrite what is being typed; another note, or the same one edited on the desktop, shows its text
-  if (document.activeElement !== ta || ta.dataset.id !== (s?.id || "")) { ta.value = s?.text || ""; ta.dataset.id = s?.id || ""; }
-  if (!s) return;
-  $("stickyColors").replaceChildren(...Object.entries(STICKY_COLORS).map(([c, [hex, name]]) => {
-    const b = Object.assign(document.createElement("button"), { className: "scolor", title: tr(name) });
-    b.style.background = hex; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", s.color === c); b.setAttribute("aria-label", tr(name));
-    b.onclick = () => saveSticky(s.id, { color: c });
-    return b;
-  }));
-  $("stickyPin").textContent = s.onDesktop ? tr("Take off desktop") : tr("Pin to desktop");
-  $("stickyDel").textContent = delArmed > Date.now() ? tr("Click again to delete") : tr("Delete");
+  });
+  if (!items.length) items.push(Object.assign(document.createElement("li"), { className: "tempty", textContent: tr("No notes yet. Click New note to start one.") }));
+  $("stickyList").replaceChildren(...items);
 }
-async function saveSticky(id, patch) { const r = await window.bridge.stickyUpdate(id, patch); saveError("notesErr", r); return r.ok; }
 window.bridge.onStickies(list => { stickyItems = list; drawStickies(); });
-async function saveNotesNow() {
-  const id = $("notesText").dataset.id;
-  if (!id) return;
-  notesDirty = true;
-  if (await saveSticky(id, { text: $("notesText").value })) notesDirty = false;
-}
-$("notesText").oninput = saveNotesNow;
-window.addEventListener("beforeunload", e => {
-  const id = $("notesText").dataset.id;
-  if (!notesDirty || !id) return;
-  const r = window.bridge.stickyFlush(id, $("notesText").value);
-  if (!r.ok) { e.preventDefault(); e.returnValue = false; saveError("notesErr", r); }
-});
-$("notesErr").onclick = saveNotesNow;
-$("stickyNew").onclick = async () => {
-  const r = await window.bridge.stickyNew();
-  if (!saveError("notesErr", r)) return;
-  stickySel = r.value.id; delArmed = 0;
-  if (!stickyItems.some(s => s.id === r.value.id)) stickyItems = [...stickyItems, r.value];
-  drawStickies(); $("notesText").focus();
-};
-$("stickyPin").onclick = () => { const s = stickyNow(); if (s) saveSticky(s.id, { onDesktop: !s.onDesktop }); };
-// deleting takes a second click within 3 s, so a stray click doesn't lose a note
-$("stickyDel").onclick = async () => {
-  const s = stickyNow();
-  if (!s) return;
-  if (delArmed < Date.now()) { delArmed = Date.now() + 3000; drawStickies(); setTimeout(drawStickies, 3100); return; }
-  delArmed = 0;
-  const r = await window.bridge.stickyDelete(s.id);
-  if (saveError("notesErr", r)) stickySel = null;
-};
+$("notesErr").onclick = () => { $("notesErr").hidden = true; };
+$("stickyNew").onclick = async () => saveError("notesErr", await window.bridge.stickyNew());
 async function openStickies() { stickyItems = await window.bridge.stickiesGet(); drawStickies(); }
 
 window.bridge.onShelfNotice(msg => toast({ app: "Shelf", title: msg }));

@@ -143,12 +143,21 @@ function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult })
     return { ok: true, value: true };
   }
 
-  // ---- the notch's Notes panel ----
+  // ---- the notch's Notes panel: only lists the notes; they are written on the desktop ----
+  // bring a note forward: its window if it is on the desktop, else put it back there
+  function show(id) {
+    const n = find(id);
+    if (!n) return { ok: false, error: "gone" };
+    if (!n.onDesktop) return update(id, { onDesktop: true });
+    const w = wins.get(id);
+    if (!w || w.isDestroyed()) { sync(n); return { ok: true, value: n }; }
+    if (w.isMinimized()) w.restore();
+    w.show(); w.moveTop(); w.focus();
+    return { ok: true, value: n };
+  }
   ipcMain.handle("stickiesGet", () => all());
-  ipcMain.handle("stickyNew", () => add());
-  ipcMain.handle("stickyUpdate", (_, id, patch) => update(id, patch));
-  ipcMain.on("stickyFlush", (e, id, text) => { e.returnValue = update(id, { text }); });
-  ipcMain.handle("stickyDelete", (_, id) => remove(id));
+  ipcMain.handle("stickyNew", () => add("", { onDesktop: true })); // a new note opens on the desktop, ready for its title
+  ipcMain.handle("stickyShow", (_, id) => show(id));
 
   // ---- a note window, about its own note ----
   const mine = e => byWc.get(e.sender.id);

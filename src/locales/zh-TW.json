@@ -741,5 +741,8 @@
   "Scroll right": "往右捲動",
   "Couldn't capture the screen ({error})": "無法擷取螢幕畫面（{error}）",
   "Pick a colour": "取色",
-  "Click to pick a colour · Esc to cancel": "點一下取色 · 按 Esc 取消"
+  "Click to pick a colour · Esc to cancel": "點一下取色 · 按 Esc 取消",
+  "Bring to front": "叫到最前面",
+  "Put back on the desktop": "放回桌面",
+  "put away": "已收起"
 }

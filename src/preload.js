@@ -83,9 +83,7 @@ contextBridge.exposeInMainWorld("bridge", {
   onStickies: on("stickies"),
   stickiesGet: () => ipcRenderer.invoke("stickiesGet"),
   stickyNew: () => ipcRenderer.invoke("stickyNew"),
-  stickyUpdate: (id, patch) => ipcRenderer.invoke("stickyUpdate", id, patch),
-  stickyFlush: (id, text) => ipcRenderer.sendSync("stickyFlush", id, text),
-  stickyDelete: id => ipcRenderer.invoke("stickyDelete", id),
+  stickyShow: id => ipcRenderer.invoke("stickyShow", id), // bring the note forward on the desktop (or put it back there)
   todosGet: () => ipcRenderer.invoke("todosGet"),
   todosSave: list => ipcRenderer.invoke("todosSave", list),
   onSpotifyReconnect: on("spotifyReconnect"),

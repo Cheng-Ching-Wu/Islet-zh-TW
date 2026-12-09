@@ -108,13 +108,8 @@
       </section>
       <section class="panel" id="notesPanel" hidden aria-label="Sticky notes">
         <header><b>Sticky notes</b><button class="saveErr" id="notesErr" role="alert" title="Click to try again" hidden></button><button class="link" id="stickyNew">New note</button></header>
-        <ul class="stabs" id="stickyTabs" aria-label="Notes"></ul>
-        <div class="stools" id="stickyTools" hidden>
-          <span class="scolors" id="stickyColors" role="radiogroup" aria-label="Note colour"></span>
-          <button class="link" id="stickyPin">Pin to desktop</button>
-          <button class="link sdel" id="stickyDel">Delete</button>
-        </div>
-        <textarea id="notesText" maxlength="20000" placeholder="Jot something down" spellcheck="false" aria-label="Note text"></textarea>
+        <!-- zh-TW fork: the notes are written on the desktop; this lists them and brings one forward -->
+        <ul class="slist" id="stickyList" aria-label="Notes"></ul>
       </section>
       <section class="panel" id="todoPanel" hidden aria-label="To-do">
         <header><b>To-do</b><span class="dsub" id="todoCount"></span><span class="saveErr" id="todoErr" role="alert" hidden></span><button class="link" id="todoClearDone" hidden>Clear completed</button></header>

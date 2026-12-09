@@ -59,7 +59,7 @@ const decode = s => s.replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&l
 for (const f of htmlFiles) {
   let html = fs.readFileSync(f, "utf8");
   html = html.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<svg[\s\S]*?<\/svg>/gi, "")
-    .replace(/<(\w+)[^>]*data-no-i18n[^>]*>[\s\S]*?<\/\1>/gi, "");
+    .replace(/<(\w+)\b[^>]*data-no-i18n[^>]*>[\s\S]*?<\/\1>/gi, ""); // \b: the whole tag name ("<input" is not "<i")
   for (const m of html.matchAll(/>([^<]+)</g)) {
     const t = decode(m[1]).trim();
     if (/[A-Za-z]/.test(t)) add(t, rel(f));
