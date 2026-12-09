@@ -1,18 +1,29 @@
 // config.json can be edited by hand. Known settings with the wrong type or an impossible
 // value fall back to their default, so nothing later trips over them; unknown keys stay.
 const studio = require("./theme-studio");
+const home = require("./home-layout");
+const { sourceList } = require("./calendar-sources");
+const { chromeProfile } = require("./gemini-quota");
+const { validMediaSource } = require("./audio-target");
 const bool = v => typeof v === "boolean";
 const text = v => typeof v === "string";
 const clock = v => text(v) && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const time = v => v === "" || clock(v);
 const number = v => typeof v === "number" && Number.isFinite(v);
+const USAGE_VISIBILITY_DEFAULTS = { showCodexUsage: true, showClaudeUsage: true, showGeminiUsage: true, showCopilotUsage: true };
 const CHECKS = {
-  spotifyClientId: text, calendarIcsUrl: text, weatherCity: text, downloadsFolder: text,
+  ...Object.fromEntries(Object.keys(USAGE_VISIBILITY_DEFAULTS).map(key => [key, bool])),
+  spotifyClientId: text, calendarIcsUrl: text, calendarSources: v => sourceList(v) !== null,
+  homeLayout: home.valid, weatherCity: text, downloadsFolder: text,
+  autoCheckUpdates: bool, dismissedUpdateVersion: v => text(v) && /^(?:\d+\.\d+\.\d+)?$/.test(v),
+  geminiActivity: bool,
+  geminiUsageProfile: v => v === "" || chromeProfile(v),
+  mediaSource: validMediaSource,
   // the theme trims userName and customPet names a pets folder: a number or object there broke startup (#200)
   userName: text, customPet: text,
   displayId: v => v === null || number(v),
   notifications: bool, githubNotify: bool, githubLive: bool, hideInFullscreen: bool, lyrics: bool, dnd: bool, clipboardHistory: bool, volumeHud: bool, focusDnd: bool, universalSearch: bool,
-  idleHide: bool, hideWindowsBanners: bool, screenshotShelf: bool, agentUpdates: bool, codexAlerts: bool, claudeAlerts: bool, codexServerUsage: bool, powerAnim: bool, pet: bool,
+  idleHide: bool, hideWindowsBanners: bool, screenshotShelf: bool, agentUpdates: bool, codexAlerts: bool, claudeAlerts: bool, codexServerUsage: bool, powerAnim: bool, pet: bool, stickySnap: bool,
   permissionWaitSeconds: v => number(v) && v >= 0 && v <= 24,
   dndFrom: time, dndTo: time, dndSkipUntil: number,
   weatherUnit: v => v === "C" || v === "F",
@@ -32,4 +43,4 @@ function checkConfig(saved, defaults) {
   return { config, invalid };
 }
 
-module.exports = { checkConfig, clock };
+module.exports = { checkConfig, clock, USAGE_VISIBILITY_DEFAULTS };

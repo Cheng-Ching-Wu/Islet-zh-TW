@@ -15,8 +15,8 @@
     el.tabIndex = on ? 0 : -1;
     el.setAttribute("aria-disabled", String(!on));
   }
-  function syncSeek(el, pos, duration) {
-    enable(el, duration > 0);
+  function syncSeek(el, pos, duration, available = duration > 0) {
+    enable(el, available);
     el.setAttribute("aria-valuemax", String(Math.round(duration || 0)));
     el.setAttribute("aria-valuenow", String(Math.round(pos || 0)));
     el.setAttribute("aria-valuetext", duration > 0 ? tr("{used} of {total}", { used: clock(pos), total: clock(duration) }) : tr("Nothing playing"));

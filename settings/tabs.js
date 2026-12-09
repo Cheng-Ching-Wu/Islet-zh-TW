@@ -22,3 +22,9 @@ document.querySelector("[role=tablist]").addEventListener("keydown", e => {
 let lastTab = "";
 try { lastTab = localStorage.settingsTab || ""; } catch {}
 showTab(lastTab);
+window.settings.onShowUpdates?.(() => {
+  showTab("info");
+  const heading = document.getElementById("updateHeading");
+  heading.scrollIntoView({ block: "start" });
+  heading.focus({ preventScroll: true });
+});

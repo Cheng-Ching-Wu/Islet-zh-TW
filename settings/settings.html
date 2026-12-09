@@ -43,6 +43,7 @@
     <div class="row col"><span class="inline themein"><input type="text" id="themeCode" maxlength="400" placeholder="islet-theme:…" aria-label="Theme code to apply" spellcheck="false"><button type="button" class="primary" id="themeApply">Apply</button></span></div>
     <label class="row"><span>Shrink to a thin line when nothing is happening</span><input type="checkbox" name="idleHide"></label>
     <label class="row"><span>Show a pet in the notch</span><input type="checkbox" name="pet"></label>
+    <label class="row"><span>Snap desktop sticky notes while dragging or resizing<br><small>Hold Alt to move or resize freely</small></span><input type="checkbox" name="stickySnap"></label>
     <div class="row"><span>Pet: <b id="petName">the cat</b><br><small>Use any pet from codex-pets.net: download it, then choose the .zip or its pet.json.</small></span><span class="btns"><button type="button" id="petDoudou">Use Doudou</button><button type="button" class="primary" id="petPick">Choose a pet…</button><button type="button" id="petClear" hidden>Use the cat</button></span></div>
     <label class="row col"><span>Your name</span><input type="text" name="userName" maxlength="40" placeholder="The cat and the dashboard greet you by it. Empty uses your Windows name"></label>
     <label class="row"><span>Hide while a fullscreen app is in front</span><input type="checkbox" name="hideInFullscreen"></label>
@@ -70,31 +71,99 @@
     <label class="row"><span>Connect to Claude Code and Codex (status; Allow / Deny for Claude)</span><input type="checkbox" name="hooks"></label>
     <label class="row"><span>Wait for Allow / Deny in the notch (seconds)</span><input type="number" name="permissionWaitSeconds" min="0" max="24" step="1"></label>
     <p class="hint">Claude Code holds its own terminal prompt while Islet waits. 0 never holds it, and the card isn't shown.</p>
+    <label class="row"><span>Show local Gemini CLI activity</span><input type="checkbox" name="geminiActivity"></label>
+    <h3 class="sub">Usage cards shown on the dashboard</h3>
+    <label class="row"><span>Codex</span><input type="checkbox" name="showCodexUsage"></label>
+    <label class="row"><span>Claude</span><input type="checkbox" name="showClaudeUsage"></label>
+    <label class="row"><span>Gemini</span><input type="checkbox" name="showGeminiUsage"></label>
+    <label class="row"><span>GitHub Copilot</span><input type="checkbox" name="showCopilotUsage"></label>
+    <h3 class="sub">Subscription usage and updates</h3>
+    <label class="row"><span>Tell me when Claude Code or Codex has a new release</span><input type="checkbox" name="agentUpdates"></label>
+    <label class="row"><span>Warn me when Codex passes 80% or 95% of its 5-hour or weekly limit<br><small>Checks every 5 minutes, even when the AI panel is closed</small></span><input type="checkbox" name="codexAlerts"></label>
+    <label class="row"><span>Get Codex usage from chatgpt.com<br><small>Uses Codex's login so usage in the ChatGPT app and on other devices counts. Off: only this PC's Codex logs</small></span><input type="checkbox" name="codexServerUsage"></label>
+    <label class="row"><span>Warn me when Claude passes 80% or 95% of its 5-hour or weekly limit<br><small>Asks api.anthropic.com every 5 minutes with Claude Code's login, even when the AI panel is closed</small></span><input type="checkbox" name="claudeAlerts"></label>
+    <h3 class="sub">Gemini subscription usage</h3>
+    <div class="row col gemini-usage">
+      <label for="geminiUsageProfile">Gemini usage source</label>
+      <select id="geminiUsageProfile" name="geminiUsageProfile" aria-describedby="geminiExtensionStatus">
+        <option value="">Manual import</option>
+      </select>
+      <output class="gemini-help" id="geminiExtensionStatus" role="status"></output>
+      <label for="geminiUsageText">Paste the usage figures shown on the Gemini usage page.</label>
+      <p class="gemini-help" id="geminiUsageInstructions">Open the Gemini usage page and copy the Current usage and Weekly limit sections, including reset times when shown. Paste the text below and select Import usage. The AI coding panel displays the last import time.</p>
+      <textarea id="geminiUsageText" aria-describedby="geminiUsageInstructions" rows="4" maxlength="12000" spellcheck="false"></textarea>
+      <div class="usage-actions">
+        <button type="button" id="geminiUsagePage">Open Gemini usage page</button>
+        <button type="button" id="geminiUsageImport" class="primary">Import usage</button>
+        <button type="button" id="geminiUsageClear" hidden>Clear saved usage</button>
+      </div>
+      <output id="geminiUsageStatus" role="status"></output>
+      <details class="gemini-usage-help">
+        <summary>Gemini Usage Extension for Chrome</summary>
+        <p class="gemini-help">Install Gemini Usage Extension by Roni Gal and sign in to Gemini in the same Chrome profile. Reopen Islet settings and select that profile as the usage source. Islet checks the extension's saved reading every minute. To request fresh numbers, use Refresh in the extension popup.</p>
+        <button type="button" id="geminiUsageExtension">Open in Chrome Web Store</button>
+      </details>
+    </div>
+    <h3 class="sub">GitHub Copilot</h3>
+    <div class="row col copilot-usage">
+      <label for="copilotToken">Fine-grained GitHub token</label>
+      <small>Use your personal account with Plan read access. Islet encrypts the token on this PC.</small>
+      <input id="copilotToken" type="password" maxlength="255" autocomplete="off" spellcheck="false">
+      <div class="usage-actions">
+        <button type="button" id="copilotTokenPage">Open GitHub token settings</button>
+        <button type="button" id="copilotConnect" class="primary">Connect Copilot</button>
+        <button type="button" id="copilotRefresh" hidden>Refresh now</button>
+        <button type="button" id="copilotDisconnect" hidden>Disconnect Copilot</button>
+      </div>
+      <output id="copilotUsageStatus" role="status"></output>
+    </div>
   </section>
 
   <section id="music">
     <h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Music</h2>
+    <div class="row col">
+      <label for="mediaSource">Playback source</label>
+      <select id="mediaSource" name="mediaSource" aria-describedby="mediaSourceStatus">
+        <option value="">Select automatically</option>
+      </select>
+      <small id="mediaSourceStatus" role="status"></small>
+    </div>
     <label class="row"><span>Show lyrics (sends title and artist to lrclib.net)</span><input type="checkbox" name="lyrics"></label>
     <label class="row col"><span>Spotify Client ID (Premium developer account, optional)</span><input type="text" name="spotifyClientId" spellcheck="false" placeholder="Not needed for the like button"></label>
   </section>
 
   <section id="info">
     <h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>Info</h2>
+    <h3 class="sub" id="updateHeading" tabindex="-1">Software update</h3>
+    <div class="row col update-box">
+      <div class="update-top">
+        <p class="version" id="appVersion" data-no-i18n></p>
+        <label class="inline"><span>Check for updates automatically</span><input type="checkbox" name="autoCheckUpdates"></label>
+      </div>
+      <p id="updateStatus" role="status"></p>
+      <div id="updateProgress" hidden><progress id="updateBar" max="100" aria-label="Download progress"></progress><output id="updatePercent"></output></div>
+      <details id="updateNotes" hidden><summary>Release notes</summary><p id="updateNotesText" data-no-i18n></p></details>
+      <div class="btns update-actions">
+        <button type="button" id="updateRelease" hidden>View release</button>
+        <button type="button" id="updateLater" hidden>Remind me later</button>
+        <button type="button" id="updateCheck" hidden>Check for updates</button>
+        <button type="button" class="primary" id="updateDownload" hidden>Download update</button>
+        <button type="button" class="primary" id="updatePortable" hidden>Download portable version</button>
+        <button type="button" class="primary" id="updateInstall" hidden>Restart and install</button>
+      </div>
+    </div>
     <label class="row col"><span>Weather city</span><input type="text" name="weatherCity" placeholder="e.g. Chennai. Empty turns weather off"></label>
     <label class="row"><span>Temperature unit</span><select name="weatherUnit"><option value="C">°C</option><option value="F">°F</option></select></label>
-    <label class="row col"><span>Calendar (private iCal / ICS link)</span><input type="text" name="calendarIcsUrl" aria-describedby="calendarStatus" spellcheck="false" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics"></label>
-    <p id="calendarStatus" role="status"></p>
+    <h3 class="sub">Calendar subscriptions (ICS)</h3>
+    <div class="row col"><div id="calendarSources"></div><p id="calendarStatus" role="status"></p>
+      <div class="btns"><button type="button" id="calendarAdd">Add calendar</button><button type="button" class="primary" id="calendarSave">Save calendars</button></div>
+    </div>
     <label class="row col"><span>Downloads folder</span><input type="text" name="downloadsFolder" spellcheck="false" placeholder="Your Downloads folder"></label>
     <label class="row"><span>Show volume, brightness and microphone mute changes in the notch</span><input type="checkbox" name="volumeHud"></label>
     <label class="row"><span>Turn on Do Not Disturb during Pomodoro focus</span><input type="checkbox" name="focusDnd"></label>
     <label class="row"><span>Search with Ctrl+Alt+Space (apps, Wi-Fi, Bluetooth, clipboard, notes)</span><input type="checkbox" name="universalSearch"></label>
     <label class="row"><span>Keep clipboard history (last 5 texts, memory only)</span><input type="checkbox" name="clipboardHistory"></label>
     <label class="row"><span>Put new screenshots (Win+PrtScn, Snipping Tool) on the file shelf</span><input type="checkbox" name="screenshotShelf"></label>
-    <label class="row"><span>Tell me when Claude Code or Codex has a new release</span><input type="checkbox" name="agentUpdates"></label>
-    <label class="row"><span>Warn me when Codex passes 80% or 95% of its 5-hour or weekly limit<br><small>Checks every 5 minutes, even when the AI panel is closed</small></span><input type="checkbox" name="codexAlerts"></label>
-    <label class="row"><span>Get Codex usage from chatgpt.com<br><small>Uses Codex's login so usage in the ChatGPT app and on other devices counts. Off: only this PC's Codex logs</small></span><input type="checkbox" name="codexServerUsage"></label>
-    <label class="row"><span>Warn me when Claude passes 80% or 95% of its 5-hour or weekly limit<br><small>Asks api.anthropic.com every 5 minutes with Claude Code's login, even when the AI panel is closed</small></span><input type="checkbox" name="claudeAlerts"></label>
-    <p class="version" id="appVersion" data-no-i18n></p>
   </section>
 
   <section id="system">
@@ -105,6 +174,8 @@
   <p class="status" id="status" role="status" aria-live="polite"></p>
 </main>
 <script src="../src/i18n.js"></script>
+<script src="editor-settings.js"></script>
+<script src="update-settings.js"></script>
 <script src="settings.js"></script>
 <script src="tabs.js"></script>
 </body>

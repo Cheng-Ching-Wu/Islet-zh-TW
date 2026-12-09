@@ -1,12 +1,13 @@
 // Sticky notes (zh-TW fork): replaces the single quick-notes text with any number of notes, each of which
 // can be pinned to the desktop as its own small window. Kept in userData/stickies.json; local only.
-// A note is { id, title, text, color, onDesktop, onTop, collapsed, bounds: { x, y, width, height } | null, at }.
+// Each note keeps its text, tags, desktop visibility and window bounds locally.
 // The first time, the old userData/notes.txt becomes the first note (the file itself is left alone).
 const fs = require("fs");
 const path = require("path");
 const { loadNotes } = require("./notes");
 const { writeAtomic } = require("./todos");
 const markdownText = require("./markdown-text");
+const { normalizeTags } = require("./note-tags");
 
 const MAX = 50, TEXT_MAX = 20000, TITLE_MAX = 100;
 const COLORS = ["yellow", "blue", "green", "pink", "purple", "gray"]; // PinNote order
@@ -29,6 +30,7 @@ function clean(s) {
     id: typeof s.id === "string" && /^[a-z0-9]{4,24}$/.test(s.id) ? s.id : newId(),
     title: typeof s.title === "string" ? s.title.replace(/[\r\n]+/g, " ").slice(0, TITLE_MAX) : "",
     text: typeof s.text === "string" ? s.text.slice(0, TEXT_MAX) : "",
+    tags: normalizeTags(s.tags),
     color: COLORS.includes(s.color) ? s.color : COLORS[0],
     onDesktop: s.onDesktop === true,
     onTop: s.onTop !== false,

@@ -18,7 +18,7 @@ A Dynamic-Island-style pill at the top of your screen for **music**, **Claude Co
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
 <img alt="Windows 10 / 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=flat-square&logo=windows11&logoColor=white">
 <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45-47848f?style=flat-square&logo=electron&logoColor=white">
-<img alt="449 tests passing" src="https://img.shields.io/badge/tests-449%20passing-34c759?style=flat-square">
+<img alt="556 tests passing" src="https://img.shields.io/badge/tests-556%20passing-34c759?style=flat-square">
 
 <sub>Featured on <a href="https://makerroster.com/products/islet">MakerRoster</a> · <a href="https://www.sideprojectors.com/project/115638/islet-dynamic-island-for-windows">SideProjectors</a></sub>
 
@@ -145,7 +145,7 @@ The open notch, left to right: **agent sessions** → **music** → **time and b
 
 ### 🌤️ Info
 - Weather by city (Open-Meteo, no API key)
-- The next event from a private calendar (ICS) link
+- The next event across private calendar (ICS) subscriptions, managed under **Settings → Info**
 - Browser download progress
 - Timer, Pomodoro and stopwatch, started from the tray
 - Volume, brightness and microphone-mute HUD
@@ -293,7 +293,8 @@ Stored in `%APPDATA%\islet\config.json` and edited from the settings window. Han
 | `lyrics` | `true` | Fetch lyrics from lrclib.net |
 | `weatherCity` | `""` | e.g. `Chennai`; empty turns weather off |
 | `weatherUnit` | `C` | `C` or `F` |
-| `calendarIcsUrl` | `""` | Private iCal link |
+| `calendarSources` | none | Named private iCal subscriptions with individual enable switches. An existing `calendarIcsUrl` is carried into the list. |
+| `homeLayout` | `["activity","music","status"]` | Expanded home columns. Use the gear at the top right of a column to choose a dashboard tool or hide that column. |
 | `downloadsFolder` | `""` | Empty means your Downloads folder |
 | `clipboardHistory` | `true` | Keep the last 20 copied texts (pinned ones are saved) |
 | `volumeHud` | `true` | Show volume, brightness and microphone mute changes in the notch |
@@ -339,7 +340,7 @@ src/main.js ── window, tray, hotkeys, powerMonitor, config, IPC
 ### 🛠️ Develop
 
 ```powershell
-npm test     # 66 test files, node --test
+npm test     # 70 test files, node --test
 node_modules\electron\dist\electron.exe . --remote-debugging-port=9333   # then chrome://inspect
 ```
 

@@ -17,6 +17,7 @@
       <div id="menu" role="menu" hidden>
         <div class="swatches" id="swatches" role="group" aria-label="Note colour"></div>
         <hr>
+        <button id="editTags" role="menuitem" aria-controls="noteTags"><span>Edit tags</span></button>
         <button id="add" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg><span>New note</span></button>
         <hr>
         <button id="del" role="menuitem" class="danger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Delete</span></button>
@@ -33,12 +34,23 @@
     <button id="close" class="ib" title="Close (the note is kept)" aria-label="Close (the note is kept)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
   </header>
   <p id="err" role="alert" hidden></p>
+  <section id="noteTags" aria-label="Note tags" hidden>
+    <div id="tagChips"></div>
+    <form id="tagForm" hidden>
+      <input id="tagInput" list="tagSuggestions" placeholder="Add a tag" aria-label="Add a tag" autocomplete="off" maxlength="120">
+      <datalist id="tagSuggestions"></datalist>
+      <button type="submit">Add</button>
+      <button type="button" id="tagDone">Done</button>
+    </form>
+  </section>
   <!-- the stored Markdown has something the editor cannot show: read-only until the person decides -->
   <div id="guard" role="alert" hidden><b>This note has formatting the editor can't show. Editing it here would drop that part.</b><span><button id="copyRaw">Copy the original</button><button id="editAnyway">Edit anyway</button></span></div>
   <!-- formatted text, stored as Markdown (renderer/vendor/sticky-editor.js, built by scripts/build-editor.js) -->
   <div id="text" aria-label="Note text"></div>
   <div id="tools" role="toolbar" aria-label="Formatting"><button class="arrow left" id="toolsLeft" tabindex="-1" title="Scroll left" aria-label="Scroll left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div id="toolsScroll"></div><button class="arrow right" id="toolsRight" tabindex="-1" title="Scroll right" aria-label="Scroll right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>
+  <div id="resizeHandles" aria-hidden="true"></div>
 <script src="../src/i18n.js"></script>
+<script src="../src/note-tags.js"></script>
 <script src="vendor/sticky-editor.js"></script>
 <script src="sticky.js"></script>
 </body>

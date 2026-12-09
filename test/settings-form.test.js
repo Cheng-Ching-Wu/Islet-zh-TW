@@ -11,9 +11,14 @@ function deferred() { let resolve; const promise = new Promise(r => { resolve = 
 // the real settings.js against a small stand-in for its form
 function open(initial) {
   const el = (name, type, extra = {}) => ({ name, type, value: "", checked: false, ...extra });
+  const select = name => el(name, "select-one", {
+    options: [{ value: "" }], append(option) { this.options.push(option); },
+  });
+  const geminiProfile = select("geminiUsageProfile"), musicSource = select("mediaSource");
   const els = [
     el("weatherCity", "text"), el("downloadsFolder", "text"), el("idleHide", "checkbox"), el("permissionWaitSeconds", "number"),
     el("accentMode", "radio", { value: "album" }), el("accentMode", "radio", { value: "fixed" }), el("accentColor", "color"),
+    geminiProfile, musicSource,
   ];
   const listeners = {};
   const on = (o, name) => { o.addEventListener = (ev, fn) => { (listeners[name + ev] ||= []).push(fn); }; return o; };
@@ -28,7 +33,7 @@ function open(initial) {
   }, "form");
   const load = deferred(), saves = [];
   const context = {
-    document: { querySelector: () => form, getElementById: () => ({ textContent: "", hidden: false, addEventListener() {} }) },
+    document: { querySelector: () => form, createElement: () => ({}), getElementById: id => els.find(e => e.name === id) || { textContent: "", hidden: false, addEventListener() {} } },
     window: { I18N: { ...require("../src/i18n"), translateDom() {} }, settings: { // zh-TW fork: UI text goes through tr()
       load: () => load.promise,
       save: v => { const d = deferred(); saves.push({ values: v, ...d }); return d.promise; },

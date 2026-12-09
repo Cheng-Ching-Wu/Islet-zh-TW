@@ -13,7 +13,10 @@ window.picker.image().then(url => {
     full.canvas.width = shot.naturalWidth; full.canvas.height = shot.naturalHeight;
     full.drawImage(shot, 0, 0);
     ready = true;
+    // decoded, so it paints at once when main shows the window (rAF doesn't run while it is hidden)
+    shot.decode().catch(() => {}).then(() => window.picker.shown());
   };
+  shot.onerror = () => window.picker.cancel();
   shot.src = url;
 });
 

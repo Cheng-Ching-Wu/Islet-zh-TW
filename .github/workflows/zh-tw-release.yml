@@ -7,8 +7,8 @@
 #   SHA256SUMS.txt                checksums of the files above
 #   latest.yml + .blockmap        what the installed app's auto-update reads (this fork only)
 #
-# The builds are NOT code-signed: no signing step runs here and none is claimed.
-# Windows SmartScreen may warn on first run. The upstream release.yml (SignPath) only runs in goprocker/Islet.
+# Configure WIN_CSC_LINK and WIN_CSC_KEY_PASSWORD to sign this fork's Windows builds.
+# Without a certificate the build is unsigned, and release notes say so.
 name: zh-TW Release
 
 on:
@@ -43,10 +43,39 @@ jobs:
           [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME does not match package.json $v"; exit 1; }
 
       - name: Build installer and portable
-        run: npx electron-builder --win nsis portable --x64 --publish never
+        id: windows-build
+        shell: pwsh
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          $signed = -not [string]::IsNullOrWhiteSpace($env:WIN_CSC_LINK)
+          $options = @('--win', 'nsis', 'portable', '--x64', '--publish', 'never')
+          if ($signed) { $options += '-c.forceCodeSigning=true' }
+          npx electron-builder @options
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "signed=$($signed.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+
+      - name: Verify Windows code signatures
+        if: steps.windows-build.outputs.signed == 'true'
+        shell: pwsh
+        run: |
+          foreach ($file in @('dist/Islet-zh-TW-Setup-x64.exe', 'dist/Islet-zh-TW-Portable-x64.exe')) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $file
+            if ($signature.Status -ne 'Valid') { throw "$file has an invalid signature ($($signature.Status))" }
+          }
 
       - name: SHA256SUMS.txt
         run: node scripts/checksums.js dist
+
+      - name: Verify files used by the updater
+        shell: pwsh
+        env:
+          SIGNED_BUILD: ${{ steps.windows-build.outputs.signed }}
+        run: |
+          $options = @('dist')
+          if ($env:SIGNED_BUILD -eq 'true') { $options += '--signed' }
+          node build/verify-update-artifacts.js @options
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -64,7 +93,13 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGNED_BUILD: ${{ steps.windows-build.outputs.signed }}
         run: |
+          if [ "$SIGNED_BUILD" = "true" ]; then
+            notes="繁體中文（台灣）版 Islet。安裝檔與免安裝版皆已簽署 Windows 程式碼簽章。"
+          else
+            notes="繁體中文（台灣）版 Islet。安裝檔與免安裝版皆未經程式碼簽章，首次執行時 Windows SmartScreen 可能會顯示警告。請以 SHA256SUMS.txt 核對檔案。"
+          fi
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Islet-zh-TW $GITHUB_REF_NAME" \
-            --notes "繁體中文（台灣）版 Islet。安裝檔與免安裝版皆未經程式碼簽章，首次執行時 Windows SmartScreen 可能會顯示警告。請以 SHA256SUMS.txt 核對檔案。變更內容請見 CHANGELOG.md。" \
+            --generate-notes --notes "$notes" \
             dist/Islet-zh-TW-Setup-x64.exe dist/Islet-zh-TW-Setup-x64.exe.blockmap dist/Islet-zh-TW-Portable-x64.exe dist/latest.yml dist/SHA256SUMS.txt

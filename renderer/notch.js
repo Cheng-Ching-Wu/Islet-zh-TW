@@ -15,6 +15,7 @@ let sessions = [], pinned = null;       // Claude projects; pinned = project the
 let timerEnd = 0, timerLabel = "Timer", stopwatchStart = 0, event = null, volShownUntil = 0, volume = null;
 let wx = null, dls = [];             // weather, downloads in progress
 let searchOwnsFocus = false;
+let homeRecording = false;
 let theme = { accent: "album", idleHide: false };
 // set from the system line further down, read by the first render() while the page loads
 let fgApp = "", privUse = [];
@@ -28,6 +29,10 @@ function setOpen(o) {
   if (o && !was) { openedAt = Date.now(); prefetchQuick(); notch.classList.add("hopin"); setTimeout(() => notch.classList.remove("hopin"), 700); }
   if (!o && was) setTimeout(() => { if (pillClosed() && !notch.classList.contains("showtime")) petScene("jumpout"); }, 450); // once the pill has shrunk back
   notch.classList.toggle("open", o); notch.setAttribute("aria-expanded", o);
+  if (o !== was) {
+    if (o) syncHome();
+    else { closeHomeEditor(); showPanel(null); }
+  }
 }
 // Home's tiles and sliders come from PowerShell (~0.7 s): start reading as the notch opens, so the
 // values are there by the time Home shows, and wake the mixer's helper so "Apps" opens at once
@@ -54,7 +59,10 @@ function petSay(mood, hello) {
   render();
 }
 notch.addEventListener("keydown", e => {
-  if (e.key === "Escape") setOpen(false);
+  if (e.key === "Escape") {
+    if (homeDraft) closeHomeEditor(true);
+    else setOpen(false);
+  }
   if (e.target === notch && (e.key === "Enter" || e.key === " ")) setOpen(!notch.classList.contains("open"));
 });
 // hover opens; short delays stop it flickering when the pointer just passes by
@@ -95,7 +103,7 @@ window.bridge.onToggle(() => {
 });
 
 // zh-TW fork: a text field in the notch has the caret (notes, search, links, ...): the person is using it
-const typing = () => { const a = document.activeElement; return !!a && a !== notch && notch.contains(a) && (a.isContentEditable || /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)); };
+const typing = () => { const a = document.activeElement; return !!a && a !== notch && notch.contains(a) && (a.isContentEditable || /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.closest("#homeLayoutEditor")); };
 // open briefly on its own (new song, Claude needs you), unless hidden or already in use.
 // zh-TW fork: already open counts as in use too: a peek used to close an open notch 4 s later, which
 // shut the notes panel mid-sentence whenever an agent finished while the pointer was elsewhere
@@ -171,7 +179,7 @@ function endToast() {
   setTimeout(nextToast, 450);
 }
 $("notch").querySelector(".toastv").addEventListener("click", () => {
-  if (current?.update) window.bridge.installUpdate();
+  if (current?.update) window.bridge.openUpdateSettings();
   else if (current?.link) window.bridge.joinMeeting(current.link);
   else if (current?.open) window.bridge.openLink(current.open);
   else if (current?.id) window.bridge.openNotification(current.id);
@@ -323,19 +331,23 @@ window.bridge.onTimerLabel(l => { timerLabel = l || "Timer"; });
 window.bridge.onStopwatch(t => { stopwatchStart = t || 0; render(); });
 let sideLink = null; // the meeting the right-hand text would join
 $("side").onclick = () => { if (sideLink) window.bridge.joinMeeting(sideLink); };
+$("homeCalendarAction").onclick = $("side").onclick;
 window.bridge.onCalendar(ev => { event = ev?.error ? null : ev; $("side").title = ev?.error || ""; render(); });
 let eventPeeked = null;
 
 // ---- music ----
+// ---- keyboard sliders and mouse controls share the same capabilities ----
+const canControl = command => !!track && track.controls?.[command] !== false;
+const canSeek = () => canControl("seek") && track.duration > 0;
 $("seekArea").onclick = e => {
-  if (!track?.duration) return;
+  if (!canSeek()) return;
   const r = $("seekArea").getBoundingClientRect();
-  const sec = (e.clientX - r.left) / r.width * track.duration;
-  window.bridge.seek(sec);
+  if (!r.width) return;
+  const sec = Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) * track.duration;
+  window.bridge.seek(sec, track.source);
   Object.assign(track, { position: sec, updated: Date.now() });
   render();
 };
-// ---- keyboard sliders: same bridge calls as the mouse ----
 const shownPos = (now = Date.now()) => {
   let pos = track.position;
   if (track.playing) pos += (now - (track.updated || track.at)) / 1000; // Spotify only reports it now and then
@@ -344,7 +356,7 @@ const shownPos = (now = Date.now()) => {
 const canChangeVolume = () => /spotify/i.test(track?.source || ""); // volume is Spotify's own
 let seekSend;
 $("seekArea").onkeydown = e => {
-  if (!track?.duration) return;
+  if (!canSeek()) return;
   const delta = window.Sliders.sliderDelta(e.key, 5, 30, track.duration);
   if (delta === null) return;
   e.preventDefault();
@@ -353,7 +365,8 @@ $("seekArea").onkeydown = e => {
   render();
   // each seek starts a PowerShell, so a held key sends only where it ends
   clearTimeout(seekSend);
-  seekSend = setTimeout(() => window.bridge.seek(sec), 200);
+  const source = track.source;
+  seekSend = setTimeout(() => window.bridge.seek(sec, source), 200);
 };
 $("volArea").onkeydown = e => {
   if (!canChangeVolume()) return;
@@ -363,9 +376,9 @@ $("volArea").onkeydown = e => {
   window.bridge.volume(delta); // the helper keeps it within 0..1
 };
 $("volArea").onfocus = () => { if (canChangeVolume()) window.bridge.volume(0); }; // reads the current level
-$("play").onclick = () => { window.bridge.control("toggle"); if (track) { track.playing = !track.playing; render(); } };
-$("next").onclick = () => window.bridge.control("next");
-$("prev").onclick = () => window.bridge.control("prev");
+$("play").onclick = () => { if (canControl("toggle")) window.bridge.control("toggle", track.source); };
+$("next").onclick = () => { if (canControl("next")) window.bridge.control("next", track.source); };
+$("prev").onclick = () => { if (canControl("prev")) window.bridge.control("prev", track.source); };
 let likeFlashUntil = 0;
 $("like").onclick = () => {
   if (!(extras.connected && extras.liked)) likedAt = Date.now(); // liking, not unliking
@@ -376,8 +389,9 @@ $("like").onclick = () => {
 };
 // scroll over the music side: Spotify's own volume, not the system's
 $("music").addEventListener("wheel", e => {
+  if (e.target.closest(".panel") || !canChangeVolume()) return;
   e.preventDefault();
-  if (canChangeVolume()) window.bridge.volume(e.deltaY < 0 ? 0.05 : -0.05);
+  window.bridge.volume(e.deltaY < 0 ? 0.05 : -0.05);
 }, { passive: false });
 window.bridge.onVolume(v => { volume = v; volShownUntil = Date.now() + 1500; render(); });
 window.bridge.onSpotifyIcon(src => { src ? ($("spIcon").src = src) : $("spIcon").removeAttribute("src"); });
@@ -385,9 +399,14 @@ window.bridge.onSpotifyExtras(d => { extras = d; render(); });
 window.bridge.onSpotifyReconnect(msg => toast({ app: "Spotify", title: msg }));
 
 window.bridge.onMedia(d => {
-  const before = track ? `${track.title}|${track.artist}` : null;
+  const before = track ? `${track.source}|${track.title}|${track.artist}` : null;
+  const after = d.active ? `${d.source}|${d.title}|${d.artist}` : null;
+  if (before !== after) clearTimeout(seekSend);
+  if (d.source !== track?.source) {
+    extras = { connected: false };
+  }
   track = d.active ? { ...d, at: Date.now() } : null;
-  if (track && before && before !== `${track.title}|${track.artist}`) peek(2500);
+  if (track && before && before !== after) peek(2500);
   const art = track?.art || null;
   if (art !== lastArt) {
     // a song or player without a cover, or nothing playing: don't keep the last cover
@@ -484,6 +503,7 @@ window.bridge.onGhLive(({ live, finished }) => {
 // working: its latest action while it's fresh; waiting: "Needs you", and the notch peeks again
 // every 90 seconds (3 times at most) until someone answers
 const AGENT_FRESH_MS = 60000, NUDGE_MS = 90000, NUDGES = 3;
+const AGENT_NAMES = { claude: "Claude", codex: "Codex", gemini: "Gemini CLI" };
 let nudge = { key: "", at: 0, count: 0 };
 function renderAgentNow(now, busy) {
   const el = $("pillAgent");
@@ -494,7 +514,7 @@ function renderAgentNow(now, busy) {
   } else nudge.key = "";
   el.hidden = !s || busy;
   if (el.hidden) return false;
-  const who = s.agent === "codex" ? "Codex" : "Claude";
+  const who = AGENT_NAMES[s.agent] || s.agent;
   el.dataset.status = s.status;
   el.textContent = s.status === "waiting" ? tr("{who} needs you", { who }) : s.actions[0]?.action || tr("{who} is working", { who });
   el.title = `${who} · ${s.project}`;
@@ -528,9 +548,8 @@ function renderClaude() {
   notch.dataset.claude = s?.status || "";
   $("cProject").textContent = s ? s.project : "Claude";
   $("cProject").disabled = !s?.cwd;
-  // name the agent once both are around (or always for Codex)
-  const named = s && sessions.some(x => x.agent === "codex");
-  $("cStatus").textContent = s ? `${named ? (s.agent === "codex" ? "Codex · " : "Claude · ") : ""}${stLabel(s.status)}` : "";
+  const named = s && sessions.some(x => x.agent !== "claude");
+  $("cStatus").textContent = s ? [named ? AGENT_NAMES[s.agent] : "", stLabel(s.status)].filter(Boolean).join(" · ") : "";
   const ol = $("cActions");
   const first = s?.actions[0]?.action || tr("No activity yet");
   ol.replaceChildren(...(s ? s.actions : [{ action: first }]).map(a => Object.assign(document.createElement("li"), { textContent: a.action })));
@@ -541,7 +560,7 @@ function renderClaude() {
     b.dataset.status = x.status;
     b.setAttribute("aria-pressed", x === s);
     b.dataset.agent = x.agent;
-    b.title = `${x.agent === "codex" ? "Codex" : "Claude"} · ${x.cwd || x.project}: ${stLabel(x.status)}`;
+    b.title = `${AGENT_NAMES[x.agent]} · ${x.cwd || x.project}: ${stLabel(x.status)}`;
     b.append(document.createElement("i"), x.project);
     // first click picks the project, clicking the picked one opens its folder
     b.onclick = () => { if (x === shown() && x.cwd) window.bridge.openProject(x.cwd); else { pinned = keyOf(x); renderClaude(); } };
@@ -557,14 +576,20 @@ function showPerm() {
   const p = perms[0];
   notch.classList.toggle("has-perm", !!p);
   $("perm").hidden = !p;
-  if (!p) { if (permOpened && !hovering && !typing()) setOpen(false); permOpened = false; return; }
+  if (!p) { if (permOpened && !hovering && !typing()) setOpen(false); permOpened = false; syncHome(); return; }
+  closeHomeEditor();
   pinned = null;
   const agent = p.agent === "codex" ? "Codex" : "Claude";
   $("permTool").textContent = p.project ? tr("Allow {agent} {tool} in {project}?", { agent, tool: p.tool, project: p.project }) : tr("Allow {agent} {tool}?", { agent, tool: p.tool });
   $("permDetail").textContent = p.detail;
   $("permDetail").parentElement.scrollTop = 0;
   clearTimeout(hoverTimer);
-  if (!notch.classList.contains("hidden")) { if (!notch.classList.contains("open")) permOpened = true; setOpen(true); } // stays open until answered
+  if (!notch.classList.contains("hidden")) {
+    if (!notch.classList.contains("open")) permOpened = true;
+    setOpen(true);
+    if (openPanel) showPanel(null);
+    else syncHome();
+  } // stays open until answered
 }
 function answerPerm(decision) {
   const p = perms.shift();
@@ -629,7 +654,7 @@ function render() {
 
   if (track) {
     setText($("title"), track.title || tr("Unknown"));
-    setText($("artist"), track.artist || "");
+    setText($("artist"), [track.artist, track.sourceName].filter(Boolean).join(" · "));
     const pos = shownPos(now);
     setText($("pos"), fmt(pos)); setText($("dur"), fmt(track.duration || 0));
     $("prog").style.width = (track.duration ? pos / track.duration * 100 : 0) + "%";
@@ -645,11 +670,14 @@ function render() {
     setText($("pos"), "0:00"); setText($("dur"), "0:00");
     $("prog").style.width = "0";
   }
-  window.Sliders.syncSeek($("seekArea"), track ? shownPos(now) : 0, track?.duration || 0);
+  window.Sliders.syncSeek($("seekArea"), track ? shownPos(now) : 0, track?.duration || 0, canSeek());
   window.Sliders.syncVolume($("volArea"), volume, canChangeVolume());
   const playing = !!track?.playing;
   $("playIcon").innerHTML = playing ? PAUSE : PLAY;
   $("play").setAttribute("aria-label", playing ? tr("Pause") : tr("Play"));
+  $("play").disabled = !canControl("toggle");
+  $("next").disabled = !canControl("next");
+  $("prev").disabled = !canControl("prev");
 
   // like only works for Spotify (its shortcut or Web API)
   $("like").hidden = !track || !/spotify/i.test(track.source || "");
@@ -702,11 +730,17 @@ function render() {
   $("side").classList.toggle("soon", soon);
   $("side").classList.toggle("join", !!joinable);
   sideLink = joinable;
+  const homeCalendar = $("homeCalendar"), homeCalendarAction = $("homeCalendarAction");
+  homeCalendar.hidden = !$("music").hidden || !side || notch.classList.contains("dash");
+  homeCalendarAction.disabled = !joinable;
+  homeCalendarAction.title = $("side").title || side;
+  setText(homeCalendarAction, side);
   setText($("pillChip"), chip);
   // focus round: a thin bar along the bottom of the pill fills up as the round goes
   notch.classList.toggle("focusing", focusing(now));
   if (focusing(now) && timerTotal) notch.style.setProperty("--focus-p", `${Math.min(100, 100 * (1 - (timerEnd - now) / timerTotal)).toFixed(2)}%`);
   const recOn = renderRec(now), building = renderBuild(now), agentNow = renderAgentNow(now, !!chip || building || recOn);
+  if (recOn !== homeRecording) { homeRecording = recOn; syncHome(); }
   notch.classList.toggle("wide", !!chip || building || agentNow || recOn);
 
   const s = shown();
@@ -1097,27 +1131,221 @@ function drawHello() {
   $("dashDate").textContent = new Date().toLocaleDateString(loc(), { weekday: "long", day: "numeric", month: "long" });
 }
 
-// ---- tools: one panel at a time, in the tall view with the dock under it ----
-const PANELS = [...document.querySelectorAll(".panel")].map(p => p.id);
-const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, notesPanel: openStickies, todoPanel: loadTodos, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => { drawAi(); drawLimits(true); }, devPanel: drawDev };
-let openPanel = null;
+// The expanded home and the full-width dashboard share the same tool panels.
+const full = notch.querySelector(".full"), musicColumn = $("music"), toolRail = full.querySelector(".tools");
+const homeBase = { activity: full.querySelector(".claude"), music: musicColumn, status: full.querySelector(".stat") };
+const PANELS = [...musicColumn.querySelectorAll(".panel")].map(p => p.id);
+const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, notesPanel: openStickies, todoPanel: window.TodoPanel.open, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => { drawAi(); drawLimits(true); }, devPanel: drawDev };
+const { defaults: defaultHome, labels: homeLabels, replace: replaceColumn } = window.HomeLayout;
+let openPanel = null, homeLayout = defaultHome, activePanels = new Set(), phoneMode = "", phoneRequest = 0;
+const panelVisible = id => activePanels.has(id);
+const homeGearFallback = $("homeGearFallback"), homeEditor = $("homeLayoutEditor"), choiceList = $("homeLayoutChoices");
+const slotNames = ["Left column", "Middle column", "Right column"];
+const slotButtons = [...$("homeLayoutSlots").querySelectorAll("button")];
+let homeDraft = null, editingSlot = 0, savingHome = false, openingGear = null;
+
+const homeGears = slotNames.map((_, index) => {
+  const gear = $("homeGearTemplate").content.firstElementChild.cloneNode(true);
+  gear.dataset.homeSlot = index;
+  gear.onclick = () => openHomeEditor(index, gear);
+  homeGearFallback.append(gear);
+  return gear;
+});
+for (const id of Object.keys(homeLabels)) {
+  const container = $(defaultHome.includes(id) ? "homeLayoutOriginal" : "homeLayoutTools");
+  const button = Object.assign(document.createElement("button"), { type: "button", className: "home-choice" });
+  button.dataset.layoutChoice = id;
+  container.append(button);
+}
+const homeChoices = [...choiceList.querySelectorAll("[data-layout-choice]")];
+function translateHomeEditor() {
+  homeGears.forEach((gear, index) => {
+    const title = tr("Configure {column}", { column: tr(slotNames[index]) });
+    gear.title = title;
+    gear.setAttribute("aria-label", title);
+  });
+  for (const button of homeChoices) {
+    const id = button.dataset.layoutChoice;
+    button.textContent = id ? tr(homeLabels[id]) : tr("Hide this column");
+  }
+  drawHomeEditor();
+}
+
+const sameLayout = (a, b) => a.every((id, i) => id === b[i]);
+function drawHomeEditor() {
+  if (!homeDraft) return;
+  slotButtons.forEach((button, i) => {
+    const id = homeDraft[i];
+    button.querySelector("b").textContent = id ? tr(homeLabels[id]) : tr("Hidden column");
+    button.setAttribute("aria-pressed", i === editingSlot);
+    button.disabled = savingHome;
+  });
+  for (const button of homeChoices) {
+    button.setAttribute("aria-pressed", button.dataset.layoutChoice === homeDraft[editingSlot]);
+    button.disabled = savingHome;
+  }
+  $("homeLayoutReset").disabled = savingHome || sameLayout(homeDraft, defaultHome);
+  $("homeLayoutSave").disabled = savingHome || sameLayout(homeDraft, homeLayout);
+}
+
+function openHomeEditor(index, gear) {
+  if (openPanel || perms.length || savingHome) return;
+  openingGear = gear;
+  editingSlot = index;
+  homeDraft = [...homeLayout];
+  $("homeLayoutError").textContent = "";
+  homeEditor.hidden = false;
+  notch.classList.add("editing-home");
+  choiceList.scrollTop = 0;
+  drawHomeEditor();
+  syncHome();
+  slotButtons[index].focus();
+}
+
+function closeHomeEditor(returnFocus = false) {
+  if (!homeDraft) return;
+  const gear = openingGear;
+  openingGear = homeDraft = null;
+  homeEditor.hidden = true;
+  notch.classList.remove("editing-home");
+  if (!notch.classList.contains("open")) return;
+  syncHome();
+  if (returnFocus) (gear && !gear.hidden ? gear : homeGears.find(button => !button.hidden))?.focus();
+}
+
+slotButtons.forEach((button, index) => button.onclick = () => {
+  editingSlot = index;
+  choiceList.scrollTop = 0;
+  drawHomeEditor();
+});
+choiceList.onclick = event => {
+  const choice = event.target.closest("[data-layout-choice]");
+  if (!choice || !homeDraft) return;
+  homeDraft = replaceColumn(homeDraft, editingSlot, choice.dataset.layoutChoice);
+  drawHomeEditor();
+};
+$("homeLayoutCancel").onclick = () => closeHomeEditor(true);
+$("homeLayoutReset").onclick = () => { homeDraft = [...defaultHome]; drawHomeEditor(); };
+$("homeLayoutSave").onclick = async () => {
+  savingHome = true;
+  $("homeLayoutError").textContent = "";
+  drawHomeEditor();
+  try {
+    homeLayout = await window.bridge.saveHomeLayout(homeDraft);
+    closeHomeEditor(true);
+    syncHome();
+  } catch (error) {
+    if (homeDraft) $("homeLayoutError").textContent = tr("Couldn't save: {error}", { error: error.message.replace(/^.*Error: /, "") });
+  } finally {
+    savingHome = false;
+    drawHomeEditor();
+  }
+};
+translateHomeEditor();
+
+function syncHome(leaving = null) {
+  const isHome = !openPanel && notch.classList.contains("open");
+  const layout = [...(isHome ? homeLayout : defaultHome)];
+  const necessary = [perms.length ? "activity" : "", homeRecording ? "status" : ""].filter(Boolean);
+  for (const id of necessary) {
+    if (layout.includes(id)) continue;
+    const positions = id === "activity" ? [0, 1, 2] : [2, 1, 0];
+    const position = positions.find(i => !layout[i]) ?? positions.find(i => !necessary.includes(layout[i]));
+    layout[position] = id;
+  }
+  const embedded = isHome ? layout.filter(id => PANELS.includes(id)) : [];
+  const next = new Set(openPanel ? [openPanel] : embedded);
+  const embeddedPhone = embedded.includes("phonePanel");
+  if (phoneMode && phoneMode !== (embeddedPhone ? "home" : openPanel === "phonePanel" ? "full" : "")) {
+    phoneMode = "";
+    phoneRequest++;
+    window.bridge.phoneStop();
+    $("phoneQr").hidden = true;
+    $("phoneUrl").textContent = "";
+    $("homePhoneStart").hidden = false;
+    $("homePhoneStart").disabled = false;
+    $("phoneMsg").textContent = "";
+  }
+  for (const id of PANELS) {
+    const panel = $(id), inHome = embedded.includes(id);
+    const parent = inHome ? full : musicColumn;
+    if (panel.parentElement !== parent) {
+      if (inHome) full.insertBefore(panel, toolRail);
+      else musicColumn.insertBefore(panel, musicColumn.querySelector(".albumv"));
+    }
+    panel.classList.toggle("home-panel", inHome);
+    panel.classList.toggle("leaving", id === leaving);
+    panel.hidden = id !== leaving && !next.has(id);
+  }
+  for (const [id, node] of Object.entries(homeBase)) node.hidden = !layout.includes(id);
+  $("homeSettings").hidden = !isHome || !layout.includes("settings");
+  $("homePhoneStart").classList.toggle("in-home", embeddedPhone);
+  const columns = layout.map((id, i) => ({ id, i })).filter(({ id }) => id);
+  const columnNode = id => homeBase[id] || $(id === "settings" ? "homeSettings" : id);
+  const showGears = isHome && !homeDraft && !perms.length;
+  musicColumn.classList.toggle("compact-home-music", showGears && columns.length === 3 && layout[1] !== "music");
+  const widths = columns.map(({ id, i }) => {
+    if (columns.length < 3 || i === 1) return "minmax(0,1fr)";
+    if (id === "status" && i === 2 && showGears) return "120px";
+    return homeBase[id] ? (i === 0 ? "140px" : "92px") : (i === 0 ? "160px" : "145px");
+  });
+  full.style.gridTemplateColumns = `${widths.length ? widths.join(" ") : "minmax(0,1fr)"} 26px`;
+  toolRail.style.gridColumn = String(Math.max(columns.length, 1) + 1);
+  homeGearFallback.hidden = !showGears || columns.length > 0;
+  homeGears.forEach((gear, index) => {
+    const position = columns.findIndex(({ i }) => i === index);
+    const column = columns[position], neighbor = columns[position + 1];
+    const header = isHome && column && columnNode(column.id).querySelector(":scope > .home-title, :scope > header");
+    const parent = header || homeGearFallback;
+    if (gear.parentElement !== parent) parent.append(gear);
+    gear.hidden = !showGears || (!header && (columns.length > 0 || index !== 0));
+    // The activity column draws its right border. The clock and tool rail draw left borders after the gap.
+    gear.classList.toggle("align-divider", !!column && column.id !== "activity" && (!neighbor || neighbor.id === "status"));
+    gear.setAttribute("aria-expanded", gear === openingGear);
+  });
+  columns.forEach(({ id }, i) => {
+    const node = columnNode(id);
+    node.style.gridColumn = String(i + 1);
+    node.style.gridRow = "1";
+  });
+  let anchor = $("homeCalendar");
+  for (const { id } of [...columns].reverse()) {
+    const node = columnNode(id);
+    if (node.nextElementSibling !== anchor) full.insertBefore(node, anchor);
+    anchor = node;
+  }
+  notch.classList.toggle("home-with-tools", embedded.length > 0 || !$("homeSettings").hidden);
+  $("homeCalendar").hidden = !isHome || !musicColumn.hidden || !$("homeCalendarAction").textContent;
+  const previous = activePanels;
+  activePanels = next;
+  for (const id of next) {
+    if (id === "phonePanel") {
+      if (openPanel === id && !phoneMode) startPhone();
+    } else if (!previous.has(id)) OPENED[id]?.();
+  }
+}
+
+window.bridge.onHomeLayout(layout => {
+  if (!window.HomeLayout.valid(layout) || sameLayout(layout, homeLayout)) return;
+  homeLayout = layout;
+  drawHomeEditor();
+  syncHome();
+});
 // toggle: a second click on the button that opened it closes it (the dock only switches)
 function showPanel(id, toggle = true) {
+  if (id && perms.length) return;
+  if (id) closeHomeEditor();
   if (toggle && id === openPanel) id = null;
-  if (openPanel === "phonePanel" && id !== "phonePanel") window.bridge.phoneStop();
   const was = openPanel;
   openPanel = id;
-  for (const p of PANELS) { $(p).hidden = p !== id; $(p).classList.remove("leaving"); }
-  // tool to tool: the old panel stays a moment and fades out under the new one
-  if (was && id && was !== id && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const old = $(was);
-    old.hidden = false;
-    old.classList.add("leaving");
-    setTimeout(() => { if (openPanel !== was) { old.classList.remove("leaving"); old.hidden = true; } }, 150);
-  }
   for (const b of document.querySelectorAll("[data-panel]")) b.setAttribute("aria-pressed", b.dataset.panel === id);
   notch.classList.toggle("dash", !!id);
-  if (id) OPENED[id]?.();
+  const leaving = was && id && was !== id && !matchMedia("(prefers-reduced-motion: reduce)").matches ? was : null;
+  syncHome(leaving);
+  if (leaving) setTimeout(() => {
+    const old = $(leaving);
+    if (old.classList.contains("leaving")) { old.classList.remove("leaving"); old.hidden = !panelVisible(leaving); }
+  }, 150);
 }
 
 // ---- quick settings: tiles and sliders read from the system when the panel opens ----
@@ -1191,13 +1419,16 @@ $("qMixBtn").onclick = e => {
   if (open) mixerDo();
 };
 // while it's open, apps that start or stop playing show up within a few seconds
-setInterval(() => { if (openPanel === "dashPanel" && !$("qMixer").hidden && !document.hidden) mixerDo(); }, 4000);
+setInterval(() => { if (panelVisible("dashPanel") && !$("qMixer").hidden && !document.hidden) mixerDo(); }, 4000);
 for (const b of document.querySelectorAll("[data-panel]")) b.onclick = () => showPanel(b.dataset.panel, !b.closest(".dock"));
 $("dockMore").onclick = () => window.bridge.openSettings();
-setInterval(() => { if (openPanel === "clockPanel") drawClocks(); else if (openPanel === "timerPanel") drawTimer(); else if (openPanel === "sysPanel") drawSys(); }, 1000);
-// panels close with the notch
-new MutationObserver(() => { if (!notch.classList.contains("open")) showPanel(null); })
-  .observe(notch, { attributes: true, attributeFilter: ["class"] });
+$("homeSettingsOpen").onclick = $("dockMore").onclick;
+$("homePhoneStart").onclick = () => startPhone();
+setInterval(() => {
+  if (panelVisible("clockPanel")) drawClocks();
+  if (panelVisible("timerPanel")) drawTimer();
+  if (panelVisible("sysPanel")) drawSys();
+}, 1000);
 
 // ---- search: Alt+Space opens it; apps, Wi-Fi / Bluetooth, clipboard items and notes ----
 let searchHits = [], searchPick = 0, searchSeq = 0, searchQuery = null, searchPending = null;
@@ -1307,7 +1538,7 @@ $("clipClear").onclick = () => window.bridge.clearClips();
 
 // ---- notes: sticky notes (zh-TW fork). Notes are written on the desktop, each in its own window
 // (src/sticky-windows.js, renderer/sticky.*); this panel lists them and brings one forward. New note opens one ----
-let stickyItems = [];
+let stickyItems = [], stickyTag = "";
 // the title-bar colours of a note on the desktop (renderer/sticky.css, after PinNote)
 const STICKY_COLORS = { yellow: "#fcec8f", blue: "#c2dcf7", green: "#c3eabb", pink: "#f8c8dc", purple: "#dccdf7", gray: "#dededb" };
 // a failed save says so; the links, to-do and snippets panels use this too
@@ -1317,7 +1548,26 @@ const stickyLine = l => l.replace(/^\s*(?:#{1,6}\s+|(?:>\s?)+|[-*+]\s+\[[ xX]\]\
 const stickyFirst = text => String(text || "").split(/\r?\n/).map(stickyLine).find(l => l && !/^(```|(?:[-*_]\s*){3,}$)/.test(l)) || "";
 const stickyTitle = s => (s.title?.trim() || stickyFirst(s.text) || tr("Empty note")).slice(0, 60);
 function drawStickies() {
-  const items = stickyItems.map(n => {
+  const { normalizeTags, tagKey, parseQuery, matches } = window.NoteTags;
+  const query = parseQuery($("stickySearch").value);
+  const filters = $("stickyTagFilters");
+  const tags = normalizeTags(stickyItems.flatMap(note => note.tags || [])).sort((a, b) => a.localeCompare(b, loc()));
+  if (stickyTag && !tags.some(tag => tagKey(tag) === stickyTag)) stickyTag = "";
+  const chooseTag = tag => {
+    stickyTag = tag;
+    drawStickies();
+    [...filters.children].find(b => b.dataset.tag === tag)?.focus();
+  };
+  filters.hidden = !tags.length;
+  filters.replaceChildren(...["", ...tags].map(tag => {
+    const key = tagKey(tag);
+    const chip = Object.assign(document.createElement("button"), { type: "button", textContent: tag ? `#${tag}` : tr("All tags") });
+    chip.dataset.tag = key;
+    chip.setAttribute("aria-pressed", key === stickyTag);
+    chip.onclick = () => chooseTag(key);
+    return chip;
+  }));
+  const items = stickyItems.filter(note => matches(note, query, stickyTag)).map(n => {
     const li = document.createElement("li"), b = document.createElement("button");
     b.className = "snote" + (n.onDesktop ? "" : " off");
     b.title = n.onDesktop ? tr("Bring to front") : tr("Put back on the desktop");
@@ -1326,12 +1576,18 @@ function drawStickies() {
       Object.assign(document.createElement("small"), { textContent: n.onDesktop ? tr("on desktop") : tr("put away") }));
     b.onclick = async () => saveError("notesErr", await window.bridge.stickyShow(n.id));
     li.append(b);
+    if (n.tags?.length) {
+      const tags = Object.assign(document.createElement("small"), { className: "snote-tags", textContent: n.tags.map(tag => `#${tag}`).join(" · ") });
+      tags.title = tags.textContent;
+      li.append(tags);
+    }
     return li;
   });
-  if (!items.length) items.push(Object.assign(document.createElement("li"), { className: "tempty", textContent: tr("No notes yet. Click New note to start one.") }));
+  if (!items.length) items.push(Object.assign(document.createElement("li"), { className: "tempty", textContent: stickyItems.length ? tr("No notes match the search.") : tr("No notes yet. Click New note to start one.") }));
   $("stickyList").replaceChildren(...items);
 }
 window.bridge.onStickies(list => { stickyItems = list; drawStickies(); });
+$("stickySearch").oninput = drawStickies;
 $("notesErr").onclick = () => { $("notesErr").hidden = true; };
 $("stickyNew").onclick = async () => saveError("notesErr", await window.bridge.stickyNew());
 async function openStickies() { stickyItems = await window.bridge.stickiesGet(); drawStickies(); }
@@ -1384,7 +1640,7 @@ notch.addEventListener("drop", e => {
 // ---- weather + downloads ----
 window.bridge.onWeather(w => { wx = w; render(); });
 window.bridge.onDownloads(list => { dls = list; render(); });
-window.bridge.onUpdateReady(v => toast({ update: true, app: "Islet", svg: NOTE_ICONS.update, color: "#30d158", title: tr("Islet {version} is ready", { version: v }), body: tr("Click to restart and update, or it installs when you quit."), ms: 10000 }));
+window.bridge.onUpdateAvailable(v => toast({ update: true, app: "Islet", svg: NOTE_ICONS.update, color: "#30d158", title: tr("Islet {version} is available", { version: v }), body: tr("Click to view the update in Settings."), ms: 10000 }));
 window.bridge.onDownloadDone(d => toast({ quiet: true, id: d.id, app: "Downloads", svg: NOTE_ICONS.download, color: "#0a84ff", title: d.name, body: tr("Downloaded. Click to show in folder.") }));
 window.bridge.onScreenshot(d => toast({ quiet: true, id: d.id, app: "Screenshot", svg: NOTE_ICONS.image, color: "#30d158", title: d.name, body: tr("On the shelf. Drag it out, or click to show in folder.") }));
 
@@ -1406,10 +1662,15 @@ window.bridge.onTheme(t => {
 
 // ---- phone drop ----
 async function startPhone() {
+  const request = ++phoneRequest;
+  phoneMode = openPanel === "phonePanel" ? "full" : "home";
+  $("homePhoneStart").disabled = true;
   $("phoneMsg").textContent = tr("Starting…"); $("phoneUrl").textContent = ""; $("phoneQr").hidden = true;
   const r = await window.bridge.phoneStart();
-  if (openPanel !== "phonePanel") return window.bridge.phoneStop();
+  if (request !== phoneRequest) return;
+  $("homePhoneStart").disabled = false;
   if (r.error) { $("phoneMsg").textContent = r.error; return; }
+  $("homePhoneStart").hidden = true;
   $("phoneMsg").textContent = tr("Scan to connect");
   $("phoneUrl").textContent = r.url;
   $("phoneQr").src = r.qr; $("phoneQr").hidden = false;
@@ -1440,81 +1701,19 @@ async function saveLinksNow(next) {
 }
 $("linkAdd").onsubmit = async e => { e.preventDefault(); const url = $("linkUrl").value.trim(); if (!url) return; if (await saveLinksNow([...links, { url }])) $("linkUrl").value = ""; };
 
-// ---- to-do (zh-TW fork): a short local list (src/todos.js). Tick, double-click to edit, drag to reorder;
-// completed tasks fold away under their own heading ----
-let todos = [], todoShowDone = false, todoDrag = null;
-async function loadTodos() { todos = await window.bridge.todosGet(); drawTodos(); }
-// the list changes only once the save is on disk
-async function saveTodosNow(next) {
-  const r = await window.bridge.todosSave(next);
-  if (!saveError("todoErr", r)) return false;
-  todos = r.value; drawTodos(); return true;
-}
-const todoNewId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-function todoEdit(li, t) {
-  const input = Object.assign(document.createElement("input"), { type: "text", value: t.text, maxLength: 200, className: "tedit" });
-  input.setAttribute("aria-label", tr("Edit task"));
-  let done = false;
-  const finish = keep => {
-    if (done) return; done = true;
-    const text = input.value.trim();
-    if (keep && text && text !== t.text) saveTodosNow(todos.map(x => x.id === t.id ? { ...x, text } : x)); else drawTodos();
-  };
-  input.onkeydown = e => { if (e.key === "Enter") finish(true); if (e.key === "Escape") { e.stopPropagation(); finish(false); } };
-  input.onblur = () => finish(true);
-  li.querySelector(".ttext").replaceWith(input);
-  input.focus(); input.select();
-}
-function drawTodos() {
-  const open = todos.filter(t => !t.done), done = todos.filter(t => t.done);
-  $("todoCount").textContent = open.length ? tr("{n} left", { n: open.length }) : todos.length ? tr("All done") : "";
-  $("todoClearDone").hidden = !done.length;
-  const row = t => {
-    const li = document.createElement("li");
-    li.className = "todo" + (t.done ? " done" : ""); li.dataset.id = t.id; li.draggable = !t.done;
-    const box = Object.assign(document.createElement("button"), { className: "tcheck" });
-    box.setAttribute("role", "checkbox"); box.setAttribute("aria-checked", t.done); box.setAttribute("aria-label", t.text);
-    box.onclick = () => saveTodosNow(todos.map(x => x.id === t.id ? { ...x, done: !x.done } : x));
-    const text = Object.assign(document.createElement("span"), { className: "ttext", textContent: t.text, title: tr("Double-click to edit") });
-    text.ondblclick = () => todoEdit(li, t);
-    const x = Object.assign(document.createElement("button"), { className: "lx", textContent: "×", title: tr("Remove") });
-    x.setAttribute("aria-label", tr("Remove {name}", { name: t.text }));
-    x.onclick = () => saveTodosNow(todos.filter(y => y.id !== t.id));
-    // drag an open task onto another to move it there
-    li.ondragstart = e => { todoDrag = t.id; e.dataTransfer.effectAllowed = "move"; li.classList.add("dragging"); };
-    li.ondragend = () => { todoDrag = null; li.classList.remove("dragging"); };
-    li.ondragover = e => { if (todoDrag && !t.done && todoDrag !== t.id) { e.preventDefault(); li.classList.add("over"); } };
-    li.ondragleave = () => li.classList.remove("over");
-    li.ondrop = e => {
-      e.preventDefault(); li.classList.remove("over");
-      const from = todos.findIndex(y => y.id === todoDrag), moving = todos[from];
-      if (!moving || moving.id === t.id) return;
-      const rest = todos.filter(y => y.id !== moving.id), to = rest.findIndex(y => y.id === t.id) + (from < todos.findIndex(y => y.id === t.id) ? 1 : 0);
-      saveTodosNow([...rest.slice(0, to), moving, ...rest.slice(to)]);
-    };
-    li.append(box, text, x);
-    return li;
-  };
-  const items = open.map(row);
-  if (!todos.length) items.push(Object.assign(document.createElement("li"), { className: "tempty", textContent: tr("Nothing to do. Add a task above.") }));
-  if (done.length) {
-    const head = Object.assign(document.createElement("li"), { className: "thead" });
-    const b = Object.assign(document.createElement("button"), { className: "link", textContent: tr("Completed ({n})", { n: done.length }) + (todoShowDone ? " ▾" : " ▸") });
-    b.setAttribute("aria-expanded", todoShowDone);
-    b.onclick = () => { todoShowDone = !todoShowDone; drawTodos(); };
-    head.append(b); items.push(head);
-    if (todoShowDone) items.push(...done.map(row));
+window.isletSaveBeforeUpdate = async () => {
+  if (!await window.TodoPanel.flush()) return false;
+  const link = $("linkUrl"), url = link.value.trim();
+  if (url) {
+    if (!link.checkValidity() || !await saveLinksNow([...links, { url }])) return false;
+    link.value = "";
   }
-  $("todoList").replaceChildren(...items);
-}
-$("todoAdd").onsubmit = async e => {
-  e.preventDefault();
-  const text = $("todoText").value.trim();
-  if (!text) return;
-  if (await saveTodosNow([...todos, { id: todoNewId(), text, done: false, at: Date.now() }])) $("todoText").value = "";
+  if (homeDraft && !sameLayout(homeDraft, homeLayout)) {
+    homeLayout = await window.bridge.saveHomeLayout(homeDraft);
+    closeHomeEditor();
+  }
+  return true;
 };
-$("todoText").onkeydown = e => { if (e.key === "Escape" && $("todoText").value) { e.stopPropagation(); $("todoText").value = ""; } };
-$("todoClearDone").onclick = () => saveTodosNow(todos.filter(t => !t.done));
 
 // ---- world clock: your time and the cities you add (kept in this window's storage) ----
 const CITIES = { "Chennai": "Asia/Kolkata", "Dubai": "Asia/Dubai", "Singapore": "Asia/Singapore", "Tokyo": "Asia/Tokyo", "Sydney": "Australia/Sydney", "London": "Europe/London", "Berlin": "Europe/Berlin", "New York": "America/New_York", "Chicago": "America/Chicago", "San Francisco": "America/Los_Angeles", "São Paulo": "America/Sao_Paulo" };
@@ -1742,7 +1941,7 @@ function drawAi() {
   $("aiList").replaceChildren(...sessions.map(s => {
     const li = document.createElement("li"), head = document.createElement("button");
     li.dataset.status = s.status;
-    head.append(Object.assign(document.createElement("i"), {}), Object.assign(document.createElement("b"), { textContent: s.project }), Object.assign(document.createElement("small"), { textContent: `${s.agent === "codex" ? "Codex" : "Claude"} · ${stLabel(s.status)} · ${ago(Date.now() - s.time)}` }));
+    head.append(Object.assign(document.createElement("i"), {}), Object.assign(document.createElement("b"), { textContent: s.project }), Object.assign(document.createElement("small"), { textContent: `${AGENT_NAMES[s.agent]} · ${stLabel(s.status)} · ${ago(Date.now() - s.time)}` }));
     head.title = s.cwd ? tr("Open project folder") : "";
     head.onclick = () => s.cwd && window.bridge.openProject(s.cwd);
     li.append(head, Object.assign(document.createElement("p"), { textContent: s.actions.map(a => a.action).join(" · ") || tr("No activity yet") }));
@@ -1757,15 +1956,18 @@ function drawAi() {
     return li;
   }));
 }
-window.bridge.onClaude(() => { if (openPanel === "aiPanel") { drawAi(); drawLimits(); } });
-setInterval(() => { if (openPanel === "aiPanel" && !document.hidden) drawLimits(); }, 30000); // zh-TW fork: ages and the retry countdown stay current
+window.bridge.onClaude(() => { if (panelVisible("aiPanel")) { drawAi(); drawLimits(); } });
+window.bridge.onAiUsageChanged?.(() => { if (panelVisible("aiPanel")) drawLimits(true); });
+setInterval(() => { if (panelVisible("aiPanel") && !document.hidden) drawLimits(); }, 30000);
 // plan limits (Codex logs them, Claude's come from its usage endpoint) and tracked usage; at most every 30 s
-let limitsAt = 0;
+let limitsAt = 0, limitsRequest = 0;
 const SVGNS = "http://www.w3.org/2000/svg";
 async function drawLimits(force) {
   if (!force && Date.now() - limitsAt < 30000) return;
   limitsAt = Date.now();
+  const request = ++limitsRequest;
   const r = await window.bridge.aiLimits().catch(() => null), now = Date.now(), cards = [];
+  if (request !== limitsRequest) return;
   const until = t => { const m = Math.max(0, Math.round((t - now) / 60000)); return m >= 1440 ? tr("{d}d {h}h", { d: Math.round(m / 1440), h: Math.round((m % 1440) / 60) }) : m >= 60 ? tr("{h}h {m}m", { h: Math.floor(m / 60), m: m % 60 }) : tr("{n}m", { n: m }); };
   // a ring with rounded ends that fills to pct; null draws an empty track with a number in it
   const ring = (label, pct, center, sub, title) => {
@@ -1792,14 +1994,19 @@ async function drawLimits(force) {
   };
   const LBL = { session: tr("5-hour"), week: tr("Weekly") };
   const LIMIT = { session: "Claude 5-hour limit", week: "Claude weekly limit" }, CX_LIMIT = { session: "Codex 5-hour limit, as Codex last reported it", week: "Codex weekly limit, as Codex last reported it" };
+  const usageRing = (label, w, description) => {
+    const reset = w.resetsAt && w.resetsAt <= now;
+    const sub = reset ? tr("Last reported") : w.resetsAt ? tr("{time} left", { time: until(w.resetsAt) }) : w.reset || tr("used");
+    return ring(label, w.pct, String(Math.round(w.pct)), sub, description);
+  };
   // Claude: plan percentages when the usage call works, otherwise the tokens counted locally
   // "Updated 5m ago" for numbers that came from an earlier check (Codex logs; Claude's last good answer)
   const updated = at => tr("Updated {when}", { when: now - at >= 864e5 ? tr("{n}d ago", { n: Math.round((now - at) / 864e5) }) : now - at < 4500 ? tr("now") : tr("{time} ago", { time: ago(now - at) }) });
   const cp = r?.claudePlan, cu = r?.claude;
   if (cp || cu) {
     const rings = ["session", "week"].map(k => {
-      const p = cp?.[k], w = cu?.[k], reset = p?.resetsAt && p.resetsAt <= now; // the window rolled over since the last good answer
-      return p ? ring(LBL[k], reset ? 0 : p.pct, String(reset ? 0 : p.pct), reset ? tr("fresh") : p.resetsAt ? tr("{time} left", { time: until(p.resetsAt) }) : tr("used"), tr(LIMIT[k]))
+      const p = cp?.[k], w = cu?.[k];
+      return p ? usageRing(LBL[k], p, tr(LIMIT[k]))
         : ring(LBL[k], null, w ? short(w.tokens) : "—", tr("tokens"), k === "session" ? tr("Claude Code tokens in the last 5 hours, from local transcripts") : tr("Claude Code tokens in the last 7 days, from local transcripts"));
     });
     const s = cu?.session;
@@ -1813,10 +2020,7 @@ async function drawLimits(force) {
   }
   const cx = r?.codex;
   if (cx) {
-    const rings = ["session", "week"].filter(k => cx[k]).map(k => {
-      const w = cx[k], fresh = w.resetsAt && w.resetsAt <= now; // the window rolled over since Codex last ran
-      return ring(LBL[k], fresh ? 0 : w.pct, String(fresh ? 0 : w.pct), fresh ? tr("fresh") : w.resetsAt ? tr("{time} left", { time: until(w.resetsAt) }) : tr("used"), tr(CX_LIMIT[k]));
-    });
+    const rings = ["session", "week"].filter(k => cx[k]).map(k => usageRing(LBL[k], cx[k], tr(CX_LIMIT[k])));
     // from chatgpt.com it is the whole plan; from the local logs only this PC's Codex, as of its last reply
     const cs = r?.codexServerState, retry = r?.codexServerRetryAt;
     const cxWhy = cx.source === "server" ? ""
@@ -1826,6 +2030,27 @@ async function drawLimits(force) {
       : cs === "signedOut" ? tr("Codex isn't signed in with ChatGPT. Showing this PC's Codex logs.")
       : tr("Couldn't ask chatgpt.com for Codex usage. Showing this PC's Codex logs, which miss usage elsewhere.");
     card("codex", "Codex", cx.source === "server" ? tr("Plan limits") : cx.at ? updated(cx.at) : tr("Plan limits"), rings, cxWhy);
+  }
+  const gemini = r?.gemini;
+  if (Number.isFinite(gemini?.at)) {
+    const rings = [["current", tr("Current usage")], ["weekly", tr("Weekly")]].flatMap(([key, label]) => {
+      const metric = gemini.metrics?.[key];
+      return Number.isFinite(metric?.pct) ? [usageRing(label, metric, tr("Gemini subscription usage"))] : [];
+    });
+    const chrome = gemini.source === "chrome";
+    if (rings.length) card("gemini", "Gemini", chrome ? tr("Chrome extension") : tr("Imported from the web"), rings,
+      now - gemini.at >= (chrome ? 30 * 60000 : 864e5) ? tr("Older snapshot · {updated}", { updated: updated(gemini.at) }) : updated(gemini.at));
+  }
+  const copilot = r?.copilot, credits = copilot?.snapshot;
+  if (copilot?.connected && credits) {
+    const oldMonth = now >= credits.resetsAt;
+    const when = new Date(credits.resetsAt).toLocaleString(loc(), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    const value = credits.reported ? credits.credits.toLocaleString(loc(), { maximumFractionDigits: 4 }) : "–";
+    const units = credits.reported ? tr("AI credits reported") : tr("No Copilot usage reported for this period");
+    const content = el("div", { className: "lcredits" }, el("b", { textContent: value }), el("small", { textContent: units }));
+    const last = updated(credits.at);
+    card("copilot", tr("GitHub Copilot"), oldMonth ? tr("Last reported") : tr("This month"), [content],
+      oldMonth || copilot.status !== "ready" ? tr("Older snapshot · {updated}", { updated: last }) : `${tr("Resets {date}", { date: when })} · ${last}`);
   }
   $("aiLimits").replaceChildren(...cards);
   $("aiLimits").hidden = !cards.length;
@@ -1856,6 +2081,9 @@ sendBox();
 window.bridge.onLang?.(({ lang, strings }) => {
   window.I18N.setLang(lang, strings);
   window.I18N.translateDom(document);
+  translateHomeEditor();
+  window.TodoPanel.localize();
+  drawStickies();
   $("clockAdd").length = 1; // city names are added again in the new language
   prevAction = "";
   applyDnd(dndOn); battShow?.(); drawShelf(shelfFiles); drawClips(); drawSearch(); renderClaude(); renderAlbum();

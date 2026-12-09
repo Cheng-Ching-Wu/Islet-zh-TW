@@ -21,7 +21,7 @@ const CODEX_EVENTS = ["SessionStart", "UserPromptSubmit", "PermissionRequest", "
 // session id -> { status, at }
 const status = new Map();
 const pending = new Map(); // request id -> { res, timer }
-// Codex has no transcript Islet reads, so its sessions are kept from the hooks:
+// Codex sessions reported by hooks, with the action details hooks provide:
 // session id -> { cwd, status, at, actions: [{ tool, toolInput, text, time }] } (newest first)
 const codex = new Map();
 function trackCodex(e, st) {
@@ -199,6 +199,7 @@ function hasHooks(t) {
   return t.events.every(ev => JSON.stringify(s.hooks?.[ev] || []).includes(MARK));
 }
 function installed() { return hasHooks(targets()[0]); }
+function codexInstalled() { return hasHooks({ file: CODEX_HOOKS, events: CODEX_EVENTS }); }
 // set up by an older Islet: every hook it added then is still there
 function installedBefore() { return hasHooks({ ...targets()[0], events: EVENTS.filter(ev => ev !== "PreToolUse") }); }
 // drop only Islet's own handlers; a group shared with another tool keeps the rest
@@ -283,4 +284,4 @@ function uninstall() {
   }
 }
 
-module.exports = { start, answer, status, codex, install, uninstall, fixPermissionTimeouts, fixShellMatchers, installed, installedBefore, buildEvent, pickSessions, summarize, ensureToken: hookAuth.ensureToken };
+module.exports = { start, answer, status, codex, install, uninstall, fixPermissionTimeouts, fixShellMatchers, installed, codexInstalled, installedBefore, buildEvent, pickSessions, summarize, ensureToken: hookAuth.ensureToken };

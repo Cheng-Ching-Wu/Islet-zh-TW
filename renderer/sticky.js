@@ -8,6 +8,7 @@ const COLORS = [["yellow", "Yellow"], ["blue", "Blue"], ["green", "Green"], ["pi
 const $ = id => document.getElementById(id);
 const titleIn = $("title"), menu = $("menu");
 let note = null, ed = null, dirty = null; // dirty: the fields typed but not yet stored
+let editingTags = false, savingTags = false, paintedTags = "";
 
 const firstLine = md => window.StickyEditor.firstLine(md);
 // what the note says now: the editor's text, unless it is read-only because it couldn't show all of it
@@ -28,7 +29,8 @@ function draw() {
   $("fold").title = note.collapsed ? tr("Expand") : tr("Collapse");
   $("fold").setAttribute("aria-label", $("fold").title);
   for (const b of $("swatches").children) b.setAttribute("aria-checked", b.dataset.color === note.color);
-  if (note.collapsed) closeMenu();
+  if (note.collapsed) { closeMenu(); editingTags = false; }
+  drawTags();
 }
 const showError = r => { $("err").hidden = r.ok; if (!r.ok) $("err").textContent = tr("Not saved ({error})", { error: r.error }); return r.ok; };
 async function change(patch) {
@@ -41,6 +43,61 @@ async function typed(field, value) {
   const sent = dirty;
   if (await change(sent) && dirty === sent) dirty = null;
 }
+
+function drawTags(force = false) {
+  const tags = note?.tags || [], editing = editingTags && !note?.collapsed;
+  $("noteTags").hidden = !!note?.collapsed || (!editing && !tags.length);
+  $("tagForm").hidden = !editing;
+  const key = JSON.stringify([tags, editing, savingTags]);
+  if (!force && paintedTags === key) return;
+  paintedTags = key;
+  $("tagChips").replaceChildren(...tags.map(tag => {
+    const text = `#${tag}`;
+    if (!editing) return Object.assign(document.createElement("span"), { textContent: text });
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: `${text} ×`, disabled: savingTags });
+    b.setAttribute("aria-label", tr("Remove tag {name}", { name: tag }));
+    b.onclick = () => saveTags(tags.filter(value => value !== tag));
+    return b;
+  }));
+  $("tagForm").querySelector("[type=submit]").disabled = savingTags;
+}
+async function saveTags(tags) {
+  if (!note || savingTags) return false;
+  savingTags = true;
+  drawTags();
+  try { return await change({ tags }); }
+  finally { savingTags = false; drawTags(); }
+}
+function showSuggestions(tags) {
+  $("tagSuggestions").replaceChildren(...tags.map(tag => new Option(tag)));
+}
+$("editTags").onclick = () => {
+  closeMenu();
+  editingTags = true;
+  drawTags();
+  $("tagInput").focus();
+};
+function finishTags() {
+  editingTags = false;
+  $("tagInput").value = "";
+  drawTags();
+  $("moreBtn").focus();
+}
+$("tagDone").onclick = finishTags;
+$("tagForm").onsubmit = async event => {
+  event.preventDefault();
+  const input = $("tagInput"), value = input.value;
+  const tag = window.NoteTags.normalizeTag(value), tags = note?.tags || [];
+  if (!tag) return;
+  const next = window.NoteTags.normalizeTags([...tags, tag]);
+  if (next.length === tags.length || await saveTags(next)) {
+    if (input.value === value) input.value = "";
+    if (editingTags) input.focus();
+  }
+};
+$("tagForm").onkeydown = event => {
+  if (event.key === "Escape") { event.stopPropagation(); finishTags(); }
+};
 
 // ---- the editor ----
 // text the editor can't show (it would be dropped on the next save) keeps the note read-only until asked
@@ -158,8 +215,10 @@ window.sticky.get().then(n => {
   note = n; startEditor(n); draw();
   if (!n.text && !n.title && !n.collapsed) titleIn.focus();
 });
+window.sticky.tagNames().then(showSuggestions);
+window.sticky.onTags(showSuggestions);
 window.sticky.onData(n => { if (!n) return; note = n; draw(); });
-window.sticky.onLang(l => { window.I18N.setLang(l.lang, l.strings); window.I18N.translateDom(document); draw(); });
+window.sticky.onLang(l => { window.I18N.setLang(l.lang, l.strings); window.I18N.translateDom(document); draw(); drawTags(true); });
 
 titleIn.oninput = () => typed("title", titleIn.value);
 titleIn.onkeydown = e => {
@@ -168,7 +227,14 @@ titleIn.onkeydown = e => {
   if (note?.collapsed) change({ collapsed: false });
   if (ed?.editor.isEditable) ed.focusEnd();
 };
-window.addEventListener("beforeunload", () => { if (dirty) window.sticky.flush(dirty); });
+window.isletSaveBeforeUpdate = () => {
+  if (!dirty) return true;
+  const result = window.sticky.flush(dirty);
+  if (!showError(result)) return false;
+  dirty = null;
+  return true;
+};
+window.addEventListener("beforeunload", () => window.isletSaveBeforeUpdate());
 $("err").onclick = () => change({ title: titleIn.value, text: currentText() });
 
 // a note kept on top fades while the pointer is elsewhere and it isn't focused (main sets the opacity)
@@ -178,6 +244,52 @@ document.documentElement.addEventListener("pointerleave", () => window.sticky.ho
 $("top").onclick = () => note && change({ onTop: !note.onTop });
 $("fold").onclick = () => note && change({ collapsed: !note.collapsed });
 $("close").onclick = () => window.sticky.action("close");
+
+// Pointer capture keeps the drag on this note while it passes over other windows.
+for (const edge of ["n", "ne", "e", "se", "s", "sw", "w", "nw"]) {
+  const handle = document.createElement("div");
+  handle.dataset.resize = edge;
+  $("resizeHandles").append(handle);
+}
+let arrangement = null;
+document.addEventListener("pointerdown", event => {
+  if (event.button !== 0 || !note || arrangement) return;
+  const handle = event.target.closest("[data-resize]");
+  const bar = event.target.closest("#bar");
+  if (!handle && (!bar || event.target.closest("button, input, #menu"))) return;
+  event.preventDefault();
+  const target = handle || bar;
+  target.setPointerCapture(event.pointerId);
+  arrangement = { pointer: event.pointerId, frame: 0, alt: event.altKey, moved: false };
+  document.body.classList.add("arranging");
+  window.sticky.arrange("start", handle ? handle.dataset.resize : "move");
+});
+document.addEventListener("pointermove", event => {
+  if (arrangement?.pointer !== event.pointerId) return;
+  arrangement.alt = event.altKey;
+  arrangement.moved = true;
+  if (arrangement.frame) return;
+  arrangement.frame = requestAnimationFrame(() => {
+    if (!arrangement) return;
+    arrangement.frame = 0;
+    window.sticky.arrange("move", arrangement.alt);
+  });
+});
+function finishArrangement(event) {
+  if (arrangement?.pointer !== event.pointerId) return;
+  cancelAnimationFrame(arrangement.frame);
+  if (event.type === "pointerup" && arrangement.moved) window.sticky.arrange("move", event.altKey);
+  arrangement = null;
+  document.body.classList.remove("arranging");
+  window.sticky.arrange("end");
+}
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) document.addEventListener(type, finishArrangement);
+for (const type of ["keydown", "keyup"]) document.addEventListener(type, event => {
+  if (!arrangement?.moved || event.key !== "Alt") return;
+  event.preventDefault();
+  arrangement.alt = event.altKey;
+  window.sticky.arrange("move", event.altKey);
+});
 
 // ---- the "more" menu ----
 let armed = null;

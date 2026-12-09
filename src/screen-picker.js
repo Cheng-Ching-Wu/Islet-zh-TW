@@ -55,26 +55,35 @@ function register({ BrowserWindow, screen, ipcMain, desktopCapturer, windowGuard
         const w = new BrowserWindow({
           ...display.bounds, frame: false, resizable: false, movable: false, minimizable: false, maximizable: false,
           fullscreenable: false, skipTaskbar: true, alwaysOnTop: true, hasShadow: false, show: false,
-          enableLargerThanScreen: true, backgroundColor: "#000000", title: "Islet",
+          enableLargerThanScreen: true, title: "Islet",
+          // transparent (a layered window): an opaque borderless window covering a whole screen is taken for
+          // a full-screen game, and the GPU driver may switch the monitor's mode (G-SYNC, hybrid graphics),
+          // which blanks the screen like changing its input. A layered window always goes through DWM.
+          transparent: true, backgroundColor: "#00000000",
           webPreferences: { preload: path.join(__dirname, "picker-preload.js") },
         });
         w.setAlwaysOnTop(true, "screen-saver"); // above the notch
         windowGuard?.guard(w, page);
         mine.wins.push(w);
-        mine.byWc.set(w.webContents.id, { img, size: img.getSize(), bounds: display.bounds, bitmap: null });
-        w.once("ready-to-show", () => {
-          if (session !== mine) return;
-          w.setBounds(display.bounds); // exact, also on a screen with another scale
-          const here = cursor.x >= display.bounds.x && cursor.x < display.bounds.x + display.bounds.width &&
-            cursor.y >= display.bounds.y && cursor.y < display.bounds.y + display.bounds.height;
-          if (here) { w.show(); w.focus(); } else w.showInactive();
-          w.moveTop();
+        mine.byWc.set(w.webContents.id, {
+          img, size: img.getSize(), bounds: display.bounds, bitmap: null,
+          // shown only once the page has painted the capture (picker:shown), so no empty frame flashes first
+          show() {
+            if (session !== mine || w.isDestroyed() || w.isVisible()) return;
+            w.setBounds(display.bounds); // exact, also on a screen with another scale
+            const here = cursor.x >= display.bounds.x && cursor.x < display.bounds.x + display.bounds.width &&
+              cursor.y >= display.bounds.y && cursor.y < display.bounds.y + display.bounds.height;
+            if (here) { w.show(); w.focus(); } else w.showInactive();
+            w.moveTop();
+          },
         });
         // switching to another app ends the pick, so a forgotten picker never covers the screens
         w.on("blur", () => setTimeout(() => { if (session === mine && !mine.wins.some(x => !x.isDestroyed() && x.isFocused())) finish(null); }, 150));
         w.on("closed", () => { if (session === mine) finish(null); });
         w.loadFile(page);
       }
+      // a page that never paints its capture must not leave the pick hanging with nothing on screen
+      setTimeout(() => { if (session === mine && !mine.wins.some(x => !x.isDestroyed() && x.isVisible())) finish(null); }, 5000);
     });
   }
 
@@ -91,6 +100,7 @@ function register({ BrowserWindow, screen, ipcMain, desktopCapturer, windowGuard
     p.bitmap ??= p.img.toBitmap();
     finish(hexAt(p.bitmap, p.size.width, px, py));
   });
+  ipcMain.on("picker:shown", e => part(e)?.show());
   ipcMain.on("picker:cancel", e => { if (part(e)) finish(null); });
   return { pick, cancel: () => finish(null) };
 }

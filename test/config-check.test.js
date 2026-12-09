@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { checkConfig } = require("../src/config-check");
+const { checkConfig, USAGE_VISIBILITY_DEFAULTS } = require("../src/config-check");
 
 const DEFAULTS = { userName: "", customPet: "" };
 
@@ -18,4 +18,15 @@ test("a text userName is kept", () => {
   assert.strictEqual(config.userName, "Gopi");
   assert.strictEqual(config.customPet, "clawd");
   assert.deepStrictEqual(invalid, []);
+});
+
+test("AI usage cards default to visible and can all be disabled", () => {
+  const defaults = USAGE_VISIBILITY_DEFAULTS;
+  assert.deepStrictEqual(checkConfig({}, defaults).config, defaults);
+  assert.ok(Object.values(defaults).every(visible => visible === true));
+  const hidden = Object.fromEntries(Object.keys(defaults).map(key => [key, false]));
+  assert.deepStrictEqual(checkConfig(hidden, defaults), { config: hidden, invalid: [] });
+  const { config, invalid } = checkConfig({ showClaudeUsage: false, showCopilotUsage: "false" }, defaults);
+  assert.deepStrictEqual(config, { ...defaults, showClaudeUsage: false });
+  assert.deepStrictEqual(invalid, ["showCopilotUsage"]);
 });

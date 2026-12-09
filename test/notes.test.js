@@ -40,28 +40,32 @@ test("a folder that doesn't exist throws instead of pretending to save", () => {
 });
 
 // zh-TW fork: the Notes panel only lists the sticky notes; they are written on the desktop (#320 no longer applies:
-// the panel has no text box, and a desktop note flushes its own unfinished edit, see renderer/sticky.js)
+// the panel does not edit note content. A desktop note flushes its unfinished edit in renderer/sticky.js.
 test("the Notes panel lists notes by title and brings one forward on the desktop; New note opens one there", async () => {
   const vm = require("vm"), source = fs.readFileSync(path.join(__dirname, "../renderer/notch.js"), "utf8"), calls = [];
-  const el = () => ({ style: {}, dataset: {}, children: [], hidden: true, textContent: "", className: "", append(...c) { this.children.push(...c); }, replaceChildren(...c) { this.children = c; } });
+  const el = () => ({ style: {}, dataset: {}, children: [], hidden: true, textContent: "", className: "", value: "", setAttribute() {}, append(...c) { this.children.push(...c); }, replaceChildren(...c) { this.children = c; } });
   const nodes = {}, $ = id => (nodes[id] ||= el());
   const bridge = {
     onStickies: fn => { bridge.push = fn; },
     stickyShow: async id => { calls.push(["show", id]); return { ok: true }; },
     stickyNew: async () => { calls.push(["new"]); return { ok: false, error: "disk full" }; },
   };
-  const context = { $, tr: (s, v) => v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k]) : s, document: { createElement: el }, window: { bridge } };
+  const context = { $, loc: () => "en", tr: (s, v) => v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k]) : s, document: { createElement: el }, window: { bridge, NoteTags: require("../src/note-tags") } };
   const a = source.indexOf("// ---- notes:"), b = source.indexOf("window.bridge.onShelf", a);
   vm.runInNewContext(source.slice(a, b), context);
   bridge.push([
     { id: "note01", title: "Groceries", text: "milk", color: "blue", onDesktop: true },
-    { id: "note02", title: "", text: "## **Plan** for Friday\nmore", color: "pink", onDesktop: false },
+    { id: "note02", title: "", text: "## **Plan** for Friday\nmore", color: "pink", tags: ["Work"], onDesktop: false },
   ]);
   const rows = nodes.stickyList.children.map(li => li.children[0]);
   assert.deepStrictEqual(rows.map(r => r.children[1].textContent), ["Groceries", "Plan for Friday"]);
   assert.deepStrictEqual(rows.map(r => r.children[2].textContent), ["on desktop", "put away"]);
   await rows[1].onclick();
   assert.deepStrictEqual(calls, [["show", "note02"]]);
+  nodes.stickySearch.value = "#work friday";
+  nodes.stickySearch.oninput();
+  assert.strictEqual(nodes.stickyList.children[0].children[0].children[1].textContent, "Plan for Friday");
+  assert.strictEqual(nodes.stickyList.children.length, 1);
   await nodes.stickyNew.onclick();
   assert.deepStrictEqual(calls.at(-1), ["new"]);
   assert.strictEqual(nodes.notesErr.hidden, false, "a note that couldn't be made says so");
@@ -131,6 +135,79 @@ test("to-do: text and length are capped", () => {
   const out = todos.cleanList(many);
   assert.strictEqual(out.length, todos.MAX);
   assert.strictEqual(out[0].text.length, todos.TEXT_MAX);
+});
+
+test("to-do: legacy rows keep their order and new deadlines and one-level children survive a reload", () => {
+  const directory = tmp();
+  fs.writeFileSync(path.join(directory, "todos.json"), JSON.stringify([{ id: "aaaa1111", text: "legacy", done: true, at: 10 }]));
+  const [legacy] = todos.loadTodos(directory);
+  assert.deepStrictEqual(legacy, { id: "aaaa1111", text: "legacy", done: true, at: 10, due: null, children: [], collapsed: false });
+  const after = todos.saveTodos(directory, [legacy, {
+    id: "bbbb2222", text: "parent", due: { date: "2028-02-29", time: "16:30" }, collapsed: true,
+    children: [
+      { id: "cccc3333", text: "child", due: { date: "2028-03-01" }, children: [{ text: "too deep" }] },
+      { id: "cccc3333", text: "duplicate" },
+    ],
+  }]);
+  assert.deepStrictEqual(todos.loadTodos(directory), after);
+  assert.deepStrictEqual(after[1].due, { date: "2028-02-29", time: "16:30" });
+  assert.strictEqual(after[1].collapsed, true);
+  assert.strictEqual(after[1].children.length, 1);
+  assert.deepStrictEqual(after[1].children[0].due, { date: "2028-03-01", time: "" });
+  assert.strictEqual(after[1].children[0].children, undefined);
+});
+
+test("to-do: date-only deadlines stay current through the day and optional times mark overdue", () => {
+  const { deadline, deadlineState } = require("../src/todo-model");
+  const now = new Date(2026, 11, 9, 17, 1);
+  assert.strictEqual(deadline({ date: "2026-02-29" }), null);
+  assert.deepStrictEqual(deadline({ date: "2026-12-09", time: "25:00" }), { date: "2026-12-09", time: "" });
+  assert.strictEqual(deadlineState({ date: "2026-12-09", time: "" }, now), "today");
+  assert.strictEqual(deadlineState({ date: "2026-12-09", time: "17:00" }, now), "overdue");
+  assert.strictEqual(deadlineState({ date: "2026-12-08", time: "" }, now), "overdue");
+});
+
+test("to-do: completing a parent completes its children and reopening a child reopens its parent", () => {
+  const { setDone } = require("../src/todo-model");
+  const parent = { done: false, children: [{ id: "a", done: true }, { id: "b", done: false }] };
+  const completed = setDone(parent, null, true);
+  assert.deepStrictEqual(completed.children.map(child => child.done), [true, true]);
+  assert.strictEqual(completed.done, true);
+  const reopened = setDone(completed, "b", false);
+  assert.deepStrictEqual(reopened.children.map(child => child.done), [true, false]);
+  assert.strictEqual(reopened.done, false);
+  assert.strictEqual(setDone(reopened, "b", true).done, false);
+});
+
+test("stickies: normalized tags persist and #tag queries combine with the selected tag and note text", () => {
+  const { normalizeTag, parseQuery, matches } = require("../src/note-tags");
+  const note = stickies.clean({ title: "議程", text: "下週交付", tags: [" #Work ", "work", "#會議", " Team   One ", "##"] });
+  assert.deepStrictEqual(note.tags, ["Work", "會議", "Team One"]);
+  assert.strictEqual([...normalizeTag("📝".repeat(31))].length, 30);
+  assert.strictEqual(matches(note, parseQuery("#WORK 交付"), "team one"), true);
+  assert.strictEqual(matches(note, parseQuery("#會議 今天")), false);
+  assert.strictEqual(matches(note, parseQuery("#wor")), false);
+  const directory = tmp();
+  assert.deepStrictEqual(stickies.saveStickies(directory, [note]), stickies.loadStickies(directory).list);
+});
+
+test("sticky snapping: a drag aligns to the work area and nearby notes with a gap, or bypasses snapping", () => {
+  const { arrangeBounds } = require("../src/sticky-snap");
+  const start = { x: 80, y: 100, width: 200, height: 160 };
+  const work = { x: -1000, y: 0, width: 2000, height: 800 };
+  assert.deepStrictEqual(arrangeBounds(start, { x: -1075, y: 538 }, "move", { work }), { x: -1000, y: 640, width: 200, height: 160 });
+  assert.strictEqual(arrangeBounds(start, { x: -1075, y: 538 }, "move", { work, snap: false }).x, -995);
+  const peer = { x: 310, y: 100, width: 200, height: 160 };
+  assert.strictEqual(arrangeBounds(start, { x: 25, y: 0 }, "move", { work, others: [peer] }).x, 102);
+  assert.strictEqual(arrangeBounds(start, { x: 25, y: 500 }, "move", { work, others: [peer] }).x, 105);
+});
+
+test("sticky snapping: resizing changes only the dragged edges and respects minimum sizes", () => {
+  const { arrangeBounds } = require("../src/sticky-snap");
+  const start = { x: 90, y: 90, width: 200, height: 150 };
+  const work = { x: 0, y: 0, width: 530, height: 420 };
+  assert.deepStrictEqual(arrangeBounds(start, { x: 237, y: 175 }, "se", { work }), { x: 90, y: 90, width: 440, height: 330 });
+  assert.deepStrictEqual(arrangeBounds(start, { x: 201, y: 119 }, "nw", { work }), { x: 110, y: 144, width: 180, height: 96 });
 });
 
 // ---- zh-TW fork: sticky notes are Markdown (src/markdown-text.js, renderer/vendor/sticky-editor.js) ----

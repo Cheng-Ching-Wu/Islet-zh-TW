@@ -5,7 +5,7 @@
 // event in a zone that can't be identified is skipped with a warning rather than shown at
 // a wrong time.
 const { tr } = require("./i18n");
-let timer = null, generation = 0; // each poll() call starts a new generation
+let timer = null, active = null;
 
 function unfold(ics) { return ics.replace(/\r?\n[ \t]/g, ""); }
 
@@ -219,21 +219,56 @@ function nextEvent(ics, now = new Date()) {
   return best && best.start - now < 24 * 3600e3 ? { title: best.title, start: best.start.getTime(), ...(best.link && { link: best.link }) } : null;
 }
 
-function poll(url, onEvent) {
+function pollSources(sources, publish, options = {}) {
   clearInterval(timer);
-  const gen = ++generation; // replies from an older poll() are dropped
-  if (!url) return onEvent(null);
-  const run = async () => {
-    try {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const text = await r.text();
-      if (!/^BEGIN:VCALENDAR\s*$/mi.test(text)) throw new Error('The response is not an iCalendar feed');
-      if (gen === generation) onEvent(nextEvent(text));
-    } catch (e) { if (gen === generation) onEvent({ error: tr("Couldn't read the calendar link: {error}", { error: tr(e.message) }) }); }
+  active?.abort();
+  const controller = active = new AbortController();
+  const statuses = sources.map(source => ({ state: source.enabled ? "checking" : "disabled" }));
+  const update = () => {
+    const event = statuses.reduce((best, row) => !row.event || (best && best.start <= row.event.start) ? best : row.event, null);
+    publish({ event, statuses: statuses.slice() });
   };
+  let running = false;
+  const run = async () => {
+    if (running || controller.signal.aborted) return;
+    running = true;
+    const now = new Date();
+    await Promise.all(sources.map(async ({ url, enabled }, index) => {
+      if (!enabled) return;
+      let row;
+      try {
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]);
+        const response = await fetch(url, { signal });
+        if (!response.ok) {
+          row = { state: "error", http: response.status };
+        } else {
+          const text = await response.text();
+          row = /^BEGIN:VCALENDAR\s*$/mi.test(text)
+            ? { state: "ready", event: nextEvent(text, now) }
+            : { state: "invalid" };
+        }
+      } catch {
+        row = { state: "error" }; // fetch errors can include the private URL
+      }
+      if (controller.signal.aborted) return;
+      statuses[index] = row;
+      update();
+    }));
+    running = false;
+  };
+  if (!options.quietStart) update();
+  if (!sources.some(source => source.enabled)) return;
   run();
   timer = setInterval(run, 5 * 60 * 1000);
 }
 
-module.exports = { poll, nextEvent, meetingLink, isMeetingUrl };
+function poll(url, onEvent) {
+  if (!url) return pollSources([], () => onEvent(null));
+  pollSources([{ url, enabled: true }], ({ event, statuses: [status] }) => {
+    const reason = status.state === "invalid" ? tr("The response is not an iCalendar feed")
+      : status.state === "error" && (status.http ? `HTTP ${status.http}` : tr("Connection failed"));
+    onEvent(reason ? { error: tr("Couldn't read the calendar link: {error}", { error: reason }) } : event);
+  }, { quietStart: true });
+}
+
+module.exports = { poll, pollSources, nextEvent, meetingLink, isMeetingUrl };

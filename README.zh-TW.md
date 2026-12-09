@@ -22,11 +22,11 @@
 
 請從本 repo 的 [Releases](https://github.com/Cheng-Ching-Wu/Islet-zh-TW/releases) 下載：
 
-- **`Islet-zh-TW-Setup-x64.exe`**：安裝版。採用全機安裝，安裝程式需要系統管理員權限，這與上游相同，因為要寫入 Program Files 並新增手機傳檔的防火牆規則。安裝版支援自動更新。
-- **`Islet-zh-TW-Portable-x64.exe`**：免安裝版。直接執行即可，但不會自動更新，也不會新增防火牆規則；若要使用手機傳檔，Windows 防火牆可能會詢問是否允許連線。
+- **`Islet-zh-TW-Setup-x64.exe`**：安裝版。採用全機安裝，安裝程式需要系統管理員權限，因為要寫入 Program Files 並新增手機傳檔的防火牆規則。可在「設定 → 資訊 → 軟體更新」查看版本說明、下載新版，再選擇重新啟動並安裝。
+- **`Islet-zh-TW-Portable-x64.exe`**：免安裝版。可直接執行，透過同一設定頁檢查更新，再從瀏覽器下載新版。若使用手機傳檔，Windows 防火牆可能會詢問是否允許連線。
 - **`SHA256SUMS.txt`**：檔案雜湊值。可在 PowerShell 用 `Get-FileHash .\Islet-zh-TW-Setup-x64.exe -Algorithm SHA256` 核對。
 
-> **注意：本版本的安裝檔與執行檔都沒有程式碼簽章。** 第一次執行時，Windows SmartScreen 可能顯示「Windows 已保護您的電腦」。請先確認檔案來源與 SHA-256 雜湊值，再點選「其他資訊」→「仍要執行」。
+> 發布頁會標示安裝檔和免安裝版的簽章狀態。未簽章的版本首次執行時，Windows SmartScreen 可能顯示「Windows 已保護您的電腦」。發布頁隨附 `SHA256SUMS.txt`，可用來核對檔案。
 
 ## 切換顯示語言
 

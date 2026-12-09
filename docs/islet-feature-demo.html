@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Islet · 功能展示</title>
+<style>
+  :root { color-scheme: dark; --bg: #111513; --panel: #1c221f; --line: #343e37; --text: #f2f6f2; --muted: #a3b0a7; --green: #adf5bb; font: 14px/1.55 "Segoe UI", "Microsoft JhengHei", sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  button, input, select { font: inherit; }
+  button, input, select { border: 1px solid var(--line); border-radius: 8px; background: #252d28; color: inherit; padding: 7px 11px; }
+  button { cursor: pointer; }
+  button:hover { border-color: #81a38a; background: #313e35; }
+  button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .primary { background: var(--green); color: #122716; border-color: transparent; font-weight: 700; }
+  .primary:hover { background: #cafbd3; color: #122716; }
+  input[type=checkbox] { accent-color: #98e6ad; width: 16px; height: 16px; vertical-align: middle; }
+  input[type=range], progress { accent-color: #9be7ad; width: 100%; }
+  input[type=date], input[type=time] { min-width: 0; }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font-size: 21px; letter-spacing: .02em; }
+  h2 { font-size: 23px; line-height: 1.25; margin-block: 0 8px; }
+  h3 { font-size: 15px; }
+  small, .muted { color: var(--muted); }
+  .wrap { max-width: 1280px; margin: auto; padding: 26px clamp(14px, 4vw, 53px) 32px; }
+  .top { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+  .mark { width: 38px; height: 27px; border: 1px solid #a6f9b7; border-radius: 12px; box-shadow: 0 0 11px #61d58449, inset 0 0 9px #61d58455; position: relative; }
+  .mark::after { content: ""; position: absolute; inset: 9px 15px; border-radius: 50%; background: #a6f9b7; }
+  .top .muted { margin-left: auto; font-size: 12px; text-align: right; }
+  .workspace { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: #161c18; }
+  nav { display: flex; gap: 5px; padding: 9px; border-bottom: 1px solid var(--line); overflow-x: auto; background: #1c231e; }
+  nav button { white-space: nowrap; border-color: transparent; background: transparent; color: var(--muted); }
+  nav button[aria-current=true] { color: var(--green); background: #2c3930; border-color: #465c4b; }
+  .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 350px); }
+  .stage { display: flex; flex-direction: column; padding: 17px clamp(12px, 2.4vw, 30px); min-height: 590px; background: radial-gradient(ellipse at 55% 0%, #2a4539 0%, transparent 55%), linear-gradient(150deg, #17251f, #0f1915 68%); }
+  .stage-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; color: #bdd0c2; font-size: 12px; min-height: 34px; }
+  .stage-top button { font-size: 12px; }
+  .island { display: grid; grid-template-columns: minmax(0, 1fr) 30px; margin: 15px 0 0; min-height: 170px; border: 2px solid #a8ffbb; border-radius: 29px; background: linear-gradient(#121913, #080c09 38%, #060907 77%, #1d3321); box-shadow: inset 0 0 18px #78ffa780, 0 0 22px #68da8a30; padding: 11px 10px 11px 13px; }
+  .modules { display: flex; min-width: 0; }
+  .module { flex: 1; min-width: 0; padding: 5px 12px; border-right: 1px solid #ffffff16; position: relative; }
+  .module[data-position="0"] { flex: 1.05; }
+  .module[data-position="1"] { flex: 2.15; }
+  .module[data-position="2"] { flex: .73; }
+  .module[data-module=info] { display: flex; flex-direction: column; justify-content: space-between; }
+  .module[data-module=info]:only-child { flex: 1; }
+  .module[data-module=music] { display: flex; flex-direction: column; justify-content: space-between; }
+  .module p, .module small { overflow: hidden; text-overflow: ellipsis; }
+  .module strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .agent-name { color: #ceb9fa; margin-bottom: 5px; }
+  .track { white-space: nowrap; }
+  .track small { display: block; }
+  .track-time { display: flex; align-items: center; gap: 7px; font-size: 10px; color: var(--muted); }
+  .track-time input { min-width: 20px; }
+  .player-buttons, .rail { display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .player-buttons button, .rail button { border: 0; background: transparent; padding: 3px 5px; }
+  .player-buttons button:hover, .rail button:hover { background: #ffffff20; }
+  .player-buttons { position: relative; }
+  .player-buttons .weather-readout { position: absolute; right: 0; font-size: 11px; color: #c6d6cb; white-space: nowrap; }
+  .rail { flex-direction: column; justify-content: start; }
+  .clock { font-size: clamp(13px, 2vw, 23px); line-height: 1.2; }
+  .battery { color: #a8f9bd; white-space: nowrap; }
+  .module-tools { display: grid; align-content: start; gap: 5px; font-size: 12px; overflow-wrap: anywhere; }
+  .module-tools h3 { font-size: 13px; line-height: 1.3; }
+  .module-tools label { display: flex; gap: 3px; align-items: center; line-height: 1.4; }
+  .module-tools input[type=checkbox] { width: 13px; height: 13px; flex: none; margin: 0 3px 0 0; }
+  .module-tools button, .module-tools select, .module-tools input[type=color] { max-width: 100%; min-width: 0; padding: 2px 5px; font-size: 11px; }
+  .module-tools .tool-note { color: #28271a; background: #f8eab7; border-radius: 5px; padding: 5px; }
+  .module-tools .meter { margin-top: 0; }
+  .module-tools .mini-list { display: grid; gap: 3px; max-height: 75px; overflow-y: auto; }
+  .module-tools .mini-list label { min-width: 0; }
+  .module-tools .mini-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .module-tools.empty-slot { align-content: center; justify-content: center; color: var(--muted); border-right-color: transparent; }
+  .tool-dock { margin-top: 12px; background: #1b2c24; border: 1px solid #455c4c; border-radius: 12px; padding: 9px; display: flex; flex-wrap: wrap; gap: 5px; }
+  .tool-dock button { font-size: 12px; padding: 4px 7px; }
+  .slot-row { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 7px; align-items: center; }
+  .slot-row select { width: 100%; }
+  .island.editing .module { outline: 1px dashed #9bf1af80; outline-offset: -3px; }
+  .desk { margin-top: 28px; flex: 1; min-height: 290px; position: relative; border: 1px solid #74948155; border-radius: 13px; overflow: hidden; background: radial-gradient(circle at 80% 90%, #53745c40, transparent 57%), repeating-linear-gradient(0deg, transparent 0 23px, #c3e8c907 23px 24px), repeating-linear-gradient(90deg, transparent 0 23px, #c3e8c907 23px 24px), #1b2c23; }
+  .desk[hidden], [hidden] { display: none !important; }
+  .desk-caption { position: absolute; left: 12px; bottom: 9px; color: #b7caba; font-size: 11px; max-width: calc(100% - 24px); pointer-events: none; }
+  .paper { position: absolute; display: flex; flex-direction: column; width: min(39%, 204px); min-height: 133px; border-radius: 9px; box-shadow: 0 9px 21px #070d0877; background: #f8eab7; color: #2a281b; border: 1px solid #fdf9e3; }
+  .paper[data-tone=mint] { background: #cbe9cc; border-color: #e3f5e5; }
+  .paper[data-tone=blue] { background: #cddff4; border-color: #e5f0fb; }
+  .paper h3 { padding: 8px 10px 6px; border-bottom: 1px solid #17271622; cursor: grab; touch-action: none; user-select: none; }
+  .paper.dragging h3 { cursor: grabbing; }
+  .paper p { padding: 9px 10px; overflow-wrap: anywhere; }
+  .paper-tags { margin-top: auto; padding: 0 9px 8px; display: flex; flex-wrap: wrap; gap: 3px; }
+  .paper-tags span { background: #263c2320; font-size: 10px; padding: 1px 6px; border-radius: 8px; }
+  .paper.snapped { outline: 2px solid #affbc4; }
+  .panel { background: var(--panel); border-left: 1px solid var(--line); padding: 22px 19px; min-width: 0; }
+  .panel > .muted { margin-bottom: 16px; }
+  .stack { display: grid; gap: 8px; }
+  .card { background: #212a24; border: 1px solid #35443a; border-radius: 10px; padding: 10px; min-width: 0; }
+  .row { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .row.wrap-row { flex-wrap: wrap; }
+  .spread { justify-content: space-between; }
+  .end { margin-left: auto; }
+  .row > .grow { flex: 1; min-width: 0; }
+  .row > button { flex: none; }
+  .mini { font-size: 12px; padding: 4px 7px; }
+  .tag { border: 1px solid #536758; color: #d9ebdc; border-radius: 30px; padding: 2px 8px; font-size: 11px; display: inline-block; }
+  .tag.selected { color: var(--green); border-color: #8ac798; }
+  .summary { margin-bottom: 13px; padding: 10px; border-radius: 9px; background: #27392c; color: #d3e9d8; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .task-label { display: flex; gap: 5px; align-items: baseline; word-break: break-word; }
+  .task-label input { flex: none; }
+  .done { text-decoration: line-through; color: var(--muted); }
+  .subtasks { border-left: 1px solid #526456; margin: 7px 0 0 9px; padding-left: 9px; }
+  .deadline { color: #f2cd8c; font-size: 11px; }
+  .error { color: #f4b1a2; }
+  .light { color: var(--green); }
+  .meter { margin: 4px 0 0; height: 7px; border-radius: 10px; overflow: hidden; background: #39463d; }
+  .meter i { display: block; height: 100%; background: #a8e7b4; border-radius: inherit; }
+  .meter.high i { background: #f2cf87; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: #d5ead9; }
+  .settings-options { margin-top: 8px; }
+  .settings-options label { display: block; margin: 5px 0; }
+  .status { min-height: 20px; color: var(--green); font-size: 12px; padding-top: 9px; }
+  @media (max-width: 850px) {
+    .columns { grid-template-columns: minmax(0, 1fr); }
+    .stage { min-height: 248px; padding-bottom: 20px; }
+    .desk { min-height: 240px; }
+    .panel { border-left: 0; border-top: 1px solid var(--line); }
+  }
+  @media (max-width: 470px) {
+    .island { grid-template-columns: minmax(0, 1fr) 24px; padding-inline: 4px; }
+    .module { padding-inline: 5px; }
+    .module[data-module=ai], .module[data-module=info] { font-size: 11px; }
+    .module-tools { font-size: 10px; }
+    .module-tools h3 { font-size: 11px; }
+    .clock { font-size: 12px; }
+    .clock + small { white-space: nowrap; font-size: 9px; }
+    .track-time span:first-child, .player-buttons .weather-readout { display: none; }
+    .top .muted { max-width: 120px; }
+  }
+</style>
+<body>
+<main class="wrap">
+  <header class="top">
+    <span class="mark" aria-hidden="true"></span>
+    <h1>Islet 功能展示</h1>
+    <span class="muted">互動原型 · 模擬資料</span>
+  </header>
+  <div class="workspace">
+    <nav id="tabs" aria-label="功能預覽">
+      <button type="button" data-tab="layout">主畫面配置</button>
+      <button type="button" data-tab="todo">待辦清單</button>
+      <button type="button" data-tab="notes">便利貼</button>
+      <button type="button" data-tab="ai">AI 程式開發</button>
+      <button type="button" data-tab="calendar">行事曆</button>
+      <button type="button" data-tab="music">音樂</button>
+      <button type="button" data-tab="update">軟體更新</button>
+    </nav>
+    <div class="columns">
+      <section class="stage" aria-label="懸浮島預覽">
+        <div class="stage-top"><span>展開的懸浮島</span><button id="edit-layout" type="button">編輯版面</button></div>
+        <div class="island" id="island">
+          <div class="modules" id="modules"></div>
+          <div class="rail">
+            <button id="dnd" type="button" aria-label="勿擾模式" aria-pressed="false" title="勿擾模式">☾</button>
+            <button id="tools" type="button" aria-label="功能儀表板" aria-controls="tool-dock" aria-expanded="false" title="功能儀表板">▦</button>
+          </div>
+        </div>
+        <div class="tool-dock" id="tool-dock" role="group" aria-label="儀表板下方的工具" hidden></div>
+        <div class="desk" id="desk" aria-label="桌面便利貼" hidden></div>
+      </section>
+      <section class="panel" id="panel" aria-label="功能操作"></section>
+    </div>
+  </div>
+  <div class="status" id="status" role="status"></div>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  const baseLabels = { ai: "AI 活動", music: "音樂播放器", info: "時鐘與電池" };
+  const toolLabels = {
+    "tool-home": "快速設定", "tool-phone": "手機傳檔", "tool-links": "常用連結", "tool-clock": "世界時鐘",
+    "tool-clipboard": "剪貼簿", "tool-notes": "便利貼", "tool-todo": "待辦清單", "tool-timer": "計時與專注",
+    "tool-shelf": "檔案架", "tool-color": "取色器", "tool-system": "系統", "tool-ai": "AI 程式開發",
+    "tool-dev": "開發工具", "tool-settings": "設定"
+  };
+  const labels = { ...baseLabels, ...toolLabels };
+  const defaults = () => Object.keys(baseLabels);
+  const slotNames = ["左欄", "中欄", "右欄"];
+  const layoutKey = "islet-demo-slots";
+  const today = "2026-12-09";
+  function loadLayout() {
+    try {
+      const value = JSON.parse(localStorage.getItem(layoutKey));
+      if (Array.isArray(value) && value.length === slotNames.length && value.every((id) => id === "" || Object.hasOwn(labels, id)) &&
+          new Set(value.filter(Boolean)).size === value.filter(Boolean).length) return value;
+      const legacy = JSON.parse(localStorage.getItem("islet-demo-layout"));
+      if (Array.isArray(legacy)) {
+        const base = legacy.filter((item) => item && Object.hasOwn(baseLabels, item.id));
+        if (base.length === slotNames.length && new Set(base.map((item) => item.id)).size === slotNames.length) {
+          return base.map((item) => item.show === false ? "" : item.id);
+        }
+      }
+    } catch {}
+    return defaults();
+  }
+  let savedLayout = loadLayout();
+  let draft = null;
+  let page = "layout";
+  let dnd = false;
+  let dockOpen = false;
+  let agentPreview = "idle";
+  let focusSeconds = 1500;
+  let focusRunning = false;
+  let mockWifi = true;
+  let mockBluetooth = false;
+  let mockBrightness = 65;
+  let chosenColor = "#9be7ad";
+  let chosenNote = "n1";
+  let song = -1;
+  let playing = false;
+  let elapsed = 0;
+  let platform = "Spotify";
+  let taskEditor = "";
+  let completed = false;
+  let tagFilter = "";
+  let activeNote = "n1";
+  let snap = true;
+  let snapDrag = null;
+  let linked = { Codex: true, "Claude Code": true, Gemini: true, "GitHub Copilot": false };
+  let aiOptions = [true, true, true, true];
+  let aiSettingsOpen = true;
+  let updateState = "idle";
+  let checkAuto = true;
+  let version = "2.6.23";
+  let updateProgress = 0;
+  let updateNote = "";
+  let sources = [
+    { id: "work", name: "工作", enabled: true, event: "產品同步會議", time: "09:30" },
+    { id: "personal", name: "個人", enabled: true, event: "預約取件", time: "18:00" },
+    { id: "team", name: "團隊共用", enabled: true, error: true }
+  ];
+  let tasks = [
+    { id: "t1", text: "整理下版需求", due: today, time: "17:00", done: false, open: true, children: [{ id: "c1", text: "確認懸浮島主畫面", done: true }, { id: "c2", text: "比對 PinNote 吸附", done: false }] },
+    { id: "t2", text: "確認行事曆來源", due: "2026-12-08", done: false, children: [] },
+    { id: "t3", text: "整理參考畫面", done: true, children: [] }
+  ];
+  const notes = [
+    { id: "n1", title: "發版前確認", text: "檢查更新通知與重啟流程。", tags: ["工作", "發版"], tone: "yellow", x: 18, y: 21 },
+    { id: "n2", title: "懸浮島設計筆記", text: "音樂控制保留在展開主畫面。", tags: ["設計"], tone: "mint", x: 220, y: 100 },
+    { id: "n3", title: "本週採買", text: "牛奶、咖啡豆、便利貼。", tags: ["生活"], tone: "blue", x: 442, y: 42 }
+  ];
+  const catalog = {
+    Spotify: ["Night Walk", "Soft Focus", "Still Air"],
+    "YouTube Music": ["Morning Line", "Open Window", "After Hours"],
+    "Apple Music": ["Blue Hour", "Quiet Light", "Last Train"]
+  };
+  const quota = [
+    { name: "Codex", source: "本機 CLI／帳戶", bars: [["5 小時", 32], ["每週", 56]], reset: "今天 12:20" },
+    { name: "Claude Code", source: "帳戶", bars: [["5 小時", 84], ["每週", 46]], reset: "今天 11:45" },
+    { name: "Gemini", source: "瀏覽器同步", bars: [["每日", 63]], reset: "明天 00:00" },
+    { name: "GitHub Copilot", source: "瀏覽器同步", bars: [["每月", 28]], reset: "1 月 1 日" }
+  ];
+  const toolPages = { "tool-notes": "notes", "tool-todo": "todo", "tool-ai": "ai" };
+  const toolDetails = {
+    "tool-home": ["Wi-Fi 與音量", "集中開啟 Wi-Fi、藍牙、亮度與音量。"],
+    "tool-phone": ["等待傳檔", "開啟手機傳檔面板，即可使用手機傳送檔案到電腦。"],
+    "tool-links": ["3 個常用連結", "開啟常用連結面板，快速找到工作網站。"],
+    "tool-clock": ["台北 08:35 · 東京 09:35", "世界時鐘可同時查看不同地區的時間。"],
+    "tool-clipboard": ["最近 3 筆", "從剪貼簿面板查看並重新使用最近複製的內容。"],
+    "tool-timer": ["25 分鐘專注", "開啟計時、碼錶或番茄鐘。"],
+    "tool-shelf": ["2 個檔案", "在檔案架查看最近放入的檔案。"],
+    "tool-color": ["色彩取樣", "開啟取色器以擷取畫面上的色彩。"],
+    "tool-system": ["CPU 18% · 記憶體 54%", "查看系統資源與裝置狀態。"],
+    "tool-dev": ["Git · 連接埠 · 程式片段", "開啟開發工具面板。"],
+    "tool-settings": ["應用程式偏好", "快速前往這次規劃的設定頁面。"]
+  };
+  const currentLayout = () => draft ?? savedLayout;
+  const status = (message) => { $("status").textContent = message; };
+  const nextEvent = () => sources.filter((item) => item.enabled && item.event).sort((a, b) => a.time.localeCompare(b.time))[0];
+  const trackName = () => song < 0 ? "沒有播放中的音樂" : catalog[platform][song];
+  const trackTime = (time) => `${Math.floor(time / 60)}:${String(time % 60).padStart(2, "0")}`;
+  function toolModule(id) {
+    const open = `<div><button type="button" data-open-tool="${id}" aria-label="開啟${labels[id]}完整面板">開啟面板 ↗</button></div>`;
+    const available = tasks.filter((task) => !task.done);
+    const note = notes.find((item) => item.id === chosenNote);
+    let content;
+    switch (id) {
+      case "tool-home":
+        content = `<label><input data-quick="wifi" type="checkbox" ${mockWifi ? "checked" : ""}> Wi-Fi</label>
+          <label><input data-quick="bluetooth" type="checkbox" ${mockBluetooth ? "checked" : ""}> 藍牙</label>
+          <label>亮度 <input type="range" id="mini-brightness" min="0" max="100" value="${mockBrightness}"></label>`;
+        break;
+      case "tool-phone":
+        content = '<span>手機傳送 → 此電腦</span><button type="button" data-demo-command="已在示範中接收圖片 photo.png">模擬接收檔案</button>';
+        break;
+      case "tool-links":
+        content = '<button type="button" data-demo-command="示範連結：專案首頁">專案首頁 ↗</button><button type="button" data-demo-command="示範連結：工作文件">工作文件 ↗</button>';
+        break;
+      case "tool-clock":
+        content = '<span>台北　08:35</span><span>東京　09:35</span><span>倫敦　00:35</span>';
+        break;
+      case "tool-clipboard":
+        content = '<button type="button" data-demo-command="已選取示範剪貼簿內容：會議備忘錄">會議備忘錄</button><button type="button" data-demo-command="已選取示範剪貼簿內容：行事曆連結">行事曆連結</button>';
+        break;
+      case "tool-notes":
+        content = `<select id="mini-note" aria-label="選擇便利貼">${notes.map((item) => `<option value="${item.id}" ${item.id === chosenNote ? "selected" : ""}>${esc(item.title)}</option>`).join("")}</select>
+          <p class="tool-note">${esc(note.text)}</p>`;
+        break;
+      case "tool-todo":
+        content = `<div class="mini-list">${available.length ? available.map((task) => `<label><input type="checkbox" data-task="${task.id}"><span title="${esc(task.text)}">${esc(task.text)}</span></label>`).join("") : "<small>待辦已全部完成</small>"}</div>`;
+        break;
+      case "tool-timer":
+        content = `<strong id="mini-timer">${trackTime(focusSeconds)}</strong><div class="row wrap-row">
+          <button type="button" data-action="toggle-focus">${focusRunning ? "暫停" : "開始"}</button><button type="button" data-action="reset-focus">重設</button></div>`;
+        break;
+      case "tool-shelf":
+        content = '<button type="button" data-demo-command="示範檔案：release-notes.txt">發版筆記.txt</button><button type="button" data-demo-command="示範檔案：layout.png">版面截圖.png</button>';
+        break;
+      case "tool-color":
+        content = `<label>色彩 <input type="color" id="mini-color" value="${chosenColor}"></label><small id="mini-color-code">${chosenColor.toUpperCase()}</small>`;
+        break;
+      case "tool-system":
+        content = '<span>CPU 18%</span><div class="meter"><i style="width:18%"></i></div><span>記憶體 54%</span><div class="meter"><i style="width:54%"></i></div>';
+        break;
+      case "tool-ai": {
+        const providers = quota.filter((item) => linked[item.name]);
+        content = providers.length ? `<div class="mini-list">${providers.map((item) => `<div><span>${item.name} ${item.bars[0][1]}%</span><div class="meter"><i style="width:${item.bars[0][1]}%"></i></div></div>`).join("")}</div>` : "<small>尚無用量資料</small>";
+        break;
+      }
+      case "tool-dev":
+        content = '<span>Git · main</span><span>連接埠 · 5173</span><button type="button" data-demo-command="已選取示範指令：npm test">npm test</button>';
+        break;
+      case "tool-settings":
+        content = '<button type="button" data-action="edit-layout">編輯版面</button><button type="button" data-tab="update">軟體更新</button>';
+        break;
+    }
+    return `<h3>${labels[id]}</h3>${content}${open}`;
+  }
+  function renderIsland() {
+    const next = nextEvent();
+    const views = {
+      ai: `<strong class="agent-name">● ${agentPreview === "codex" ? "Codex" : "Claude"}</strong><small>${agentPreview === "codex" ? "處理中 · 執行測試" : agentPreview === "claude" ? "處理中 · 閱讀專案檔案" : "尚無活動"}</small>`,
+      music: `<div class="track"><strong>${esc(trackName())}</strong><small>${song < 0 ? "在 Spotify 或瀏覽器播放音樂" : esc(platform)}</small></div>
+        <div class="track-time"><span id="elapsed">${trackTime(elapsed)}</span><input id="seek" type="range" aria-label="播放進度" min="0" max="214" value="${elapsed}" ${song < 0 ? "disabled" : ""}><span>${song < 0 ? "0:00" : "3:34"}</span></div>
+        <div class="player-buttons"><button type="button" data-player="prev" aria-label="上一首">|◀</button><button type="button" data-player="toggle" aria-label="${playing ? "暫停" : "播放"}">${playing ? "Ⅱ" : "▶"}</button><button type="button" data-player="next" aria-label="下一首">▶|</button><span class="weather-readout">☁ 28°C</span></div>`,
+      info: `<div><strong class="clock">上午8:35</strong><small>12月9日週三</small>${page === "calendar" && next ? `<p title="${esc(next.event)}"><small>${esc(next.time)} ${esc(next.event)}</small></p>` : ""}</div><div><p class="battery">▣ 95%</p><small>充電中</small></div>`
+    };
+    $("island").classList.toggle("editing", !!draft && page === "layout");
+    $("modules").innerHTML = currentLayout().map((id, index) => {
+      if (!id && !draft) return "";
+      const type = !id ? " module-tools empty-slot" : Object.hasOwn(toolLabels, id) ? " module-tools" : "";
+      const content = id ? (views[id] ?? toolModule(id)) : "<span>空白欄位</span>";
+      return `<article class="module${type}" data-module="${id}" data-position="${index}" aria-label="${slotNames[index]}：${labels[id] ?? "空白"}">${content}</article>`;
+    }).join("");
+    $("tool-dock").hidden = !dockOpen;
+    $("tools").setAttribute("aria-expanded", String(dockOpen));
+    $("dnd").setAttribute("aria-pressed", String(dnd));
+    $("dnd").textContent = dnd ? "●" : "☾";
+  }
+  function layoutView() {
+    const options = (items, selected) => Object.entries(items).map(([id, label]) =>
+      `<option value="${id}" ${selected === id ? "selected" : ""}>${label}</option>`).join("");
+    return `<h2>自訂展開主畫面</h2><p class="muted">${draft ? "選擇每一欄要顯示的介面。選到其他欄已使用的功能時，兩欄會互換。" : "可將 AI 活動、音樂播放器或時鐘與電池換成儀表板工具。"}</p>
+      <div class="stack">${currentLayout().map((id, index) => `<label class="card slot-row"><span>${slotNames[index]}</span>
+        ${draft ? `<select data-slot="${index}">
+          <optgroup label="原有區塊">${options(baseLabels, id)}</optgroup>
+          <optgroup label="儀表板工具">${options(toolLabels, id)}</optgroup>
+          <option value="" ${id === "" ? "selected" : ""}>隱藏這一欄</option>
+        </select>` : `<strong>${labels[id] ?? "已隱藏"}</strong>`}</label>`).join("")}</div>
+      <div class="actions">${draft ? '<button class="primary" data-action="save-layout">儲存配置</button><button data-action="cancel-layout">取消</button><button data-action="reset-layout">恢復預設</button>' : '<button class="primary" data-action="edit-layout">編輯版面</button>'}</div>`;
+  }
+  function deadlineLabel(task) {
+    if (!task.due) return "";
+    const label = task.due < today && !task.done ? "已逾期" : task.due === today && !task.done ? "今天到期" : task.due;
+    return `<span class="deadline">${esc(label)} ${esc(task.time ?? "")}</span>`;
+  }
+  function taskDateForm(task) {
+    return taskEditor === task.id ? `<form class="row wrap-row" data-form="deadline" data-id="${task.id}">
+      <label>日期 <input type="date" name="date" value="${esc(task.due ?? "")}"></label>
+      <label>時間 <input type="time" name="time" value="${esc(task.time ?? "")}"></label>
+      <button class="mini primary">儲存</button><button class="mini" type="button" data-clear-due="${task.id}">清除</button></form>` : "";
+  }
+  function taskCard(task) {
+    return `<article class="card"><div class="row"><label class="task-label grow ${task.done ? "done" : ""}"><input type="checkbox" data-task="${task.id}" ${task.done ? "checked" : ""}>${esc(task.text)}</label><button class="mini" data-edit-due="${task.id}">期限</button></div>
+    ${deadlineLabel(task)}${taskDateForm(task)}
+    <div class="row"><button class="mini" data-expand="${task.id}" aria-expanded="${!!task.open}">${task.open ? "▾" : "▸"} 子項目 ${task.children.filter((child) => child.done).length}/${task.children.length}</button></div>
+    ${task.open ? `<div class="subtasks stack">${task.children.map((child) => `<div><div class="row"><label class="task-label grow ${child.done ? "done" : ""}"><input type="checkbox" data-task="${child.id}" ${child.done ? "checked" : ""}>${esc(child.text)}</label><button class="mini" data-edit-due="${child.id}">期限</button></div>${deadlineLabel(child)}${taskDateForm(child)}</div>`).join("")}
+    <form class="row" data-form="subtask" data-id="${task.id}"><input class="grow" name="text" required maxlength="100" aria-label="子項目名稱" placeholder="新增子項目"><button class="mini" aria-label="新增子項目">＋</button></form></div>` : ""}</article>`;
+  }
+  function todoView() {
+    const open = tasks.filter((task) => !task.done);
+    const done = tasks.filter((task) => task.done);
+    return `<h2>待辦清單</h2><p class="muted">${open.length} 項待辦 · 示範日期 12 月 9 日</p>
+      <form class="row" data-form="task"><input class="grow" name="text" required maxlength="100" aria-label="任務名稱" placeholder="新增任務"><button class="primary">新增</button></form>
+      <div class="stack actions">${open.map(taskCard).join("")}</div>
+      <details id="completed" ${completed ? "open" : ""}><summary>已完成（${done.length}）</summary><div class="stack">${done.map(taskCard).join("") || '<small>目前沒有已完成的項目</small>'}</div></details>`;
+  }
+  const allTags = () => [...new Set(notes.flatMap((note) => note.tags))];
+  function notesView() {
+    const list = notes.filter((note) => !tagFilter || note.tags.includes(tagFilter));
+    return `<h2>便利貼</h2><p class="muted">拖曳桌面便利貼，靠近邊緣或其他貼紙時會吸附。按住 Alt 可暫停。</p>
+      <div class="stack"><label><input id="snap-switch" type="checkbox" ${snap ? "checked" : ""}> 拖曳時吸附</label>
+        <div class="row wrap-row">${["", ...allTags()].map((tag) => `<button class="tag ${tag === tagFilter ? "selected" : ""}" data-tag-filter="${esc(tag)}" aria-pressed="${tag === tagFilter}">${tag ? "#" + esc(tag) : "全部"}</button>`).join("")}</div>
+        ${list.map((note) => `<article class="card"><div class="row spread"><strong>${esc(note.title)}</strong><button class="mini" data-note="${note.id}">${activeNote === note.id ? "收合" : "編輯標籤"}</button></div>
+          <div class="row wrap-row">${note.tags.map((tag) => `<button class="tag" data-remove-tag="${esc(tag)}" data-note-id="${note.id}" aria-label="移除標籤 ${esc(tag)}">#${esc(tag)} ×</button>`).join("")}</div>
+          ${activeNote === note.id ? `<form class="row" data-form="tag" data-id="${note.id}"><input class="grow" name="tag" required maxlength="30" aria-label="標籤名稱" list="known-tags" placeholder="新增標籤"><button class="mini">加入</button></form>` : ""}</article>`).join("")}
+       </div><datalist id="known-tags">${allTags().map((tag) => `<option value="${esc(tag)}">`).join("")}</datalist>`;
+  }
+  function renderDesk() {
+    const desk = $("desk");
+    desk.hidden = page !== "notes";
+    if (desk.hidden) return;
+    desk.innerHTML = '<p class="desk-caption">桌面預覽 · 拖曳標題列移動便利貼</p>' + notes.filter((note) => !tagFilter || note.tags.includes(tagFilter)).map((note) =>
+      `<article class="paper" data-paper="${note.id}" data-tone="${note.tone}"><h3>${esc(note.title)}</h3><p>${esc(note.text)}</p><div class="paper-tags">${note.tags.map((tag) => `<span>#${esc(tag)}</span>`).join("")}</div></article>`
+    ).join("");
+    for (const paper of desk.querySelectorAll(".paper")) {
+      const note = notes.find((item) => item.id === paper.dataset.paper);
+      placePaper(paper, note.x, note.y);
+    }
+  }
+  const clamp = (value, max) => Math.max(0, Math.min(value, max));
+  function placePaper(paper, x, y) {
+    paper.style.left = `${clamp(x, $("desk").clientWidth - paper.offsetWidth)}px`;
+    paper.style.top = `${clamp(y, $("desk").clientHeight - paper.offsetHeight)}px`;
+  }
+  function nearest(value, targets) {
+    let result = value;
+    let distance = 13;
+    for (const target of targets) {
+      const gap = Math.abs(value - target);
+      if (gap >= distance || gap > 12) continue;
+      distance = gap;
+      result = target;
+    }
+    return result;
+  }
+  function aiView() {
+    const optionLabels = ["Claude Code／Codex 新版通知", "Codex 用量警示", "取得 Codex 線上用量", "Claude 用量警示"];
+    return `<h2>AI 程式開發</h2>
+      <label class="card row spread">主畫面活動預覽 <select id="agent-preview">
+        ${[["idle", "尚無活動"], ["claude", "Claude Code"], ["codex", "Codex"]].map(([id, label]) => `<option value="${id}" ${agentPreview === id ? "selected" : ""}>${label}</option>`).join("")}
+      </select></label>
+      <p class="muted" style="margin-top:12px">訂閱用量 · 模擬同步時間 08:30</p><div class="stack">
+      ${quota.map((item) => `<article class="card"><div class="row spread"><h3>${item.name}</h3><button class="mini" data-link="${item.name}">${linked[item.name] ? "中斷連線" : "模擬連線"}</button></div>
+        <small>${item.source}</small>${linked[item.name] ? `${item.bars.map(([period, value]) => `<div class="row spread"><span>${period}</span><strong>${value}%</strong></div><div class="meter ${value >= 80 ? "high" : ""}" role="meter" aria-label="${item.name} ${period}" aria-valuenow="${value}"><i style="width:${value}%"></i></div>`).join("")}<small>下次重置 ${item.reset}</small>` : "<p class='muted'>尚未連線</p>"}</article>`).join("")}</div>
+      <details id="ai-settings" ${aiSettingsOpen ? "open" : ""}><summary>通知與用量設定</summary><div class="settings-options">${optionLabels.map((label, index) => `<label><input data-ai-option="${index}" type="checkbox" ${aiOptions[index] ? "checked" : ""}> ${label}</label>`).join("")}</div></details>`;
+  }
+  function calendarView() {
+    const next = nextEvent();
+    return `<h2>行事曆</h2><p class="muted">管理多個 ICS 來源。連結只用來展示輸入流程。</p>
+      <div class="summary">${next ? `下一個活動 · ${esc(next.time)} ${esc(next.event)}<br><small>${esc(next.name)}</small>` : "沒有即將到來的活動"}</div>
+      <div class="stack">${sources.map((item) => `<article class="card"><div class="row"><label class="grow"><input type="checkbox" data-source="${item.id}" ${item.enabled ? "checked" : ""}> ${esc(item.name)}</label><button class="mini" data-delete-source="${item.id}" aria-label="移除 ${esc(item.name)}">移除</button></div><small class="${item.enabled && item.error ? "error" : ""}">${!item.enabled ? "已停用" : item.error ? "同步失敗 · 其他來源仍可使用" : item.event ? esc(item.time + " " + item.event) : "已新增 · 無示範活動"}</small></article>`).join("")}</div>
+      <form class="stack actions" data-form="calendar"><input name="name" required maxlength="40" aria-label="行事曆名稱" placeholder="名稱，例如部門行事曆"><input name="url" required aria-label="ICS 連結" placeholder="貼上 HTTPS 或 webcal 連結" autocomplete="off"><button class="primary">新增 ICS</button></form>`;
+  }
+  function musicView() {
+    return `<h2>音樂播放來源</h2><p class="muted">切換來源後，在懸浮島或下方試用播放控制。</p>
+      <div class="stack"><label class="row spread">播放來源 <select id="platform">${Object.keys(catalog).map((name) => `<option ${name === platform ? "selected" : ""}>${name}</option>`).join("")}</select></label>
+      <div class="card"><strong>${esc(trackName())}</strong><p class="muted">${song < 0 ? "等待播放" : playing ? "播放中" : "已暫停"}</p>
+      <div class="actions"><button data-player="prev">上一首</button><button class="primary" data-player="toggle">${playing ? "暫停" : "播放"}</button><button data-player="next">下一首</button></div></div></div>`;
+  }
+  function updateView() {
+    const display = {
+      idle: "可手動檢查新版本。",
+      checking: "正在檢查更新…",
+      found: "發現新版 v2.7.0",
+      downloading: "正在下載更新…",
+      ready: "下載完成，可以重新啟動。",
+      later: "已延後本次更新。",
+      installing: "正在模擬重新啟動…",
+      current: "目前已是示範中的最新版本。"
+    };
+    return `<h2>軟體更新</h2><p class="muted">目前版本 v${version} · 安裝版流程預覽</p>
+      <label><input id="auto-check" type="checkbox" ${checkAuto ? "checked" : ""}> 自動檢查新版</label>
+      <div class="card actions"><div class="stack"><h3>${display[updateState]}</h3>
+      ${updateNote && ["found", "ready"].includes(updateState) ? `<small>${updateNote}</small>` : ""}
+      ${updateState === "downloading" ? `<progress id="update-progress" max="100" value="${updateProgress}" aria-label="更新下載進度"></progress><small id="update-percent">${updateProgress}%</small>` : ""}</div></div>
+      <div class="actions">${["idle", "later", "current"].includes(updateState) ? '<button class="primary" data-action="check-update">檢查更新</button>' : ""}
+      ${updateState === "found" ? '<button class="primary" data-action="download-update">下載新版</button><button data-action="later-update">稍後</button>' : ""}
+      ${updateState === "ready" ? '<button class="primary" data-action="install-update">重新啟動並安裝</button><button data-action="later-update">稍後</button>' : ""}</div>`;
+  }
+  const views = { layout: layoutView, todo: todoView, notes: notesView, ai: aiView, calendar: calendarView, music: musicView, update: updateView };
+  function toolView(id) {
+    const [summary, description] = toolDetails[id];
+    return `<h2>${toolLabels[id]}</h2><p class="muted">${description}</p><div class="card"><strong>${summary}</strong></div>
+      ${id === "tool-settings" ? '<div class="actions"><button data-tab="ai">AI 程式開發</button><button data-tab="calendar">行事曆</button><button data-tab="update">軟體更新</button></div>' : ""}`;
+  }
+  function render() {
+    for (const button of $("tabs").querySelectorAll("button")) button.setAttribute("aria-current", String(button.dataset.tab === page));
+    $("edit-layout").textContent = draft ? "繼續編輯版面" : "編輯版面";
+    renderIsland();
+    renderDesk();
+    $("panel").innerHTML = views[page] ? views[page]() : toolView(page);
+    $("completed")?.addEventListener("toggle", (event) => { completed = event.currentTarget.open; });
+    $("ai-settings")?.addEventListener("toggle", (event) => { aiSettingsOpen = event.currentTarget.open; });
+  }
+  function openPage(next) {
+    page = next;
+    render();
+  }
+  function editLayout() {
+    draft ??= savedLayout.slice();
+    openPage("layout");
+    $("panel").querySelector("select")?.focus();
+  }
+  function runPlayer(action) {
+    if (action === "toggle") {
+      if (song < 0) song = 0;
+      playing = !playing;
+    } else {
+      song = song < 0 ? 0 : (song + (action === "next" ? 1 : 2)) % 3;
+      elapsed = 0;
+      playing = true;
+    }
+    render();
+  }
+  function itemById(id) {
+    return tasks.flatMap((task) => [task, ...task.children]).find((item) => item.id === id);
+  }
+  function changeTask(id, done) {
+    const parent = tasks.find((task) => task.id === id || task.children.some((child) => child.id === id));
+    const item = itemById(id);
+    item.done = done;
+    if (parent === item && done) for (const child of parent.children) child.done = true;
+    if (parent !== item && !done) parent.done = false;
+  }
+  function updateAction(action) {
+    if (action === "check-update") {
+      updateState = "checking";
+      setTimeout(() => {
+        updateState = version === "2.7.0" ? "current" : "found";
+        updateNote = "新增懸浮島版面自訂、待辦期限與便利貼標籤。";
+        if (page === "update") render();
+      }, 600);
+    }
+    if (action === "later-update") updateState = "later";
+    if (action === "download-update") {
+      updateState = "downloading";
+      updateProgress = 0;
+      const timer = setInterval(() => {
+        updateProgress += 10;
+        if ($("update-progress")) $("update-progress").value = updateProgress;
+        if ($("update-percent")) $("update-percent").textContent = `${updateProgress}%`;
+        if (updateProgress === 100) {
+          clearInterval(timer);
+          updateState = "ready";
+          if (page === "update") render();
+        }
+      }, 130);
+    }
+    if (action === "install-update") {
+      updateState = "installing";
+      setTimeout(() => {
+        version = "2.7.0";
+        updateState = "current";
+        if (page === "update") render();
+        status("示範更新完成 · v2.7.0");
+      }, 850);
+    }
+    render();
+  }
+  $("edit-layout").onclick = editLayout;
+  $("dnd").onclick = () => { dnd = !dnd; renderIsland(); $("dnd").focus(); status(dnd ? "已開啟勿擾模式" : "已關閉勿擾模式"); };
+  $("tool-dock").innerHTML = Object.entries(toolLabels).map(([id, label]) => `<button type="button" data-open-tool="${id}">${label}</button>`).join("");
+  $("tools").onclick = () => {
+    dockOpen = !dockOpen;
+    $("tool-dock").hidden = !dockOpen;
+    $("tools").setAttribute("aria-expanded", String(dockOpen));
+  };
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button || button.type === "submit" && button.form) return;
+    const data = button.dataset;
+    if (data.tab) { status(""); openPage(data.tab); }
+    if (data.openTool) { status(""); openPage(toolPages[data.openTool] ?? data.openTool); }
+    if (data.demoCommand) status(data.demoCommand);
+    if (data.player) {
+      const inPanel = $("panel").contains(button);
+      runPlayer(data.player);
+      (inPanel ? $("panel") : $("modules")).querySelector(`[data-player="${data.player}"]`)?.focus();
+    }
+    if (data.action === "edit-layout") editLayout();
+    if (data.action === "cancel-layout") { draft = null; render(); }
+    if (data.action === "reset-layout") { draft = defaults(); render(); status("已預覽預設配置"); }
+    if (data.action === "save-layout") {
+      savedLayout = draft;
+      draft = null;
+      try { localStorage.setItem(layoutKey, JSON.stringify(savedLayout)); } catch {}
+      render();
+      status("已儲存配置");
+    }
+    if (data.action?.endsWith("-update")) updateAction(data.action);
+    if (data.action === "toggle-focus" || data.action === "reset-focus") {
+      if (data.action === "reset-focus") {
+        focusRunning = false;
+        focusSeconds = 1500;
+      } else {
+        if (focusSeconds === 0) focusSeconds = 1500;
+        focusRunning = !focusRunning;
+      }
+      renderIsland();
+      $("modules").querySelector(`[data-action="${data.action}"]`)?.focus();
+    }
+    if (data.editDue) {
+      taskEditor = taskEditor === data.editDue ? "" : data.editDue;
+      render();
+      if (taskEditor) $("panel").querySelector(`[data-id="${taskEditor}"][data-form="deadline"] input`)?.focus();
+    }
+    if (data.clearDue) {
+      Object.assign(itemById(data.clearDue), { due: "", time: "" });
+      taskEditor = "";
+      render();
+    }
+    if (data.expand) {
+      const task = itemById(data.expand);
+      task.open = !task.open;
+      render();
+      $("panel").querySelector(`[data-expand="${data.expand}"]`)?.focus();
+    }
+    if (Object.hasOwn(data, "tagFilter")) { tagFilter = data.tagFilter; render(); }
+    if (data.note) { activeNote = activeNote === data.note ? "" : data.note; render(); }
+    if (data.removeTag) {
+      const note = notes.find((item) => item.id === data.noteId);
+      note.tags = note.tags.filter((tag) => tag !== data.removeTag);
+      if (!allTags().includes(tagFilter)) tagFilter = "";
+      render();
+    }
+    if (data.link) { linked[data.link] = !linked[data.link]; render(); }
+    if (data.deleteSource) { sources = sources.filter((item) => item.id !== data.deleteSource); render(); }
+  });
+  document.addEventListener("change", (event) => {
+    const input = event.target;
+    const data = input.dataset;
+    if (Object.hasOwn(data, "slot") && draft) {
+      const index = Number(data.slot);
+      const other = input.value ? draft.indexOf(input.value) : -1;
+      if (other >= 0) draft[other] = draft[index];
+      draft[index] = input.value;
+      render();
+      $("panel").querySelector(`[data-slot="${index}"]`)?.focus({ preventScroll: true });
+    }
+    if (data.quick === "wifi") mockWifi = input.checked;
+    if (data.quick === "bluetooth") mockBluetooth = input.checked;
+    if (input.id === "mini-note") {
+      chosenNote = input.value;
+      renderIsland();
+      $("mini-note").focus();
+    }
+    if (data.task) { changeTask(data.task, input.checked); render(); }
+    if (data.source) { sources.find((item) => item.id === data.source).enabled = input.checked; render(); }
+    if (Object.hasOwn(data, "aiOption")) aiOptions[data.aiOption] = input.checked;
+    if (input.id === "snap-switch") snap = input.checked;
+    if (input.id === "auto-check") checkAuto = input.checked;
+    if (input.id === "agent-preview") {
+      agentPreview = input.value;
+      renderIsland();
+    }
+    if (input.id === "platform") {
+      platform = input.value;
+      song = 0;
+      elapsed = 0;
+      render();
+      $("platform").focus();
+    }
+  });
+  document.addEventListener("input", (event) => {
+    if (event.target.id === "seek") {
+      elapsed = Number(event.target.value);
+      $("elapsed").textContent = trackTime(elapsed);
+    }
+    if (event.target.id === "mini-brightness") mockBrightness = Number(event.target.value);
+    if (event.target.id === "mini-color") {
+      chosenColor = event.target.value;
+      $("mini-color-code").textContent = chosenColor.toUpperCase();
+    }
+  });
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    const { form: action, id } = form.dataset;
+    if (!action) return;
+    event.preventDefault();
+    const fields = new FormData(form);
+    const value = (key) => String(fields.get(key) ?? "").trim();
+    if (["task", "subtask"].includes(action)) {
+      if (!value("text")) return;
+      const item = { id: uid(), text: value("text"), done: false };
+      if (action === "task") tasks.unshift({ ...item, children: [] });
+      else {
+        const parent = itemById(id);
+        parent.children.push(item);
+        parent.done = false;
+      }
+    }
+    if (action === "deadline") {
+      Object.assign(itemById(id), { due: value("date"), time: value("date") ? value("time") : "" });
+      taskEditor = "";
+    }
+    if (action === "tag") {
+      const note = notes.find((item) => item.id === id);
+      const raw = value("tag").replace(/^#+/, "").trim().replace(/\s+/g, " ");
+      if (!raw || note.tags.some((tag) => tag.toLowerCase() === raw.toLowerCase())) return;
+      note.tags.push(allTags().find((tag) => tag.toLowerCase() === raw.toLowerCase()) ?? raw);
+    }
+    if (action === "calendar") {
+      try {
+        const url = new URL(value("url"));
+        if (!["https:", "http:", "webcal:"].includes(url.protocol) || !url.hostname || !value("name")) throw new Error();
+      } catch {
+        status("請輸入行事曆名稱與有效的 ICS 連結");
+        return;
+      }
+      sources.push({ id: uid(), name: value("name"), enabled: true });
+      status("已加入示範來源");
+    }
+    render();
+    $("panel").querySelector(`[data-form="${action}"]${id ? `[data-id="${id}"]` : ""} input`)?.focus();
+  });
+  $("desk").addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || !event.target.closest("h3")) return;
+    const paper = event.target.closest(".paper");
+    snapDrag = { paper, x: event.clientX - paper.offsetLeft, y: event.clientY - paper.offsetTop };
+    paper.classList.add("dragging");
+    paper.style.zIndex = String(Date.now() % 1000000 + 1);
+    paper.setPointerCapture(event.pointerId);
+  });
+  $("desk").addEventListener("pointermove", (event) => {
+    if (!snapDrag) return;
+    const { paper } = snapDrag;
+    const maxX = $("desk").clientWidth - paper.offsetWidth;
+    const maxY = $("desk").clientHeight - paper.offsetHeight;
+    let x = clamp(event.clientX - snapDrag.x, maxX);
+    let y = clamp(event.clientY - snapDrag.y, maxY);
+    paper.classList.remove("snapped");
+    if (snap && !event.altKey) {
+      const horizontal = [0, maxX];
+      const vertical = [0, maxY];
+      for (const other of $("desk").querySelectorAll(".paper")) {
+        if (other === paper) continue;
+        const left = other.offsetLeft;
+        const top = other.offsetTop;
+        if (y + paper.offsetHeight >= top - 12 && y <= top + other.offsetHeight + 12) {
+          horizontal.push(left, left - paper.offsetWidth - 8, left + other.offsetWidth + 8);
+        }
+        if (x + paper.offsetWidth >= left - 12 && x <= left + other.offsetWidth + 12) {
+          vertical.push(top, top - paper.offsetHeight - 8, top + other.offsetHeight + 8);
+        }
+      }
+      const newX = nearest(x, horizontal.filter((n) => n >= 0 && n <= maxX));
+      const newY = nearest(y, vertical.filter((n) => n >= 0 && n <= maxY));
+      paper.classList.toggle("snapped", newX !== x || newY !== y);
+      x = newX;
+      y = newY;
+    }
+    placePaper(paper, x, y);
+  });
+  function endSnap() {
+    if (!snapDrag) return;
+    const { paper } = snapDrag;
+    const note = notes.find((item) => item.id === paper.dataset.paper);
+    note.x = paper.offsetLeft;
+    note.y = paper.offsetTop;
+    paper.classList.remove("dragging", "snapped");
+    snapDrag = null;
+  }
+  $("desk").addEventListener("pointerup", endSnap);
+  $("desk").addEventListener("pointercancel", endSnap);
+  window.addEventListener("resize", () => { if (page === "notes" && !snapDrag) renderDesk(); });
+  setInterval(() => {
+    if (focusRunning) {
+      focusSeconds -= 1;
+      if ($("mini-timer")) $("mini-timer").textContent = trackTime(focusSeconds);
+      if (focusSeconds === 0) {
+        focusRunning = false;
+        renderIsland();
+        status("專注時間結束");
+      }
+    }
+    if (!playing) return;
+    elapsed = (elapsed + 1) % 215;
+    if ($("elapsed")) $("elapsed").textContent = trackTime(elapsed);
+    if ($("seek") && document.activeElement !== $("seek")) $("seek").value = elapsed;
+  }, 1000);
+  render();
+</script>
+</body>
+</html>

@@ -6,5 +6,6 @@ contextBridge.exposeInMainWorld("picker", {
   i18n: () => ipcRenderer.sendSync("i18n:get"),
   image: () => ipcRenderer.invoke("picker:image"), // a PNG data URL of this screen, frozen when picking began
   pick: (x, y) => ipcRenderer.send("picker:pick", x, y), // where was clicked, in this window
+  shown: () => ipcRenderer.send("picker:shown"), // the capture is painted: the window may appear
   cancel: () => ipcRenderer.send("picker:cancel"),
 });

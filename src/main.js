@@ -1,4 +1,4 @@
-const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, shell, clipboard, dialog, powerMonitor, powerSaveBlocker, desktopCapturer } = require("electron");
+const { app, BrowserWindow, globalShortcut, ipcMain, screen, Tray, Menu, nativeImage, shell, clipboard, dialog, powerMonitor, powerSaveBlocker, desktopCapturer, safeStorage } = require("electron");
 const { spawn, spawnSync, execFile } = require("child_process");
 const { StringDecoder } = require("string_decoder");
 const fs = require("fs");
@@ -8,11 +8,17 @@ const spotify = require("./spotify-web");
 const { knownFolderPath } = require("./known-folders");
 const notifications = require("./notifications");
 const calendar = require("./calendar");
+const calendarSources = require("./calendar-sources");
+const homeLayout = require("./home-layout");
 const icons = require("./icons");
 const bridge = require("./claude-bridge");
 const lyrics = require("./lyrics");
 const weather = require("./weather");
 const usage = require("./usage");
+const codexActivity = require("./codex-activity");
+const geminiQuota = require("./gemini-quota");
+const copilotUsage = require("./copilot-usage");
+const geminiActivity = require("./gemini-activity");
 const pomodoro = require("./pomodoro");
 const focusLog = require("./focus-log");
 const { clipHistory } = require("./clip-history");
@@ -30,12 +36,13 @@ const screenshots = require("./screenshots");
 const devices = require("./devices");
 const btConnect = require("./bt-connect");
 const agentUpdates = require("./agent-updates");
+const appUpdates = require("./app-updates");
 const limitAlerts = require("./limit-alerts");
 const volumeHud = require("./volume-hud");
 const { readShelf } = require("./shelf-file");
 const fileActions = require("./file-actions");
 const { helperLifecycle } = require("./helper-lifecycle");
-const { audioTarget } = require("./audio-target");
+const { audioTarget, mediaSourceName, mediaCommand, validMediaSource, mediaSources } = require("./audio-target");
 const { needsWelcome, finishWelcome } = require("./welcome");
 const { loadLinks, saveLinks } = require("./links");
 const phoneDrop = require("./phone-drop");
@@ -66,7 +73,7 @@ if (!app.requestSingleInstanceLock()) app.exit(0);
 app.on("second-instance", () => (welcomePending ? openWelcome() : openSettings()));
 
 // ---- settings (userData/config.json) ----
-const { checkConfig, clock } = require("./config-check");
+const { checkConfig, clock, USAGE_VISIBILITY_DEFAULTS } = require("./config-check");
 const devTools = require("./dev-tools");
 const githubNotify = require("./github-notify");
 const ghActivity = require("./gh-activity");
@@ -74,7 +81,7 @@ const mixer = require("./mixer");
 const recording = require("./recording");
 const studio = require("./theme-studio");
 const configPath = () => path.join(app.getPath("userData"), "config.json");
-const DEFAULTS = { language: i18n.DEFAULT_LANG, spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true, codexAlerts: true, claudeAlerts: true, codexServerUsage: true };
+const DEFAULTS = { ...USAGE_VISIBILITY_DEFAULTS, geminiUsageProfile: "", mediaSource: "", language: i18n.DEFAULT_LANG, spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true, codexAlerts: true, claudeAlerts: true, codexServerUsage: true, stickySnap: true, autoCheckUpdates: true, dismissedUpdateVersion: "" };
 let config = { ...DEFAULTS };
 // only a missing file is created; one that can't be read or parsed (a hand edit in
 // progress, a half-written save) is left alone and the current settings stay in use.
@@ -99,9 +106,9 @@ function loadConfig() {
   } catch (e) { console.warn("config: invalid JSON, keeping current settings and the file:", e.message); }
 }
 // written to a temp file first, so a crash mid-save never leaves half a file
-function saveConfig() {
+function saveConfig(value = config) {
   const tmp = configPath() + ".tmp";
-  fs.writeFileSync(tmp, JSON.stringify(config, null, 2));
+  fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
   fs.renameSync(tmp, configPath());
 }
 // a helper line or timer can land after the window is gone during quit; sending then would throw
@@ -190,7 +197,7 @@ function updateLyrics() {
   const d = lastMedia;
   lyricsNow.update(d?.active && config.lyrics && d.title && d.duration > 30 ? d : null);
 }
-let lastMediaLine = "", capturing = null;
+let lastMediaLine = "", capturing = null, musicSources = [], musicSourcesKey = "";
 // the wave follows the player on show
 function captureFor(source) {
   const name = audioTarget(source);
@@ -203,26 +210,39 @@ function onMediaLine(l) {
   if (l === lastMediaLine && !l.includes('"playing":true')) return;
   lastMediaLine = l;
   let d; try { d = JSON.parse(l); } catch { return; }
+  const sources = mediaSources(d.sources), sourcesKey = JSON.stringify(sources);
+  if (musicSourcesKey !== sourcesKey) {
+    musicSources = sources;
+    musicSourcesKey = sourcesKey;
+    if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("mediaSources", sources);
+  }
+  if (!d.active && iconFor) { iconFor = null; send("spotifyIcon", null); }
   // logo of whichever player is shown (Spotify, a browser, VLC...)
   if (d.active && d.source && d.source !== iconFor) {
     const src = iconFor = d.source;
+    send("spotifyIcon", null);
     (/spotify/i.test(src) ? icons.forSpotify() : icons.forNotification(src))
-      .then(icon => send("spotifyIcon", icon || null));
+      .then(icon => { if (src === iconFor) send("spotifyIcon", icon || null); });
   }
+  d.sourceName = d.active ? (sources.find(source => source.id === d.source)?.name || mediaSourceName(d.source)) : "";
   send("media", d);
   lastMedia = d;
   captureFor(d.active ? d.source : "");
-  const key = d.active ? `${d.title}|${d.artist}` : "";
+  const key = d.active ? `${d.source}|${d.title}|${d.artist}` : "";
   if (key !== lastTitle) { lastTitle = key; refreshSpotifyExtras(); }
   updateLyrics();
 }
 // a media command that fails to launch is logged, not an uncaught crash
 const media = (...args) => spawn("powershell.exe", [...MEDIA, ...args], { windowsHide: true }).on("error", e => console.warn("media", e.message));
-ipcMain.on("control", (_, cmd) => {
-  if (["toggle", "next", "prev"].includes(cmd)) media(cmd);
+ipcMain.on("control", (_, cmd, source) => {
+  if (lastMedia?.preferred !== config.mediaSource) return;
+  const args = cmd === "seek" ? null : mediaCommand(lastMedia, cmd, source);
+  if (args) media(...args);
 });
-ipcMain.on("seek", (_, sec) => {
-  if (Number.isFinite(sec)) media("seek", String(Math.max(0, sec)));
+ipcMain.on("seek", (_, sec, source) => {
+  if (lastMedia?.preferred !== config.mediaSource) return;
+  const args = mediaCommand(lastMedia, "seek", source, sec);
+  if (args) media(...args);
 });
 
 // ---- mic / camera / screen capture in use + fullscreen apps ----
@@ -245,7 +265,7 @@ function onVolumeHudLine(line) {
 }
 // ---- media, system and the shown player's audio share one PowerShell (helpers.ps1) ----
 function startHelpers() {
-  const helpers = spawn("powershell.exe", [...PS, path.join(__dirname, "helpers.ps1"), "-ParentPid", String(process.pid)], { windowsHide: true });
+  const helpers = spawn("powershell.exe", [...PS, path.join(__dirname, "helpers.ps1"), "-ParentPid", String(process.pid), "-ConfigPath", configPath()], { windowsHide: true });
   helpers.stdin.on("error", e => console.warn("helpers", e.message)); // a write as it stops
   lastMediaLine = ""; capturing = null; // the page gets the current state from the new helper's first line
   let latest = null, sent = null;
@@ -274,20 +294,24 @@ function applyVisibility() {
   else if (!hide && !win.isVisible()) win.showInactive();
 }
 
-ipcMain.on("volume",(_, delta) => {
+ipcMain.on("volume", (_, delta) => {
+  if (lastMedia?.preferred !== config.mediaSource || !/spotify/i.test(lastMedia?.source || "")) return;
   if (Number.isFinite(delta)) helpers.current()?.stdin.write(`vol ${delta}\n`);
 });
 
 // ---- Spotify Web API: like + up next ----
 async function refreshSpotifyExtras() {
-  if (!spotify.connected()) return send("spotifyExtras", { connected: false });
+  if (!spotify.connected() || !/spotify/i.test(lastMedia?.source || "")) return send("spotifyExtras", { connected: false });
+  const requested = lastTitle;
   try {
     const extras = await spotify.extras();
-    if (extras) send("spotifyExtras", { connected: true, ...extras });
+    if (extras && requested === lastTitle) send("spotifyExtras", { connected: true, ...extras });
   }
   catch (e) { console.warn("spotify web", e.message); }
 }
 ipcMain.on("like", async () => {
+  if (lastMedia?.preferred !== config.mediaSource) return;
+  if (!/spotify/i.test(lastMedia?.source || "")) return;
   // Web API needs a Premium developer account; without it, use Spotify's own shortcut
   if (!spotify.connected()) return media("like");
   try { await spotify.toggleLike(); refreshSpotifyExtras(); } catch (e) { console.warn("like", e.message); }
@@ -514,21 +538,70 @@ async function claudePlan() {
   planCache.v = fresh || lastGoodPlan();
   return planCache.v;
 }
+let copilot;
+let geminiExtension = { profile: "", status: "idle" }, geminiExtensionRun;
+const geminiExtensionView = () => ({ profile: geminiExtension.profile, status: geminiExtension.status, at: geminiExtension.snapshot?.at });
+function publishGeminiExtension() {
+  send("aiUsageChanged");
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("geminiExtensionUsage", geminiExtensionView());
+}
+async function refreshGeminiExtension() {
+  const profile = config.geminiUsageProfile;
+  if (!profile || geminiExtensionRun?.profile === profile) return;
+  const run = geminiExtensionRun = { profile };
+  try {
+    const result = await geminiQuota.readExtension(profile).catch(() => ({ status: "unavailable" }));
+    if (geminiExtensionRun !== run || config.geminiUsageProfile !== profile) return;
+    const snapshot = result.snapshot ?? (result.status === "unavailable" ? geminiExtension.snapshot : undefined);
+    const next = { profile, status: result.status, snapshot };
+    if (JSON.stringify(geminiExtension) !== JSON.stringify(next)) {
+      geminiExtension = next;
+      publishGeminiExtension();
+    }
+  } finally { if (geminiExtensionRun === run) geminiExtensionRun = null; }
+}
+function geminiUsageSnapshot() {
+  const extension = geminiExtension.profile === config.geminiUsageProfile ? geminiExtension.snapshot : null;
+  return extension ?? config.geminiUsage;
+}
 ipcMain.handle("aiLimits", async () => {
-  const [claude, codex, claudePlanNow] = await Promise.all([claudeUsage().catch(() => null), codexLimits().catch(() => null), claudePlan()]);
-  return { claude, codex, claudePlan: claudePlanNow, claudePlanState: planCache.state, claudePlanRetryAt: planCache.state === "limited" ? planCache.at + planCache.wait : null,
+  const { showClaudeUsage, showCodexUsage } = config;
+  const [claude, codex, claudePlanNow] = await Promise.all([
+    showClaudeUsage ? claudeUsage().catch(() => null) : null,
+    showCodexUsage ? codexLimits().catch(() => null) : null,
+    showClaudeUsage ? claudePlan() : null,
+  ]);
+  return { claude: config.showClaudeUsage ? claude : null, codex: config.showCodexUsage ? codex : null,
+    gemini: config.showGeminiUsage ? geminiUsageSnapshot() : null, copilot: config.showCopilotUsage ? copilot?.view() : null,
+    claudePlan: config.showClaudeUsage ? claudePlanNow : null, claudePlanState: planCache.state, claudePlanRetryAt: planCache.state === "limited" ? planCache.at + planCache.wait : null,
     codexServerState: config.codexServerUsage ? cxServer.state : "off", codexServerRetryAt: cxServer.state === "limited" ? cxServer.at + cxServer.wait : null };
 });
-// Codex sessions come straight from its hooks (claude-bridge.js)
-function codexSessions() {
-  const out = [];
+const recentCodexRollouts = codexActivity.create(path.join(os.homedir(), ".codex", "sessions"));
+const recentGeminiSessions = geminiActivity.create(path.join(os.homedir(), ".gemini", "tmp"));
+async function geminiSessions() {
+  if (config.geminiActivity === false) return [];
+  return (await recentGeminiSessions()).map(s => ({
+    id: s.id, agent: "gemini", project: s.project, status: s.status, time: s.time,
+    actions: [{ action: s.status === "working" ? tr("{who} is working", { who: "Gemini CLI" }) : tr("Done"), time: s.time }],
+  }));
+}
+async function codexSessions() {
+  const sessions = new Map();
   for (const [id, s] of bridge.codex) {
     if (Date.now() - s.at > 30 * 60 * 1000) { bridge.codex.delete(id); continue; }
     const actions = s.actions.map(a => ({ action: a.text ? a.text.replace(/\s+/g, " ").slice(0, 120) : describe({ name: a.tool, input: a.toolInput || {} }), time: a.time }));
     if (!actions.length) actions.push({ action: tr("Started"), time: s.at });
-    out.push({ id, agent: "codex", project: s.cwd ? path.basename(s.cwd) : "Codex", cwd: s.cwd, status: s.status, actions, time: s.at });
+    sessions.set(id, { id, agent: "codex", project: s.cwd ? path.basename(s.cwd) : "Codex", cwd: s.cwd, status: s.status, actions, time: s.at });
   }
-  return out;
+  if (bridge.codexInstalled()) {
+    for (const s of await recentCodexRollouts()) {
+      const hook = bridge.status.get(s.id);
+      if ((sessions.has(s.id) || hook?.status === "ended") && !codexActivity.shouldUseRollout(s, hook)) continue;
+      const action = s.status === "working" ? tr("{who} is working", { who: "Codex" }) : tr("Done");
+      sessions.set(s.id, { id: s.id, agent: "codex", project: s.cwd ? path.basename(s.cwd) : "Codex", cwd: s.cwd, status: s.status, actions: [{ action, time: s.changedAt }], time: s.time });
+    }
+  }
+  return [...sessions.values()];
 }
 let lastClaude = "", knownCwds = new Set();
 // one refresh at a time: calls during a run (hook bursts, the 2 s poll) fold into a single rerun
@@ -541,8 +614,12 @@ function readClaude({ force = false, full = false } = {}) {
   claudeRun = (async () => {
     const recent = (await recentTranscripts(full)).slice(0, 12);
     for (const p of sessionCache.keys()) if (!recent.some(t => t.p === p)) sessionCache.delete(p);
-    const claude = await Promise.all(recent.map(async t => readSession(t, await transcriptEntries(t))));
-    const sessions = bridge.pickSessions([...claude, ...codexSessions()].filter(Boolean));
+    const [claude, codex, gemini] = await Promise.all([
+      Promise.all(recent.map(async t => readSession(t, await transcriptEntries(t)))),
+      codexSessions(),
+      geminiSessions(),
+    ]);
+    const sessions = bridge.pickSessions([...claude, ...codex, ...gemini].filter(Boolean));
     const key = JSON.stringify(sessions);
     knownCwds = new Set(sessions.map(s => s.cwd).filter(Boolean));
     if (force || key !== lastClaude) { lastClaude = key; send("claude", sessions); }
@@ -680,7 +757,10 @@ const saveResult = (what, fn) => { try { return { ok: true, value: fn() }; } cat
 // zh-TW fork: sticky notes (any number; each can be pinned to the desktop) and a to-do list, both local only
 // zh-TW fork: "Pick from screen" (Electron has no EyeDropper): full-screen windows over a still capture of each screen
 require("./screen-picker").register({ BrowserWindow, screen, ipcMain, desktopCapturer, windowGuard });
-const notes = stickyWindows.register({ app, BrowserWindow, screen, ipcMain, tr, send: (...a) => send(...a), saveResult });
+const notes = stickyWindows.register({
+  app, BrowserWindow, screen, ipcMain, tr, send: (...a) => send(...a), saveResult,
+  snapEnabled: () => config.stickySnap !== false,
+});
 ipcMain.handle("todosGet", () => loadTodos(app.getPath("userData")));
 ipcMain.handle("todosSave", (_, list) => saveResult("todos", () => saveTodos(app.getPath("userData"), list)));
 // Clipboard Actions: offer and run transforms on the full text of an item (the view is cut to 160 chars)
@@ -990,6 +1070,7 @@ ipcMain.on("openLink", (_, url) => { try { if (/^https?:$/.test(new URL(url).pro
 ipcMain.on("timerStart", (_, min) => { if (min === "pomodoro") startPomodoro(); else if (Number.isFinite(min) && min >= 0 && min <= 600) setTimer(min); });
 ipcMain.on("stopwatchToggle", () => toggleStopwatch());
 ipcMain.on("openSettings", () => openSettings());
+ipcMain.on("openUpdateSettings", event => { if (event.sender === win?.webContents) openSettings("info"); });
 
 // ---- system tool: CPU (since the last call), memory, disk and uptime ----
 let lastCpu = os.cpus();
@@ -1013,19 +1094,48 @@ const EMPTY_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAA
 // ---- settings window ----
 let settingsWin = null;
 const APP_ICON = path.join(__dirname, "..", "assets", "logo-apple", "icon.ico");
-function openSettings() {
-  if (settingsWin && !settingsWin.isDestroyed()) return settingsWin.focus();
+function openSettings(section) {
+  const showUpdates = () => settingsWin?.webContents.send("settings:showUpdates");
+  if (settingsWin && !settingsWin.isDestroyed()) {
+    settingsWin.focus();
+    if (section === "info") {
+      if (settingsWin.webContents.isLoadingMainFrame()) settingsWin.webContents.once("did-finish-load", showUpdates);
+      else showUpdates();
+    }
+    return;
+  }
   settingsWin = new BrowserWindow({
     width: 780, height: 620, title: tr("Islet settings"), icon: APP_ICON, backgroundColor: "#0b0b0c", autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, "..", "settings", "preload.js") },
   });
   const settingsPage = path.join(__dirname, "..", "settings", "settings.html");
   windowGuard.guard(settingsWin, settingsPage);
+  if (section === "info") settingsWin.webContents.once("did-finish-load", showUpdates);
   settingsWin.loadFile(settingsPage);
 }
-let calendarState = null;
-function publishCalendar(ev) { calendarState = ev; send("calendar", ev); if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("calendarStatus", ev); }
-const settingsView = () => ({ ...config, version: app.getVersion(), calendarState, hooks: bridge.installed(), login: login(), petName: loadPet(config.customPet)?.name || "" });
+let calendarState = { event: null, statuses: [] };
+function startCalendar() {
+  calendar.pollSources(calendarSources.fromConfig(config), state => {
+    calendarState = state;
+    send("calendar", state.event);
+    if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("calendarStatus", state);
+  });
+}
+const currentHomeLayout = () => config.homeLayout ?? homeLayout.defaults;
+const settingsView = () => ({
+  ...config, calendarSources: calendarSources.fromConfig(config), geminiActivity: config.geminiActivity !== false,
+  geminiExtensionUsage: geminiExtensionView(), mediaSources: musicSources,
+  selectedMediaSourceName: mediaSourceName(config.mediaSource),
+  version: app.getVersion(), calendarState, hooks: bridge.installed(), login: login(),
+  petName: loadPet(config.customPet)?.name || "", updateState: updates?.view(), copilotUsage: copilot?.view(),
+});
+function sendCopilotUsage() {
+  send("aiUsageChanged");
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("copilotUsageChanged", copilot.view());
+}
+async function refreshCopilotUsage() {
+  if (await copilot.refresh()) sendCopilotUsage();
+}
 // custom pet: pick a Codex Pets pack (.zip or pet.json) the user downloaded; it is checked and copied into userData/pets
 ipcMain.handle("settings:pickPet", async () => {
   const r = await dialog.showOpenDialog(settingsWin, { title: tr("Choose a pet"), properties: ["openFile"], filters: [{ name: tr("Pet (zip or pet.json)"), extensions: ["zip", "json"] }] });
@@ -1042,7 +1152,62 @@ ipcMain.handle("settings:useBuiltinPet", (_, id) => {
   return settingsView();
 });
 ipcMain.handle("settings:clearPet", () => { config = { ...config, customPet: "" }; saveConfig(); sendTheme(); return settingsView(); });
-ipcMain.handle("settings:load", () => settingsView());
+ipcMain.handle("settings:load", async () => {
+  const geminiProfiles = await geminiQuota.extensionProfiles();
+  return { ...settingsView(), geminiProfiles };
+});
+ipcMain.handle("settings:copilotTokenPage", event => {
+  if (event.sender === settingsWin?.webContents) return shell.openExternal(copilotUsage.TOKEN_PAGE);
+});
+ipcMain.handle("settings:copilotUsage", async (event, action, token) => {
+  if (event.sender !== settingsWin?.webContents || !copilot) return null;
+  let result;
+  switch (action) {
+    case "connect": result = await copilot.connect(token); break;
+    case "refresh": result = await copilot.refresh(true); break;
+    case "disconnect": result = copilot.disconnect(); break;
+    default: return null;
+  }
+  if (result && !result.error) sendCopilotUsage();
+  return result ?? copilot.view();
+});
+ipcMain.handle("settings:openGeminiUsage", event => {
+  if (event.sender === settingsWin?.webContents) return shell.openExternal(geminiQuota.URL);
+});
+ipcMain.handle("settings:openGeminiExtension", event => {
+  if (event.sender === settingsWin?.webContents) return shell.openExternal(geminiQuota.EXTENSION_URL);
+});
+ipcMain.handle("settings:importGeminiUsage", (event, text) => {
+  if (event.sender !== settingsWin?.webContents) return null;
+  const data = text === null ? null : geminiQuota.parse(text);
+  if (text !== null && !data) return null;
+  const next = { ...config };
+  if (data) next.geminiUsage = data;
+  else delete next.geminiUsage;
+  saveConfig(next);
+  config = next;
+  send("aiUsageChanged");
+  return { at: data?.at ?? null };
+});
+ipcMain.handle("settings:saveCalendarSources", (_, value) => {
+  const list = calendarSources.sourceList(value);
+  if (!list) throw new Error(tr("Enter a name and a different valid calendar link for each source."));
+  const next = { ...config, calendarSources: list };
+  delete next.calendarIcsUrl;
+  saveConfig(next);
+  config = next;
+  applyServices();
+  return { sources: list, state: calendarState };
+});
+ipcMain.handle("homeLayout:save", (event, value) => {
+  if (event.sender !== win?.webContents) throw new Error(tr("Invalid home layout."));
+  if (!homeLayout.valid(value)) throw new Error(tr("Invalid home layout."));
+  const next = { ...config, homeLayout: value };
+  saveConfig(next);
+  config = next;
+  send("homeLayout", value);
+  return value;
+});
 // Theme Studio presets (#222): the current look as a code, or a pasted code applied
 ipcMain.handle("settings:themeCode", () => studio.encode(config));
 ipcMain.handle("settings:themeApply", (_, code) => {
@@ -1059,6 +1224,9 @@ function saveSettings(v) {
   const time = x => (clock(x) ? x : "");
   const next = {
     ...config,
+    ...Object.fromEntries(Object.keys(USAGE_VISIBILITY_DEFAULTS).filter(key => typeof v[key] === "boolean").map(key => [key, v[key]])),
+    geminiActivity: v.geminiActivity !== false,
+    geminiUsageProfile: v.geminiUsageProfile === "" || geminiQuota.chromeProfile(v.geminiUsageProfile) ? v.geminiUsageProfile : config.geminiUsageProfile,
     size: ["compact", "normal", "large"].includes(v.size) ? v.size : "normal",
     accent: /^#[0-9a-f]{6}$/i.test(v.accent) ? v.accent : "album",
     idleHide: !!v.idleHide, hideInFullscreen: !!v.hideInFullscreen,
@@ -1067,10 +1235,12 @@ function saveSettings(v) {
     notifications: !!v.notifications, githubNotify: v.githubNotify !== false, githubLive: v.githubLive !== false, hideWindowsBanners: !!v.hideWindowsBanners, dnd: !!v.dnd, dndFrom: time(v.dndFrom), dndTo: time(v.dndTo),
     permissionWaitSeconds: Math.min(24, Math.max(0, Math.round(Number(v.permissionWaitSeconds) || 0))),
     lyrics: !!v.lyrics, spotifyClientId: str(v.spotifyClientId, 100),
+    mediaSource: validMediaSource(v.mediaSource) ? v.mediaSource : config.mediaSource,
     weatherCity: str(v.weatherCity, 100), weatherUnit: v.weatherUnit === "F" ? "F" : "C",
-    calendarIcsUrl: /^(https?|webcal):\/\//i.test(str(v.calendarIcsUrl)) ? str(v.calendarIcsUrl).replace(/^webcal:/i, "https:") : "",
     downloadsFolder: str(v.downloadsFolder, 500), clipboardHistory: !!v.clipboardHistory, volumeHud: !!v.volumeHud, focusDnd: !!v.focusDnd, universalSearch: !!v.universalSearch,
     screenshotShelf: !!v.screenshotShelf, agentUpdates: !!v.agentUpdates, codexAlerts: v.codexAlerts !== false, claudeAlerts: v.claudeAlerts !== false, codexServerUsage: v.codexServerUsage !== false,
+    stickySnap: v.stickySnap !== false,
+    autoCheckUpdates: v.autoCheckUpdates !== false,
     language: v.language === undefined ? config.language : i18n.normalize(v.language),
   };
   config = next;
@@ -1130,6 +1300,7 @@ function wallpaperThumb() {
 function sendTheme() {
   if (win && !win.isDestroyed()) win.webContents.setZoomFactor(scale());
   send("theme", { wallpaper: config.accent === "album" ? wallpaperThumb() : "", accent: /^#[0-9a-f]{6}$/i.test(config.accent) ? config.accent : "album", idleHide: !!config.idleHide, pet: config.pet !== false, powerAnim: config.powerAnim !== false, powerAnimStyle: config.powerAnimStyle === "subtle" ? "subtle" : "cinematic", name: displayName(), petPack: loadPet(config.customPet), studio: studio.forNotch(config) });
+  send("homeLayout", currentHomeLayout());
 }
 // the name the pet and the dashboard greet you by: the one from settings, else the Windows account name
 function displayName() {
@@ -1191,14 +1362,22 @@ function startGithubServices() {
 }
 let applied = null;
 function applyServices() {
-  const now = { ics: config.calendarIcsUrl, wx: [config.weatherCity, config.weatherUnit].join("|"), dl: config.downloadsFolder, shots: config.screenshotShelf, agents: config.agentUpdates, codexAlerts: config.codexAlerts, claudeAlerts: config.claudeAlerts, githubNotify: config.githubNotify, githubLive: config.githubLive, focusDnd: config.focusDnd };
+  const usageCards = Object.keys(USAGE_VISIBILITY_DEFAULTS).map(key => config[key]).join("|");
+  const now = { ics: JSON.stringify(calendarSources.fromConfig(config)), wx: [config.weatherCity, config.weatherUnit].join("|"), dl: config.downloadsFolder, shots: config.screenshotShelf, agents: config.agentUpdates, codexAlerts: config.codexAlerts, claudeAlerts: config.claudeAlerts, githubNotify: config.githubNotify, githubLive: config.githubLive, focusDnd: config.focusDnd, usageCards, geminiProfile: config.geminiUsageProfile };
+  if (now.geminiProfile !== geminiExtension.profile) {
+    geminiExtensionRun = null;
+    geminiExtension = { profile: now.geminiProfile, status: now.geminiProfile ? "waiting" : "idle" };
+    publishGeminiExtension();
+    refreshGeminiExtension();
+  }
   if (!applied) { applied = now; return; } // first run: started by did-finish-load / startDownloads()
   if (now.githubNotify !== applied.githubNotify || now.githubLive !== applied.githubLive) startGithubServices();
-  if (now.ics !== applied.ics) calendar.poll(config.calendarIcsUrl, publishCalendar);
+  if (now.ics !== applied.ics) startCalendar();
   if (now.wx !== applied.wx) startWeather();
   if (now.dl !== applied.dl) startDownloads();
   if (now.shots !== applied.shots) startScreenshots();
   if (now.agents !== applied.agents) startAgentUpdates();
+  if (now.usageCards !== applied.usageCards) send("aiUsageChanged");
   if (now.codexAlerts !== applied.codexAlerts || now.claudeAlerts !== applied.claudeAlerts) startLimitAlerts();
   // the Focus DND setting applies to the phase already running (#201); manual/scheduled DND is separate
   if (now.focusDnd !== applied.focusDnd) { focusDnd = pomodoro.wantsDnd(pomo, config.focusDnd && timerEnd > Date.now()); sendDnd(); }
@@ -1328,32 +1507,68 @@ function enableLoginOnFirstRun() {
   fs.writeFileSync(flag, "1");
 }
 
-// ---- updates: downloaded in the background from GitHub Releases, installed on quit or from the tray ----
-const UPDATE_EVERY = 6 * 60 * 60 * 1000;
-let updater = null, updateReady = "";
+// ---- updates from the public Islet-zh-TW GitHub release channel ----
+let updates = null;
+async function prepareUpdate() {
+  const windows = [win, settingsWin, ...notes.openWindows()].filter(w => w && !w.isDestroyed());
+  let timeout;
+  try {
+    const saved = await Promise.race([
+      Promise.all(windows.map(w => w.webContents.executeJavaScript("window.isletSaveBeforeUpdate?.()"))),
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error("ERR_UPDATE_SAVE_TIMEOUT")), 10000); }),
+    ]);
+    if (saved.some(ok => ok !== true) || !notes.savePositions()) throw new Error("ERR_UPDATE_SAVE_FAILED");
+  } finally { clearTimeout(timeout); }
+}
 function startUpdates() {
-  if (!app.isPackaged) return; // a source copy updates with git
-  updater = require("electron-updater").autoUpdater;
-  updater.logger = console;
-  updater.on("update-downloaded", info => { updateReady = info.version; buildMenu(); send("updateReady", info.version); });
-  updater.on("error", e => console.warn("update", e.message));
-  const check = () => updater.checkForUpdates().catch(e => console.warn("update", e.message));
-  check();
-  setInterval(check, UPDATE_EVERY);
+  const mode = !app.isPackaged ? "source" : process.env.PORTABLE_EXECUTABLE_FILE ? "portable" : "installed";
+  const updater = mode === "installed" ? require("electron-updater").autoUpdater : null;
+  let trayState = "";
+  updates = appUpdates.create({
+    mode, version: app.getVersion(), repo: "Cheng-Ching-Wu/Islet-zh-TW", updater,
+    preferences: () => ({ automatic: config.autoCheckUpdates !== false, dismissed: config.dismissedUpdateVersion }),
+    saveDismissed: version => {
+      const next = { ...config, dismissedUpdateVersion: version };
+      saveConfig(next);
+      config = next;
+    },
+    publish: state => {
+      if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("updateState", state);
+      const key = `${state.phase}:${state.release?.version || ""}:${state.dismissed}`;
+      if (key !== trayState) { trayState = key; buildMenu(); }
+    },
+    announce: version => send("updateAvailable", version),
+    prepare: prepareUpdate,
+    setQuitting: value => { app.isQuitting = value; },
+    openExternal: url => shell.openExternal(url),
+  });
+  updates.start();
+  buildMenu();
 }
-function installUpdate() {
-  if (!updateReady) return;
-  app.isQuitting = true;
-  updater.quitAndInstall(true, true);
-}
-ipcMain.on("installUpdate", installUpdate);
+ipcMain.handle("updates:action", (event, action) => {
+  if (event.sender !== settingsWin?.webContents || !updates) return null;
+  switch (action) {
+    case "check": return updates.check();
+    case "download": return updates.download();
+    case "install": return updates.install();
+    case "later": return updates.later();
+    case "release": return updates.open("release");
+    case "portable": return updates.open("portable");
+    default: return null;
+  }
+});
 
 // ---- tray ----
 function buildMenu() {
   const displays = screen.getAllDisplays();
   const current = targetDisplay().id;
+  const update = updates?.view();
+  const pending = update?.release && !update.dismissed && ["available", "ready"].includes(update.phase);
   tray.setContextMenu(Menu.buildFromTemplate([
-    ...(updateReady ? [{ label: tr("Restart to update to {version}", { version: updateReady }), click: installUpdate }, { type: "separator" }] : []),
+    ...(update?.mode && update.mode !== "source" ? [{
+      label: pending ? tr("Islet {version} update", { version: update.release.version }) : tr("Software update…"),
+      click: () => openSettings("info"),
+    }, { type: "separator" }] : []),
     { label: tr("Show / hide Islet  (Ctrl+Alt+N)"), click: () => send("toggle") },
     {
       label: timerEnd ? tr("Timer (running)") : tr("Timer"), submenu: [
@@ -1419,6 +1634,8 @@ function makeTray() {
 app.whenReady().then(() => {
   loadConfig();
   applyLanguage();
+  copilot = copilotUsage.create({ file: path.join(app.getPath("userData"), "copilot-usage.json"), storage: safeStorage });
+  refreshCopilotUsage();
   spotify.init(app.getPath("userData"), () => { refreshSpotifyExtras(); buildMenu(); send("spotifyReconnect", tr("Spotify needs reconnecting. Choose Connect Spotify account from the tray.")); });
   ipcMain.on("hover", (_, over) => { if (!shaped) win.setIgnoreMouseEvents(!over, { forward: true }); });
   welcomePending = needsWelcome(app.getPath("userData"));
@@ -1445,7 +1662,7 @@ app.whenReady().then(() => {
     if (!welcomePending && config.searchShortcutVersion !== 1) { send("searchDone", tr("Search now uses Ctrl+Alt+Space; Alt+Space stays with Windows.")); config.searchShortcutVersion = 1; saveConfig(); }
     send("devices", btDevices);
     send("stickies", notes.all());
-    calendar.poll(config.calendarIcsUrl, publishCalendar);
+    startCalendar();
     startWeather();
   });
   startDownloads();
@@ -1460,6 +1677,8 @@ app.whenReady().then(() => {
   startDevices();
   applyServices(); // remember what the services started with
   setInterval(readClaude, 2000);
+  setInterval(refreshCopilotUsage, 60_000);
+  setInterval(refreshGeminiExtension, 60_000);
   setInterval(refreshSpotifyExtras, 30000);
   setInterval(sendDnd, 30000); // schedule edges
   setInterval(() => pollClipboard().catch(e => console.warn("clipboard", e.message)), 1000);
@@ -1497,6 +1716,7 @@ app.whenReady().then(() => {
 app.on("window-all-closed", e => e.preventDefault());
 app.on("before-quit", () => { app.isQuitting = true; });
 app.on("will-quit", () => {
+  updates?.stop();
   phoneDrop.stop();
   btConnect.stop();
   globalShortcut.unregisterAll();

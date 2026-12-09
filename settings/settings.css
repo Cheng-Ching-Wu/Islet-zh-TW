@@ -1,5 +1,6 @@
 /* shadcn/ui look (zinc, dark): hairline borders, white primary, quiet muted text */
 :root {
+  color-scheme: dark;
   --bg: #09090b;
   --card: #0f0f11;
   --line: #27272a;
@@ -43,14 +44,15 @@ nav.jump svg { width: 14px; height: 14px; }
 svg.i { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 /* fields */
-input[type="text"], input[type="number"], input[type="time"], select {
+input[type="text"], input[type="password"], input[type="number"], input[type="time"], select {
   background: transparent; color: var(--text); border: 1px solid var(--input); border-radius: 8px;
   height: 32px; padding: 0 10px; font: inherit; min-width: 0; transition: border-color .15s, box-shadow .15s;
 }
 input::placeholder { color: #71717a; }
-select option { background: #18181b; }
+select :is(optgroup, option) { color: var(--text); background-color: #18181b; }
+select optgroup { color: var(--muted); }
 input[type="number"] { width: 72px; }
-input[type="text"]:focus, input[type="number"]:focus, input[type="time"]:focus, select:focus { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px #d4d4d826; }
+input[type="text"]:focus, input[type="password"]:focus, input[type="number"]:focus, input[type="time"]:focus, select:focus { outline: none; border-color: var(--ring); box-shadow: 0 0 0 3px #d4d4d826; }
 input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(.8); }
 /* switch: white track when on, like shadcn's */
 input[type="checkbox"] { appearance: none; width: 36px; height: 20px; border-radius: 10px; background: var(--input); position: relative; flex: none; cursor: pointer; transition: background .15s; }
@@ -71,6 +73,27 @@ h3.sub { font-size: 12px; font-weight: 600; color: var(--muted); text-transform:
 .themein { display: flex; gap: 6px; }
 .themein input { flex: 1; min-width: 0; font-family: "Cascadia Mono", Consolas, "Microsoft JhengHei UI", monospace; font-size: 11.5px; }
 .btns { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex: none; }
+.calendar-source { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px 8px; padding: 9px 0; }
+.calendar-source + .calendar-source { border-top: 1px solid var(--line); }
+.calendar-source .calendar-address, .calendar-source small { grid-column: 1 / -1; }
+#calendarStatus { color: var(--muted); font-size: 11.5px; }
+.update-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.update-top .version { margin: 0; }
+.update-box #updateStatus { font-size: 12px; color: var(--muted); }
+.update-box #updateStatus.error { color: #fca5a5; }
+#updateProgress:not([hidden]) { display: flex; align-items: center; gap: 8px; }
+#updateBar { flex: 1; height: 9px; accent-color: var(--primary); }
+#updatePercent { flex: none; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#updateNotes { font-size: 12px; }
+#updateNotes summary { cursor: pointer; }
+#updateNotesText { margin: 6px 0; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 160px; overflow-y: auto; }
+button:disabled { opacity: .5; cursor: default; }
+.gemini-usage textarea { width: 100%; resize: vertical; background: var(--bg); color: var(--text); border: 1px solid var(--input); border-radius: 8px; padding: 8px; font: inherit; }
+.gemini-help { color: var(--muted); font-size: 12px; }
+.gemini-usage-help summary { cursor: pointer; font-size: 12px; }
+.gemini-usage-help :is(p, button) { margin-top: 6px; }
+.usage-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+:is(.gemini-usage, .copilot-usage) output:empty { display: none; }
 .status { color: var(--muted); font-size: 12px; min-height: 18px; }
 .status:not(:empty) { position: fixed; right: 16px; bottom: 16px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: #18181b; color: var(--text); box-shadow: 0 8px 24px #0008; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } input[type="checkbox"], input[type="checkbox"]::after { transition: none; } }

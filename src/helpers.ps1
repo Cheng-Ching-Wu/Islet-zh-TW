@@ -4,13 +4,13 @@
 #   S <json> : system.ps1
 #   H <json> : volume-hud.ps1
 #   anything else comes from spotify-audio.cs, which also owns stdin (vol commands)
-param([int]$ParentPid = 0)
+param([int]$ParentPid = 0, [string]$ConfigPath = "")
 
 $ErrorActionPreference = "SilentlyContinue"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $jobs = @(
-  @{ Script = '& (Join-Path $root "media.ps1") watch | ForEach-Object { [Console]::Out.WriteLine("M $_") }' }
+  @{ Script = '& (Join-Path $root "media.ps1") -Mode watch -ConfigPath $configPath | ForEach-Object { [Console]::Out.WriteLine("M $_") }' }
   @{ Script = '& (Join-Path $root "system.ps1") | ForEach-Object { [Console]::Out.WriteLine("S $_") }' }
   @{ Script = '& (Join-Path $root "volume-hud.ps1") | ForEach-Object { [Console]::Out.WriteLine("H $_") }' }
   @{ Script = '& (Join-Path $root "spotify-audio.ps1")' }
@@ -20,6 +20,7 @@ function Start-Watcher($job) {
   $rs.ApartmentState = "MTA" # spotify-audio.cs and WinRT awaits both expect it
   $rs.Open()
   $rs.SessionStateProxy.SetVariable("root", $PSScriptRoot)
+  $rs.SessionStateProxy.SetVariable("configPath", $ConfigPath)
   $ps = [PowerShell]::Create()
   $ps.Runspace = $rs
   [void]$ps.AddScript($job.Script)

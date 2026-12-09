@@ -73,7 +73,7 @@
 
   <div class="full">
     <div class="claude" aria-live="polite">
-      <div class="who">
+      <div class="who home-title">
         <i class="dot" aria-hidden="true"></i>
         <button class="project" id="cProject" title="Open project folder">Claude</button>
         <div class="sessions" id="cSessions"></div>
@@ -108,16 +108,20 @@
       </section>
       <section class="panel" id="notesPanel" hidden aria-label="Sticky notes">
         <header><b>Sticky notes</b><button class="saveErr" id="notesErr" role="alert" title="Click to try again" hidden></button><button class="link" id="stickyNew">New note</button></header>
+        <input type="search" id="stickySearch" aria-label="Search notes or #tags" placeholder="Search notes or #tags" autocomplete="off">
+        <div id="stickyTagFilters" class="sticky-tag-filters" role="group" aria-label="Filter notes by tag" hidden></div>
         <!-- zh-TW fork: the notes are written on the desktop; this lists them and brings one forward -->
         <ul class="slist" id="stickyList" aria-label="Notes"></ul>
       </section>
       <section class="panel" id="todoPanel" hidden aria-label="To-do">
         <header><b>To-do</b><span class="dsub" id="todoCount"></span><span class="saveErr" id="todoErr" role="alert" hidden></span><button class="link" id="todoClearDone" hidden>Clear completed</button></header>
         <form class="ladd" id="todoAdd"><input id="todoText" type="text" maxlength="200" placeholder="Add a task and press Enter" autocomplete="off" spellcheck="false" aria-label="New task"><button class="link">Add</button></form>
+        <div class="dtabs" id="todoTabs" role="tablist"><button role="tab" data-tab="open" aria-selected="true" aria-controls="todoList"><span></span><small></small></button><button role="tab" data-tab="done" aria-selected="false" aria-controls="todoList"><span></span><small></small></button></div>
         <ul class="todos" id="todoList" aria-label="Tasks"></ul>
       </section>
       <section class="panel" id="phonePanel" hidden aria-label="Phone drop">
         <header><b>Phone drop</b><span class="dsub">Same Wi-Fi, no app needed</span></header>
+        <button class="link home-phone-start" id="homePhoneStart" type="button">Start phone drop</button>
         <div class="phone"><img id="phoneQr" alt="QR code for Phone drop" hidden><div><p id="phoneMsg">Starting…</p><code id="phoneUrl"></code><p class="dsub">Scan with your phone camera. Files you send land on the shelf and in Downloads\Islet drop, and shelf files can be taken back. Stops after 10 minutes.</p></div></div>
       </section>
       <section class="panel" id="linksPanel" hidden aria-label="Links">
@@ -147,10 +151,12 @@
         <div class="meters" id="sysMeters"></div>
       </section>
       <section class="panel" id="aiPanel" hidden aria-label="AI coding">
-        <header><b>AI coding</b><span class="dsub">Claude Code and Codex sessions</span></header>
-        <div class="limits" id="aiLimits"></div>
-        <ul class="ai" id="aiList"></ul>
-        <p class="empty" id="aiEmpty">No sessions yet. Start Claude Code or Codex and they show up here.</p>
+        <header><b>AI coding</b><span class="dsub">Agent sessions</span></header>
+        <div class="ai-scroll" id="aiScroll" tabindex="0" role="region" aria-label="Usage and agent sessions">
+          <div class="limits" id="aiLimits"></div>
+          <ul class="ai" id="aiList"></ul>
+          <p class="empty" id="aiEmpty">No recent Claude Code, Codex or Gemini CLI sessions.</p>
+        </div>
       </section>
       <section class="panel" id="devPanel" hidden aria-label="Dev tools">
         <header><b>Dev</b><span class="dsub" id="devSub">Git, ports, snippets and the clipboard</span></header>
@@ -199,11 +205,11 @@
         <img class="art big" alt="">
         <div class="ainfo"><b id="aTitle"></b><span id="aArtist"></span><em id="aLyric"></em><ol class="aqueue" id="aQueue" hidden></ol></div>
       </div>
-      <div class="row">
+      <div class="row home-title">
         <img class="art" id="artBtn" alt="Album art. Click to enlarge" title="Click to enlarge">
         <div class="meta">
           <div class="title" id="title">Nothing playing</div>
-          <div class="from"><img id="spIcon" class="appicon" alt="Spotify"><span class="artist" id="artist">Play music in Spotify or a browser to see it here</span></div>
+          <div class="from"><img id="spIcon" class="appicon" alt=""><span class="artist" id="artist">Play music in Spotify or a browser to see it here</span></div>
         </div>
         <button id="like" class="like" aria-label="Save to Liked Songs" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></button>
         <canvas id="wave" width="44" height="18"></canvas>
@@ -222,7 +228,7 @@
       </div>
     </div>
     <section class="stat" aria-label="Time and battery">
-      <time id="clock"></time>
+      <div class="home-title"><time id="clock"></time></div>
       <small id="date"></small>
       <div class="reccard" id="recCard" hidden>
         <span class="rech"><i aria-hidden="true"></i><b id="recTime"></b><small id="recWhat"></small></span>
@@ -236,6 +242,43 @@
       <small id="power"></small>
       <span class="priv" id="priv"></span>
     </section>
+    <section class="panel home-panel" id="homeSettings" hidden aria-label="Settings">
+      <header><b>Settings</b></header>
+      <button class="link" id="homeSettingsOpen" type="button">Open settings</button>
+    </section>
+    <div class="home-calendar" id="homeCalendar" hidden><button type="button" id="homeCalendarAction"></button></div>
+    <div class="home-gear-fallback" id="homeGearFallback" hidden></div>
+    <template id="homeGearTemplate">
+      <button class="home-gear" type="button" aria-controls="homeLayoutEditor" aria-expanded="false">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4l.6 2.5 2 .9 2.3-1.2 2 3.5-1.8 1.8v2.4l1.8 1.8-2 3.5-2.3-1.2-2 .9L14 21h-4l-.6-2.5-2-.9-2.3 1.2-2-3.5 1.8-1.8v-2.4L3 8.7l2-3.5 2.3 1.2 2-.9L10 3Z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+    </template>
+    <section class="home-layout-editor" id="homeLayoutEditor" aria-labelledby="homeLayoutTitle" hidden>
+      <header>
+        <h2 id="homeLayoutTitle">Expanded home layout</h2>
+        <p>Choosing a tool already in use swaps the columns.</p>
+      </header>
+      <div class="home-layout-body">
+        <div class="home-layout-slots" id="homeLayoutSlots">
+          <button type="button" aria-pressed="false"><span>Left column</span><b></b></button>
+          <button type="button" aria-pressed="false"><span>Middle column</span><b></b></button>
+          <button type="button" aria-pressed="false"><span>Right column</span><b></b></button>
+        </div>
+        <div class="home-layout-choices" id="homeLayoutChoices">
+          <h3>Original blocks</h3>
+          <div class="home-choice-grid" id="homeLayoutOriginal"></div>
+          <h3>Dashboard tools</h3>
+          <div class="home-choice-grid" id="homeLayoutTools"></div>
+          <button class="home-choice" id="homeLayoutHide" type="button" data-layout-choice="" aria-pressed="false">Hide this column</button>
+        </div>
+      </div>
+      <footer>
+        <span id="homeLayoutError" role="status"></span>
+        <button type="button" id="homeLayoutReset">Restore default layout</button>
+        <button type="button" id="homeLayoutCancel">Cancel</button>
+        <button type="button" id="homeLayoutSave">Save layout</button>
+      </footer>
+    </section>
     <nav class="tools" aria-label="Islet tools">
       <button id="dndBtn" aria-pressed="false" title="Do Not Disturb: pause notification pop-ups"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
       <button id="dashBtn" data-panel="dashPanel" aria-pressed="false" title="Dashboard"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg></button>
@@ -243,11 +286,15 @@
   </div>
 </div>
 <script src="../src/i18n.js"></script>
+<script src="../src/home-layout.js"></script>
+<script src="../src/todo-model.js"></script>
+<script src="../src/note-tags.js"></script>
 <script src="blackhole.js"></script>
 <script src="sliders.js"></script>
 <script src="pet.js"></script>
 <script src="rec.js"></script>
 <script src="colors.js"></script>
+<script src="todo-panel.js"></script>
 <script src="notch.js"></script>
 </body>
 </html>

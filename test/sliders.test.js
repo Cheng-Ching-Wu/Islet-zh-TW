@@ -21,7 +21,7 @@ function setup(track) {
   const context = {
     track, Date, Math, render() {},
     $: id => elements[id],
-    window: { Sliders, bridge: { seek: s => seeks.push(s), volume: d => volumes.push(d) } },
+    window: { Sliders, bridge: { seek: (s, source) => seeks.push([s, source]), volume: d => volumes.push(d) } },
     setTimeout: fn => { timers.push(fn); return timers.length; },
     clearTimeout: id => { timers[id - 1] = null; },
   };
@@ -53,7 +53,7 @@ test("holding a key sends only the final seek", () => {
   const t = setup(song());
   t.press("seekArea", "ArrowRight"); t.press("seekArea", "ArrowRight"); t.press("seekArea", "ArrowRight");
   t.flush();
-  assert.deepStrictEqual(t.seeks, [65]);
+  assert.deepStrictEqual(t.seeks, [[65, "Spotify.exe"]]);
 });
 
 test("no track means no seek, and other keys are left alone", () => {
@@ -64,6 +64,10 @@ test("no track means no seek, and other keys are left alone", () => {
   const t = setup(song());
   assert.strictEqual(t.press("seekArea", "Tab"), 0);
   assert.strictEqual(t.press("volArea", "a"), 0);
+  const unseekable = setup(song({ source: "Chrome", controls: { seek: false } }));
+  assert.strictEqual(unseekable.press("seekArea", "ArrowRight"), 0);
+  unseekable.flush();
+  assert.deepStrictEqual(unseekable.seeks, []);
 });
 
 test("volume keys send a change for Spotify only", () => {
