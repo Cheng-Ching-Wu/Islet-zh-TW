@@ -134,7 +134,7 @@ The open notch, left to right: **agent sessions** → **music** → **time and b
 ### 🔋 Battery and system
 - 🌌 Black hole animation when the charger goes in or out
 - A green edge glow and a light streak along the bottom while charging
-- A one-time low-battery warning
+- Low-battery warnings at 20%, 10% and 5%
 - Mic, camera and screen-capture dots
 - Hides behind fullscreen apps
 

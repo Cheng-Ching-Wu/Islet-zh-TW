@@ -272,11 +272,12 @@ navigator.getBattery?.().then(b => {
     clearTimeout(popTimer);
     popTimer = setTimeout(() => { for (const el of [$("batt"), $("pillBatt")]) el.classList.remove("plugged"); }, 700);
   });
-  let warned = false;
-  const pct = () => `${Math.round(b.level * 100)}%`;
+  // warns at 20, 10 and 5%, each once per discharge (#369; renderer/battery.js)
+  const warnedSteps = new Set();
   b.addEventListener("levelchange", () => {
-    if (!b.charging && b.level <= 0.2 && !warned) { warned = true; toast({ app: "Battery", svg: NOTE_ICONS.batteryLow, color: "#d1453b", title: "Battery low", body: `${pct()} left. Plug in soon.` }); }
-    if (b.level > 0.25) warned = false;
+    // one pop-up even when a fast drop passes several steps at once
+    if (window.LowBattery.lowBatterySteps(b.level, b.charging, warnedSteps).length)
+      toast({ app: "Battery", svg: NOTE_ICONS.batteryLow, color: "#d1453b", ...window.LowBattery.warningText(b.level, b.dischargingTime) });
   });
 });
 
