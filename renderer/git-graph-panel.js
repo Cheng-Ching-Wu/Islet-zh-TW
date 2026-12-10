@@ -21,7 +21,9 @@
   let busy = false, menuOpen = false, request = 0;
   let openSha = "", copied = "";
   const details = new Map();  // sha -> gitCommit result, or { loading: true }
-  let drawn = null;           // { commits, rows, width } of the list on screen
+  let drawn = null;           // { commits, rows, width, now, pages } of the list on screen
+  let fresh = null;           // { from, count }: the page "Load more" just added, animated in once
+  const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
   const remember = p => { current = p || ""; try { if (p) localStorage.setItem(KEY, p); else localStorage.removeItem(KEY); } catch {} };
   const recall = () => { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } };
@@ -105,17 +107,25 @@
     if (!more) { remember(p); graph = null; openSha = ""; details.clear(); }
     const id = ++request;
     busy = true; drawHeader(); drawMore();
-    const r = await window.bridge.gitGraph(p, more && graph ? graph.commits.length : 0);
+    const before = more && graph ? graph.commits.length : 0;
+    const r = await window.bridge.gitGraph(p, before);
     if (id !== request) return;
     busy = false;
+    fresh = null;
+    if (r.error && more && graph) {
+      note(tr("Couldn't load more commits. Try again."));  // keep what's already on screen
+      drawMore(); return;
+    }
     if (r.error) {
       graph = null;
       note(r.error === "not-allowed" ? tr("Add this project again to see it.") : tr("Not a git repository, or git isn't installed."));
     } else {
       note("");
-      graph = more && graph ? { ...r, commits: [...graph.commits, ...r.commits] } : r;
+      if (more && graph) { graph = { ...r, commits: [...graph.commits, ...r.commits], pages: [...(graph.pages || []), before] }; fresh = { from: before, count: r.commits.length }; }
+      else graph = r;
     }
     drawHeader(); drawGraph();
+    if (fresh) revealFresh();
   }
 
   // the dashed "uncommitted changes" row sits on the checked-out commit's lane
@@ -147,10 +157,12 @@
 
   // the lanes that go on below an opened row, drawn down the side of its details so the graph isn't cut
   function continuing(row, width, wip) {
+    return rails(new Set([...row.through, ...row.to.map(([, b]) => b)]), width, wip, "gg-rails");
+  }
+  function rails(lanes, width, wip, cls) {
     const w = PAD * 2 + (width - 1) * LANE;
-    const svg = svgEl("svg", { class: "gg-rails", width: w, viewBox: `0 0 ${w} 1`, preserveAspectRatio: "none", "aria-hidden": "true" });
+    const svg = svgEl("svg", { class: cls, width: w, viewBox: `0 0 ${w} 1`, preserveAspectRatio: "none", "aria-hidden": "true" });
     svg.style.width = w + "px";
-    const lanes = new Set([...row.through, ...row.to.map(([, b]) => b)]);
     for (const l of lanes) svg.append(svgEl("path", wip ? { d: `M${x(l)} 0V1`, stroke: "#98989f", "stroke-dasharray": "2 3" } : { d: `M${x(l)} 0V1`, stroke: colorOf(l) }));
     return svg;
   }
@@ -172,8 +184,18 @@
     if (!commits.length) { list.replaceChildren(make("li", { className: "gg-empty", textContent: tr("No commits yet") })); $("ggFolded").hidden = true; drawMore(); return; }
     const { rows, width, hidden } = window.GitGraph.layout(commits, CAP);
     const now = Date.now();
-    drawn = { commits, rows, width, now };
-    list.replaceChildren(...commits.map((c, i) => rowItem(i)));
+    // each page after the first starts with a divider; the rows "Load more" just added slide in
+    const offset = commits.length - graph.commits.length;  // the uncommitted row, if any
+    const starts = graph.pages || [];
+    const pages = new Map(starts.map((from, k) => [offset + from, tr("Commits {from}–{to}", { from: from + 1, to: starts[k + 1] ?? graph.commits.length })]));
+    drawn = { commits, rows, width, now, pages };
+    list.replaceChildren(...commits.map((c, i) => {
+      const li = rowItem(i);
+      const k = fresh ? i - (offset + fresh.from) : -1;
+      if (k >= 0 && !reduced()) { li.className += " gg-new"; li.style.setProperty?.("--i", Math.min(k, 24)); }
+      return li;
+    }));
+    if (!graph.more && graph.pages?.length) list.append(make("li", { className: "gg-end", textContent: tr("That's the first commit") }));
     $("ggFolded").hidden = !hidden;
     $("ggFolded").textContent = tr("{n} more branches share the grey line on the right", { n: hidden });
     drawMore();
@@ -190,6 +212,14 @@
     b.append(rowSvg(row, width, c.wip), badges(c.refs), make("span", { className: "gg-subj", textContent: c.subject }), make("span", { className: "gg-time", textContent: c.wip ? "" : ago(c.time, now) }));
     b.onclick = () => toggle(i);
     const li = make("li", { className: open ? "gg-item open" : "gg-item" }, b);
+    const page = drawn.pages?.get(i);
+    if (page) {
+      // the divider sits above the row: run the lanes coming down into it past the divider too
+      li.className += " gg-page";
+      if (li.dataset) li.dataset.page = page;
+      li.style.setProperty?.("--gw", PAD * 2 + (width - 1) * LANE + "px");
+      li.append(rails(new Set([...row.through, ...row.from.map(([a]) => a)]), width, false, "gg-rails top"));
+    }
     if (open) li.append(continuing(row, width, c.wip), detailBox(c, PAD * 2 + (width - 1) * LANE));
     return li;
   }
@@ -247,9 +277,21 @@
     return box;
   }
 
+  // bring the first new row up near the top, so it's clear more commits arrived below
+  function revealFresh() {
+    const list = $("ggList"), first = drawn && list.children?.[drawn.commits.length - graph.commits.length + fresh.from];
+    if (!first?.getBoundingClientRect) return;
+    const top = list.scrollTop + first.getBoundingClientRect().top - list.getBoundingClientRect().top - 4;
+    list.scrollTo({ top, behavior: reduced() ? "auto" : "smooth" });
+  }
+
   function drawMore() {
-    $("ggMore").hidden = !graph?.more;
-    $("ggMore").disabled = busy;
+    const b = $("ggMore");
+    b.hidden = !graph?.more;
+    b.disabled = busy;
+    b.className = busy ? "gg-more busy" : "gg-more";
+    b.setAttribute("aria-busy", String(busy));
+    b.textContent = busy && graph ? tr("Loading…") : tr("Load more");
   }
 
   // ---- entry points ----

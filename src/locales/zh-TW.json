@@ -981,5 +981,8 @@
   "Copied from another file": "從其他檔案複製",
   "Type changed": "類型改變",
   "Unmerged": "未合併",
-  "Untracked": "未追蹤"
+  "Untracked": "未追蹤",
+  "Couldn't load more commits. Try again.": "無法載入更多提交，請再試一次。",
+  "Commits {from}–{to}": "第 {from}–{to} 筆",
+  "That's the first commit": "已經到第一筆提交"
 }

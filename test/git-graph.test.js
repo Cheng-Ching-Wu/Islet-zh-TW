@@ -217,3 +217,38 @@ test("panel: clicking a commit opens its message and files under it, and clickin
   assert.strictEqual(row().className, "gg-item");
   assert.strictEqual(asked.filter(a => a[0] !== "copy").length, 1); // details are kept, not asked for again
 });
+
+test("panel: Load more shows it is loading, marks where the new page starts, and keeps the graph if it fails", async () => {
+  const commit = (n, parent) => ({ sha: n.toString(16).padStart(40, "0"), parents: parent ? [parent.toString(16).padStart(40, "0")] : [], author: "A", time: Date.now() - n * 1000, refs: [], subject: "c" + n });
+  let resolve;
+  const bridge = {
+    gitProjects: async () => ({ saved: [{ path: "C:\\p", name: "p" }], agents: [] }),
+    gitGraph: (p, skip) => {
+      if (!skip) return Promise.resolve({ path: p, status: { branch: "main", files: [] }, more: true, commits: [commit(1, 2), commit(2, 3)] });
+      return new Promise(r => { resolve = () => r({ path: p, status: { branch: "main", files: [] }, more: false, commits: [commit(3, 4), commit(4)] }); });
+    },
+  };
+  const { p, ids } = panel(bridge);
+  await p.draw();
+  const loading = ids.ggMore.onclick();
+  assert.strictEqual(ids.ggMore.className, "gg-more busy");
+  assert.strictEqual(ids.ggMore.textContent, "Loading…");
+  assert.strictEqual(ids.ggMore.disabled, true);
+  resolve(); await loading;
+  assert.strictEqual(ids.ggMore.className, "gg-more");
+  const rows = ids.ggList.kids;
+  assert.strictEqual(rows.length, 5); // 4 commits + "That's the first commit"
+  assert.match(rows[2].className, /gg-page/); // the second page starts at the third row
+  assert.match(rows[2].className, /gg-new/);
+  assert.doesNotMatch(rows[1].className, /gg-new/);
+  assert.strictEqual(rows[4].textContent, "That's the first commit");
+  assert.strictEqual(ids.ggMore.hidden, true);
+
+  // a failed page keeps what is on screen
+  const again = panel({ ...bridge, gitGraph: (pp, skip) => (skip ? Promise.resolve({ error: "x" }) : bridge.gitGraph(pp, 0)) });
+  await again.p.draw();
+  await again.ids.ggMore.onclick();
+  assert.strictEqual(again.ids.ggList.kids.length, 2);
+  assert.match(again.ids.ggNote.textContent, /load more/);
+  assert.strictEqual(again.ids.ggMore.hidden, false);
+});

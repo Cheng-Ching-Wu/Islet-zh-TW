@@ -981,5 +981,8 @@
   "Copied from another file": "Copied from another file",
   "Type changed": "Type changed",
   "Unmerged": "Unmerged",
-  "Untracked": "Untracked"
+  "Untracked": "Untracked",
+  "Couldn't load more commits. Try again.": "Couldn't load more commits. Try again.",
+  "Commits {from}–{to}": "Commits {from}–{to}",
+  "That's the first commit": "That's the first commit"
 }
