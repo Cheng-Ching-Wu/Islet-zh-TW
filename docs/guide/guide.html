@@ -75,7 +75,7 @@ pre.t { padding: 3mm 4mm; margin: 1.5mm 0 1.5mm; font-size: 8pt; }
   <p style="color:#6e6e73">Music, Claude Code and Codex activity, notifications, battery and more,<br>in one small black pill at the top of your screen.</p>
   <div class="meta">
     <div><small>MADE BY</small><b>Gopinath</b></div>
-    <div><small>VERSION</small><b>2.6.15</b></div>
+    <div><small>VERSION</small><b>2.6.27</b></div>
     <div><small>PLATFORM</small><b>Windows 10 / 11</b></div>
     <div><small>BUILT WITH</small><b>Electron 45</b></div>
   </div>
@@ -90,14 +90,14 @@ pre.t { padding: 3mm 4mm; margin: 1.5mm 0 1.5mm; font-size: 8pt; }
     <div><b>04</b>Tech stack</div><div><b>05</b>Architecture</div><div><b>06</b>How each part works</div>
     <div><b>07</b>Repository map</div><div><b>08</b>Install and run</div><div><b>09</b>Using Islet</div>
     <div><b>10</b>Claude Code and Codex</div><div><b>11</b>Settings</div><div><b>12</b>Build, test, debug</div>
-    <div><b>13</b>Privacy, troubleshooting, uninstall</div><div><b>14</b>What's new in 2.0 to 2.6, and for coding</div>
+    <div><b>13</b>Privacy, troubleshooting, uninstall</div><div><b>14</b>What's new in 2.0 to 2.6, for coding, and the zh-TW edition</div>
     <div><b>15</b>Islet in plain English</div><div><b>16</b>Words you need</div><div><b>17</b>Follow the data</div>
     <div><b>18</b>Read the code yourself</div><div><b>19</b>Engineering ideas it shows</div><div><b>20</b>Hard problems and limits</div>
     <div><b>21</b>Interview questions and answers</div><div><b>22</b>Cheat sheet and practice</div>
   </div>
   <div class="stats">
     <div><b>8</b><small>data sources</small></div><div><b>20</b><small>settings</small></div>
-    <div><b>13</b><small>notch states</small></div><div><b>415</b><small>passing tests</small></div>
+    <div><b>13</b><small>notch states</small></div><div><b>589</b><small>passing tests</small></div>
   </div>
   <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
 </section>
@@ -653,6 +653,43 @@ node_modules\electron\dist\electron.exe . --remote-debugging-port=9333</pre>
     <li><b>Installer wording</b>: assisted per-machine, as <code>package.json</code> configures it (<code>oneClick: false</code>, <code>perMachine: true</code>).</li>
     <li><b>Docs</b>: <code>docs/making-a-pet.md</code> explains the pet format and how a built-in pet is wired in.</li>
     <li><b>Tests</b>: 411 → 455.</li>
+  </ul>
+  <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
+</section>
+
+<section class="page">
+  <div class="kick">SECTION 14 · ZH-TW EDITION</div>
+  <h1>The Traditional Chinese edition</h1>
+  <div class="lead">Islet-zh-TW (github.com/Cheng-Ching-Wu/Islet-zh-TW) is a fork in Traditional Chinese (Taiwan), with English one switch away. It installs beside the official build and adds sticky notes, a to-do list, a Today overview and sync through a cloud drive. 2.6.15 to 2.6.27 shipped in December 2026.</div>
+  <h2>Sticky notes</h2>
+  <ul style="font-size:9.5pt">
+    <li><b>On the desktop</b>: each note is its own small window in one of six colours, with a title bar for the title, keep on top, collapse and close. Positions are remembered. Up to 50 notes made on this PC, 500 in all with synced ones.</li>
+    <li><b>Markdown as you type</b>: headings, lists, checklists, code, quotes and links, through a format bar that appears on hover. Notes are stored as plain Markdown in <code>stickies.json</code>; Ctrl+click opens a link.</li>
+    <li><b>The Sticky notes panel</b> lists every note in three columns with its colour and title. Click one to bring it forward or put it back on the desktop. Add <b>#tags</b>, search, and filter by tag. Dragging a note snaps it to its neighbours; hold Alt to place it freely.</li>
+  </ul>
+  <h2>To-do</h2>
+  <ul style="font-size:9.5pt">
+    <li><b>Quick add with a deadline</b>: a date or time in the text becomes the deadline, shown before you press Enter: "pay the phone bill 明天 下午3點", "report 下週五", "12/25 dinner 19:00".</li>
+    <li><b>Subtasks</b>: <b>+</b> on a task adds one in place; drag to reorder them. Double-click any text to edit it.</li>
+    <li><b>Not done / Completed</b> tabs; completed tasks keep their time and are grouped by day. Deleting can be undone for 8 seconds, or with Ctrl+Z.</li>
+    <li><b>Reminders</b>: a pop-up a set number of minutes before a timed deadline (15 by default), or at a set hour for a date-only one (09:00). Settings → Notifications.</li>
+  </ul>
+  <h2>Today (2.6.27)</h2>
+  <p style="font-size:9.5pt">A dock tool (the sun), also in search and choosable as a home column. It lists to-dos and subtasks due today or overdue, overdue first, and you can check them off there. Below them are the next calendar event, marked <b>Tomorrow</b> when it is, and today's focus time with the minutes left on a running timer.</p>
+  <h2>Sync across computers</h2>
+  <p style="font-size:9.5pt">Pick the same folder in Google Drive, OneDrive or Dropbox on each PC (Settings → Appearance → Sync). Islet keeps one file per note and per task in <code>Islet Sync/</code> and talks to no server; the drive's own app moves the files. Changes merge field by field against the last sync. If both PCs changed a note's text, the other version is kept as a conflict copy. A delete only wins over edits made before it.</p>
+  <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
+</section>
+<section class="page">
+  <div class="kick">SECTION 14 · ZH-TW EDITION</div>
+  <h1>The edition, up close</h1>
+  <figure style="margin:4mm auto 0;width:85%"><img src="../tools/fork-today.png" style="width:100%;display:block;border-radius:3mm"><figcaption style="font-size:7.5pt;color:#6e6e73;margin-top:1mm">Today: two overdue tasks first, then what is due today. A subtask shows its task (旅行準備). Below: the next event and today's focus. The tasks and the event here are samples.</figcaption></figure>
+  <figure style="margin:4mm auto 0;width:85%"><img src="../tools/fork-home-layout.png" style="width:100%;display:block;border-radius:3mm"><figcaption style="font-size:7.5pt;color:#6e6e73;margin-top:1mm">Home layout: the gear on each column of the expanded home picks what it shows, Today included. Picking a tool another column uses swaps the two.</figcaption></figure>
+  <h2>Around the code</h2>
+  <ul style="font-size:9.5pt">
+    <li><b>Kept apart from upstream</b>: the fork's code lives in its own files (<code>renderer/today-panel.js</code>, <code>home-editor.js</code>, <code>notes-panel.js</code>, <code>todo-panel.js</code>, <code>src/notes-todos-main.js</code>, <code>settings-ipc.js</code>, <code>sticky-sync.js</code>, <code>todo-sync.js</code>), so merging goprocker/Islet stays small. <code>UPSTREAM_SYNC.md</code> has the steps.</li>
+    <li><b>Every string goes through <code>tr()</code></b>; <code>npm run lint</code> fails when a key has no zh-TW translation.</li>
+    <li><b>Its own app id and data folder</b> (<code>%APPDATA%\Islet-zh-TW</code>) and its own update channel, so neither build replaces the other.</li>
   </ul>
   <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
 </section>
