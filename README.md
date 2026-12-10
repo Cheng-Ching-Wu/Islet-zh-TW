@@ -21,7 +21,7 @@ A Dynamic-Island-style pill at the top of your screen for **music**, **Claude Co
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
 <img alt="Windows 10 / 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=flat-square&logo=windows11&logoColor=white">
 <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45-47848f?style=flat-square&logo=electron&logoColor=white">
-<img alt="594 tests passing" src="https://img.shields.io/badge/tests-594%20passing-34c759?style=flat-square">
+<img alt="595 tests passing" src="https://img.shields.io/badge/tests-595%20passing-34c759?style=flat-square">
 
 <sub>Featured on <a href="https://makerroster.com/products/islet">MakerRoster</a> · <a href="https://www.sideprojectors.com/project/115638/islet-dynamic-island-for-windows">SideProjectors</a></sub>
 

@@ -89,6 +89,20 @@ test("stream runs the electron when plugged in, then settles and stops", () => {
   assert.strictEqual(svg().classList.contains("settled"), false);
 });
 
+test("flow keeps the electron running for as long as the charger is in", () => {
+  const { ce, notch, timers, svg } = load();
+  ce.set("flow");
+  assert.strictEqual(notch.dataset.chargeEdge, "flow");
+  notch.classList.add("charging");
+  assert.strictEqual(svg().classList.contains("go"), true);
+  assert.strictEqual(timers.length, 0); // nothing scheduled to stop it
+  ce.set("stream"); // switching to the timed style starts over and schedules the fade
+  assert.strictEqual(svg().classList.contains("go"), true);
+  assert.strictEqual(timers.length, 1);
+  notch.classList.remove("charging");
+  assert.strictEqual(svg().classList.contains("go"), false);
+});
+
 test("other styles never run the stream, and unknown ones fall back to the glow", () => {
   const { ce, notch, svg } = load();
   ce.set("off");
@@ -100,9 +114,9 @@ test("other styles never run the stream, and unknown ones fall back to the glow"
   assert.strictEqual(svg().classList.contains("go"), true);
 });
 
-test("config accepts the three charging edge styles only", () => {
+test("config accepts the four charging edge styles only", () => {
   const defaults = { chargeEdge: "glow" };
-  for (const v of ["glow", "stream", "off"]) assert.strictEqual(checkConfig({ chargeEdge: v }, defaults).config.chargeEdge, v);
+  for (const v of ["glow", "stream", "flow", "off"]) assert.strictEqual(checkConfig({ chargeEdge: v }, defaults).config.chargeEdge, v);
   const bad = checkConfig({ chargeEdge: "rainbow" }, defaults);
   assert.strictEqual(bad.config.chargeEdge, "glow");
   assert.deepStrictEqual(bad.invalid, ["chargeEdge"]);

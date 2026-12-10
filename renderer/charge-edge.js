@@ -1,5 +1,6 @@
 // Charging edge, "Electron stream" style (zh-TW fork): while plugged in, one electron with a fading
 // tail runs around the notch outline for a few seconds, then only a steady green rail is left.
+// "flow" is the same electron, kept running for as long as the charger is in.
 // The other styles ("glow", the default, and "off") are plain CSS in notch.css / charge-edge.css.
 //
 // SVG has no gradient along a path, so the tail is LAYERS overlapping dashes: each one starts a
@@ -19,6 +20,7 @@
     });
   }
 
+  const STYLES = ["glow", "stream", "flow", "off"], streams = s => s === "stream" || s === "flow";
   let notch = null, svg = null, style = "glow", charging = false, runTimer = 0, stopTimer = 0;
 
   function outline(cls, css) {
@@ -54,7 +56,7 @@
 
   // keep the outline on the notch's edge while it changes size and shape
   function fit() {
-    if (!svg || style !== "stream") return;
+    if (!svg || !streams(style)) return;
     const w = notch.clientWidth, h = notch.clientHeight;
     if (!w || !h) return;
     const cs = getComputedStyle(notch);
@@ -68,13 +70,15 @@
     svg?.classList.remove("go", "settled");
   }
 
-  // plugged in: run the electron, fade it out, then stop the animation so nothing redraws while plugged in
+  // plugged in: run the electron. "stream" fades it out after a while and stops the animation so
+  // nothing redraws while plugged in; "flow" keeps it going until the charger comes out.
   function start() {
     stop();
-    if (!svg || style !== "stream" || !charging) return;
+    if (!svg || !streams(style) || !charging) return;
     fit();
     void svg.getBoundingClientRect(); // restart the CSS animation from the top
     svg.classList.add("go");
+    if (style === "flow") return;
     runTimer = setTimeout(() => {
       svg.classList.add("settled");
       stopTimer = setTimeout(() => svg.classList.remove("go"), FADE_MS);
@@ -96,17 +100,17 @@
     if (typeof ResizeObserver === "function") new ResizeObserver(fit).observe(notch);
   }
 
-  // style comes with the theme: "glow" (default), "stream" or "off"
+  // style comes with the theme: "glow" (default), "stream", "flow" or "off"
   function set(next) {
-    next = ["glow", "stream", "off"].includes(next) ? next : "glow";
+    next = STYLES.includes(next) ? next : "glow";
     watch();
     if (!notch) return;
     const was = style;
     style = next;
     notch.dataset.chargeEdge = style;
-    if (style !== "stream") stop();
-    else if (was !== "stream") start(); // switched on while plugged in: show it once now
+    if (!streams(style)) stop();
+    else if (was !== style) start(); // switched on while plugged in: show it now
   }
 
-  window.ChargeEdge = { set, layers, outlinePath, LAYERS, TAIL };
+  window.ChargeEdge = { set, layers, outlinePath, STYLES, LAYERS, TAIL };
 })();

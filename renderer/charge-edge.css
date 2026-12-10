@@ -1,11 +1,11 @@
 /* Charging edge styles (zh-TW fork), chosen in Settings -> Appearance. "glow" is notch.css's own
-   ::after / ::before; "stream" is the SVG from charge-edge.js; "off" shows nothing. */
-.notch:is([data-charge-edge="stream"], [data-charge-edge="off"]).charging::after,
-.notch:is([data-charge-edge="stream"], [data-charge-edge="off"]).charging::before { opacity: 0; animation: none; }
+   ::after / ::before; "stream" and "flow" are the SVG from charge-edge.js; "off" shows nothing. */
+.notch:is([data-charge-edge="stream"], [data-charge-edge="flow"], [data-charge-edge="off"]).charging::after,
+.notch:is([data-charge-edge="stream"], [data-charge-edge="flow"], [data-charge-edge="off"]).charging::before { opacity: 0; animation: none; }
 
 .ce { display: none; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; overflow: visible; opacity: 0; transition: opacity .4s; }
-.notch[data-charge-edge="stream"] .ce { display: block; }
-.notch[data-charge-edge="stream"].charging .ce { opacity: 1; }
+.notch:is([data-charge-edge="stream"], [data-charge-edge="flow"]) .ce { display: block; }
+.notch:is([data-charge-edge="stream"], [data-charge-edge="flow"]).charging .ce { opacity: 1; }
 .notch.bh .ce { opacity: 0 !important; } /* the black hole plays first, like the glow */
 .notch:is(.dash, .editing-home) .ce { z-index: 30; } /* over the tall panels */
 .ce path { fill: none; }
@@ -16,6 +16,7 @@
 .ce.go .ce-run { display: inline; }
 .ce.go .ce-tail, .ce.go .ce-head { animation: ce-lap 2.6s linear infinite; }
 .ce.settled .ce-run { opacity: 0; }
+.notch.hidden .ce.go :is(.ce-tail, .ce-head) { animation-play-state: paused; } /* hidden (fullscreen app, idle): no point drawing */
 @keyframes ce-lap { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -100; } }
 /* no motion: just the rail */
 :root[data-motion="off"] .ce-run { display: none !important; }
