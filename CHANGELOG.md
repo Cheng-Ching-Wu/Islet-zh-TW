@@ -2,7 +2,7 @@
 
 本檔只記錄 Islet-zh-TW 分支自己的變更。上游功能的變更請見 https://github.com/goprocker/Islet/releases 。
 
-## [未發布]
+## [2.6.26-zh-TW] - 2026-12-10
 
 ### 新增
 
