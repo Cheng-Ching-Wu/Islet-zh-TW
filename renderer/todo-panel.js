@@ -140,25 +140,7 @@
     const cancel = button(tr("Cancel"));
     cancel.onclick = closeEditor;
     const submit = node("button", { type: "submit", className: "link", textContent: tr("Save") });
-    if (editor.mode === "child") {
-      const name = tr("New subtask");
-      const input = node("input", { type: "text", maxLength: 200, required: true, autocomplete: "off", placeholder: name });
-      input.setAttribute("aria-label", name);
-      submit.textContent = tr("Add");
-      form.append(input, submit, cancel);
-      form.commit = async () => {
-        const text = input.value.trim();
-        if (!text) return true;
-        const result = await update(parent.id, current => ({
-          ...current, done: false, collapsed: false, children: [...(current.children || []), newTask(text)],
-        }));
-        if (result && editor === activeEditor) {
-          closeEditor();
-          $("todoList").querySelector(`[data-key="${key(parent, task)}"] .tmenu`)?.focus();
-        }
-        return result;
-      };
-    } else {
+    {
       const date = node("input", { type: "date", required: true, value: task.due?.date || "" });
       const time = node("input", { type: "time", value: task.due?.time || "" });
       const clear = button(tr("Clear deadline"));
@@ -217,6 +199,68 @@
     };
     input.onblur = () => finish(true);
     return input;
+  }
+  // a new subtask, typed in place after its parent's subtasks. Enter adds it (a written date or time becomes
+  // its deadline) and opens the next one; Esc, or leaving it empty, stops; leaving it with text adds it.
+  function childRow(parent) {
+    const li = node("li", { className: "todo-group" });
+    const row = node("div", { className: "todo tnewrow" });
+    const box = node("span", { className: "tcheck tghost" });
+    box.setAttribute("aria-hidden", "true");
+    const input = node("input", { type: "text", className: "tinline tnew", maxLength: 200, autocomplete: "off", spellcheck: false, placeholder: tr("New subtask") });
+    input.setAttribute("aria-label", tr("New subtask"));
+    input.dataset.taskEditor = "";
+    const label = node("div", { className: "tlabel" });
+    label.append(input);
+    row.append(box, label);
+    li.append(row);
+    let finished = false; // also set while saving: the redraw that follows removes this input (and blurs it)
+    async function add(value) {
+      const { text, due } = parseQuickAdd(value);
+      const child = { ...newTask(text), due };
+      const ok = await update(parent.id, current => ({ ...current, done: false, collapsed: false, children: [...(current.children || []), child] }));
+      if (ok && due && reminderAt(due, remindSettings || undefined) <= Date.now()) markReminded([reminderKey(child)]);
+      return ok;
+    }
+    // stop adding: take the row away in place (no redraw, so a click that caused the blur still lands)
+    function close() {
+      finished = true;
+      editor = null;
+      const list = li.parentElement;
+      li.remove();
+      if (list && !list.children.length) list.remove();
+      $("todoList").querySelector(`[data-key="${parent.id}"] .tmenu`)?.setAttribute("aria-expanded", "false");
+    }
+    async function stop(save) {
+      if (finished) return true;
+      const value = input.value.trim();
+      close();
+      const ok = save && value ? await add(value) : true;
+      reloadIfPending();
+      return ok;
+    }
+    input.commit = () => stop(true);
+    input.onkeydown = async event => {
+      if (event.key === "Escape") {
+        event.preventDefault(); event.stopPropagation();
+        await stop(false);
+        $("todoList").querySelector(`[data-key="${parent.id}"] .tadd`)?.focus();
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        if (finished) return;
+        if (!input.value.trim()) { await stop(false); return; }
+        finished = true;
+        input.readOnly = true;
+        if (await add(input.value.trim())) {
+          // the redraw made a fresh row: carry on there, unless another control took focus while saving
+          const other = document.activeElement;
+          if (other && other !== document.body && other !== input && editor?.mode === "child") { editor = null; draw(); reloadIfPending(); }
+          else $("todoList").querySelector(".tnew")?.focus();
+        } else { finished = false; input.readOnly = false; }
+      }
+    };
+    input.onblur = () => stop(true); // ignored while saving (finished)
+    return li;
   }
   function menus(parent, task) {
     const div = node("div", { className: "todo-editor" });
@@ -288,6 +332,8 @@
     menu.onclick = () => toggleEditor(parent, task, "menu");
     const remove = button("×", tr("Remove {name}", { name: task.text }), "lx");
     remove.onclick = () => removeTask(parent, task);
+    const adding = top && editor?.target === li.dataset.key && editor.mode === "child";
+    if (adding) menu.setAttribute("aria-expanded", "false"); // the new row is in the list, not under the menu
     row.append(check, label);
     if (top && children.length) {
       const count = tr("{done} of {total} subtasks", { done: children.filter(child => child.done).length, total: children.length });
@@ -300,13 +346,20 @@
       };
       row.append(toggle);
     }
+    if (top) {
+      const plus = button("+", tr("Add subtask"), "tadd");
+      plus.onclick = () => toggleEditor(parent, task, "child");
+      row.append(plus);
+    }
     row.append(menu, remove);
     if (top && !task.done) wireDrag(row, task.id);
     li.append(row);
-    if (editor?.target === li.dataset.key && !inline) li.append(editor.mode === "menu" ? menus(parent, task) : detailForm(parent, task));
-    if (children.length && !task.collapsed) {
+    if (editor?.target === li.dataset.key && !inline && !adding) li.append(editor.mode === "menu" ? menus(parent, task) : detailForm(parent, task));
+    // adding a subtask shows them even when folded, with the new row last
+    if ((children.length && !task.collapsed) || adding) {
       const list = node("ul", { className: "tchildren" });
       list.append(...children.map(child => item(parent, child)));
+      if (adding) list.append(childRow(parent));
       li.append(list);
     }
     return li;
