@@ -1,0 +1,84 @@
+// Git Graph for the Dev panel (zh-TW fork): parse `git log` and lay the commits out in lanes, like
+// VS Code's Git Graph. Pure, so it is tested; the main process runs git (dev-projects.js) and the
+// renderer draws the rows (renderer/git-graph-panel.js). Shared like todo-model.js: window.GitGraph
+// in the notch, module.exports in Node.
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.GitGraph = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  // one record per commit, fields split by unit separators, so subjects with any character survive
+  const FORMAT = "%H%x1f%P%x1f%an%x1f%at%x1f%D%x1f%s%x1e";
+
+  // `git log --format=FORMAT` -> [{ sha, parents, author, time (ms), refs, subject }]; remotes: see parseRefs
+  function parseLog(text, remotes) {
+    const out = [];
+    for (const rec of String(text || "").split("\x1e")) {
+      const f = rec.replace(/^\s+/, "").split("\x1f");
+      if (f.length < 6 || !/^[0-9a-f]{7,64}$/.test(f[0])) continue;
+      out.push({
+        sha: f[0], parents: f[1] ? f[1].split(" ").filter(Boolean) : [], author: f[2],
+        time: (Number(f[3]) || 0) * 1000, refs: parseRefs(f[4], remotes), subject: f.slice(5).join("\x1f").trim(),
+      });
+    }
+    return out;
+  }
+
+  // `%D` ("HEAD -> main, tag: v1, origin/main, origin/HEAD") -> [{ kind, name }], kind: head | branch |
+  // remote | tag. A remote's own HEAD pointer says nothing new and is dropped. remotes: the repo's
+  // remote names, so a local branch called "feature/x" isn't mistaken for a remote one.
+  function parseRefs(text, remotes = ["origin", "upstream"]) {
+    const out = [];
+    for (const raw of String(text || "").split(", ")) {
+      const r = raw.trim();
+      if (!r || r === "HEAD") continue;
+      if (r.startsWith("HEAD -> ")) out.push({ kind: "head", name: r.slice(8) });
+      else if (r.startsWith("tag: ")) out.push({ kind: "tag", name: r.slice(5) });
+      else if (remotes.some(m => r.startsWith(m + "/"))) { if (!r.endsWith("/HEAD")) out.push({ kind: "remote", name: r }); }
+      else out.push({ kind: "branch", name: r });
+    }
+    return out;
+  }
+
+  // Lanes: each commit takes the lane that was waiting for it (or the first free one); its first parent
+  // keeps that lane (lanes waiting for the same commit meet there) and every other parent branches off
+  // into a free lane, or joins a lane that already waits for it. Returns per row { lane, from: [[lane, toLane]] above the dot, to:
+  // [[lane, toLane]] below it, through: [lanes passing by] }, plus the widest row.
+  // cap > 0 folds every lane from cap on into lane cap (drawn as one grey line): hidden is how many
+  // lanes that folded at most.
+  function layout(commits, cap = 0) {
+    let lanes = [];
+    let width = 1, hidden = 0;
+    const fold = l => (cap > 0 && l > cap ? cap : l);
+    const rows = commits.map(c => {
+      let lane = lanes.indexOf(c.sha);
+      if (lane < 0) { lane = lanes.indexOf(null); if (lane < 0) { lane = lanes.length; lanes.push(null); } }
+      const from = [], through = [], to = [];
+      lanes.forEach((s, j) => {
+        if (s == null) return;
+        if (s === c.sha) from.push([j, lane]); else through.push(j);
+      });
+      lanes = lanes.map(s => (s === c.sha ? null : s));
+      c.parents.forEach((p, k) => {
+        // the first parent stays in this lane even when another lane already waits for it: the two
+        // lanes meet at that commit, so a branch line stays straight down to where it forked
+        if (k === 0 && lanes[lane] == null) { lanes[lane] = p; to.push([lane, lane]); return; }
+        const at = lanes.indexOf(p);
+        if (at >= 0) { to.push([lane, at]); return; }
+        let next = lanes.indexOf(null);
+        if (next < 0) { next = lanes.length; lanes.push(null); }
+        lanes[next] = p;
+        to.push([lane, next]);
+      });
+      while (lanes.length && lanes[lanes.length - 1] == null) lanes.pop();
+      width = Math.max(width, lanes.length, lane + 1);
+      if (cap > 0) hidden = Math.max(hidden, lanes.filter((s, j) => s != null && j >= cap).length);
+      return {
+        lane: fold(lane), folded: cap > 0 && lane >= cap,
+        from: from.map(([a, b]) => [fold(a), fold(b)]), to: to.map(([a, b]) => [fold(a), fold(b)]), through: [...new Set(through.map(fold))],
+      };
+    });
+    return { rows, width: cap > 0 ? Math.min(width, cap + 1) : width, hidden };
+  }
+
+  return { FORMAT, parseLog, parseRefs, layout };
+});

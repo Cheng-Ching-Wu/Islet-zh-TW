@@ -1,0 +1,199 @@
+// Dev panel, Git tab (zh-TW fork): pick a local project and see the commit graph of all its branches,
+// like VS Code's Git Graph. Read-only. The lanes come from src/git-graph.js (window.GitGraph); git runs
+// in the main process (src/dev-projects.js). notch.js calls connect() once and draw() when the tab shows.
+(() => {
+  const $ = id => document.getElementById(id);
+  const tr = (text, vars) => window.I18N.tr(text, vars);
+  const locale = () => window.I18N.locale();
+  const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const NS = "http://www.w3.org/2000/svg";
+  const svgEl = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+
+  const CAP = 10, LANE = 14, PAD = 9, ROW = 24, MID = ROW / 2;
+  const COLORS = ["#0a84ff", "#30d158", "#ff9f0a", "#bf5af2", "#ff375f", "#64d2ff"], GREY = "#636366";
+  const KEY = "ggProject";
+
+  let ctx = { agentCwd: () => null };
+  let projects = { saved: [], agents: [] };
+  let current = "";           // path of the project shown
+  let graph = null;           // last gitGraph result, commits of every loaded page
+  let busy = false, menuOpen = false, request = 0;
+
+  const remember = p => { current = p || ""; try { if (p) localStorage.setItem(KEY, p); else localStorage.removeItem(KEY); } catch {} };
+  const recall = () => { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } };
+  const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+  const known = p => projects.saved.some(s => same(s.path, p)) || projects.agents.some(s => same(s.path, p));
+
+  function ago(ms, now = Date.now()) {
+    const s = Math.max(0, Math.round((now - ms) / 1000));
+    if (s < 60) return tr("now");
+    if (s < 3600) return tr("{n}m", { n: Math.round(s / 60) });
+    if (s < 86400) return tr("{n}h", { n: Math.round(s / 3600) });
+    if (s < 86400 * 7) return tr("{n}d", { n: Math.round(s / 86400) });
+    return new Date(ms).toLocaleDateString(locale(), { month: "numeric", day: "numeric" });
+  }
+
+  // ---- the project button and its menu ----
+  function drawHeader() {
+    const p = projects.saved.find(s => same(s.path, current)) || projects.agents.find(s => same(s.path, current));
+    $("ggName").textContent = p ? p.name : tr("Choose a project");
+    $("ggPath").textContent = p ? p.path : tr("Add a local git project to see its branches");
+    const head = graph?.status?.branch || "";
+    $("ggHead").textContent = head;
+    $("ggHead").hidden = !head;
+    $("ggProject").setAttribute("aria-expanded", String(menuOpen));
+  }
+
+  function pickRow(p, { agent = false } = {}) {
+    const li = make("li", { className: "gg-pick-row" });
+    const b = make("button", { type: "button", className: "gg-pick" });
+    b.setAttribute("role", "option");
+    b.setAttribute("aria-selected", String(same(p.path, current)));
+    b.append(make("span", { className: agent ? "gg-dot" : "gg-folder" }),
+      make("span", { className: "gg-pick-text" }, make("b", { textContent: p.name }), make("small", { textContent: agent ? tr("An agent is working here") : p.path })));
+    b.onclick = () => { closeMenu(); open(p.path); };
+    li.append(b);
+    if (!agent) {
+      const x = make("button", { type: "button", className: "gg-remove", textContent: "×", title: tr("Remove from the list") });
+      x.setAttribute("aria-label", tr("Remove {name} from the list", { name: p.name }));
+      x.onclick = () => remove(p.path);
+      li.append(x);
+    }
+    return li;
+  }
+
+  function drawMenu() {
+    const menu = $("ggMenu");
+    menu.hidden = !menuOpen;
+    if (!menuOpen) return;
+    const agents = projects.agents.filter(a => !projects.saved.some(s => same(s.path, a.path)));
+    const kids = [];
+    if (agents.length) kids.push(make("li", { className: "gg-sec", textContent: tr("Working now") }), ...agents.map(a => pickRow(a, { agent: true })));
+    if (projects.saved.length) kids.push(make("li", { className: "gg-sec", textContent: tr("My projects") }), ...projects.saved.map(p => pickRow(p)));
+    const add = make("button", { type: "button", className: "gg-add", textContent: tr("Add a project…") });
+    add.onclick = addProject;
+    kids.push(make("li", {}, add));
+    menu.replaceChildren(...kids);
+  }
+
+  function closeMenu() { menuOpen = false; drawMenu(); drawHeader(); }
+
+  async function addProject() {
+    closeMenu();
+    const r = await window.bridge.gitProjectAdd();
+    if (!r.ok) { note(r.error === "not-a-repo" ? tr("That folder isn't inside a git repository.") : tr("Couldn't save the project list: {error}", { error: r.error })); return; }
+    projects = r.value;
+    if (r.chosen) open(r.chosen); else drawHeader();
+  }
+
+  async function remove(p) {
+    const r = await window.bridge.gitProjectRemove(p);
+    if (!r.ok) { note(tr("Couldn't save the project list: {error}", { error: r.error })); return; }
+    projects = r.value;
+    if (same(p, current) && !known(p)) { remember(""); graph = null; drawGraph(); }
+    drawMenu(); drawHeader();
+  }
+
+  function note(text) { $("ggNote").textContent = text; $("ggNote").hidden = !text; }
+
+  // ---- the graph ----
+  async function open(p, { more = false } = {}) {
+    if (!more) { remember(p); graph = null; }
+    const id = ++request;
+    busy = true; drawHeader(); drawMore();
+    const r = await window.bridge.gitGraph(p, more && graph ? graph.commits.length : 0);
+    if (id !== request) return;
+    busy = false;
+    if (r.error) {
+      graph = null;
+      note(r.error === "not-allowed" ? tr("Add this project again to see it.") : tr("Not a git repository, or git isn't installed."));
+    } else {
+      note("");
+      graph = more && graph ? { ...r, commits: [...graph.commits, ...r.commits] } : r;
+    }
+    drawHeader(); drawGraph();
+  }
+
+  // the dashed "uncommitted changes" row sits on the checked-out commit's lane
+  function withWorkingTree(g) {
+    const n = g.status?.files?.length || 0;
+    if (!n) return g.commits;
+    const head = g.commits.find(c => c.refs.some(r => r.kind === "head"));
+    return [{ sha: "WIP", parents: head ? [head.sha] : [], author: "", time: Date.now(), refs: [], subject: tr("Uncommitted changes ({n})", { n }), wip: true }, ...g.commits];
+  }
+
+  const x = l => PAD + l * LANE;
+  const curve = (a, y1, b, y2) => (a === b ? `M${x(a)} ${y1}V${y2}` : `M${x(a)} ${y1}C${x(a)} ${(y1 + y2) / 2} ${x(b)} ${(y1 + y2) / 2} ${x(b)} ${y2}`);
+  const colorOf = l => (l >= CAP ? GREY : COLORS[l % COLORS.length]);
+
+  function rowSvg(row, width, wip) {
+    const w = PAD * 2 + (width - 1) * LANE;
+    const svg = svgEl("svg", { width: w, height: ROW, viewBox: `0 0 ${w} ${ROW}`, "aria-hidden": "true", class: "gg-lines" });
+    const paths = new Map(), add = (lane, d, dash) => { const k = dash ? "dash" : colorOf(lane); paths.set(k, (paths.get(k) || "") + d); };
+    for (const l of row.through) add(l, curve(l, 0, l, ROW));
+    for (const [a, b] of row.from) add(a, curve(a, 0, b, MID), wip);
+    for (const [a, b] of row.to) add(b, curve(a, MID, b, ROW), wip);
+    for (const [k, d] of paths) svg.append(svgEl("path", k === "dash" ? { d, stroke: "#98989f", "stroke-dasharray": "2 3" } : { d, stroke: k }));
+    const c = colorOf(row.lane);
+    svg.append(svgEl("circle", wip ? { cx: x(row.lane), cy: MID, r: 4.5, fill: "#000", stroke: "#98989f", "stroke-dasharray": "2 2" }
+      : row.head ? { cx: x(row.lane), cy: MID, r: 4.5, fill: "#000", stroke: c } : { cx: x(row.lane), cy: MID, r: 4, fill: c, stroke: c }));
+    return svg;
+  }
+
+  function badges(refs) {
+    const shown = refs.slice(0, 2).map(r => make("span", { className: `gg-ref ${r.kind}`, textContent: r.name, title: r.name }));
+    if (refs.length > 2) shown.push(make("span", { className: "gg-ref more", textContent: `+${refs.length - 2}`, title: refs.slice(2).map(r => r.name).join("\n") }));
+    return make("span", { className: "gg-refs" }, ...shown);
+  }
+
+  function drawGraph() {
+    const list = $("ggList");
+    $("tabGitN").textContent = graph?.status?.files?.length || "";
+    if (!graph) {
+      list.replaceChildren(make("li", { className: "gg-empty", textContent: busy ? tr("Loading…") : current ? "" : tr("Choose a project above, or add one from your computer.") }));
+      $("ggFolded").hidden = true; drawMore(); return;
+    }
+    const commits = withWorkingTree(graph);
+    if (!commits.length) { list.replaceChildren(make("li", { className: "gg-empty", textContent: tr("No commits yet") })); $("ggFolded").hidden = true; drawMore(); return; }
+    const { rows, width, hidden } = window.GitGraph.layout(commits, CAP);
+    const now = Date.now();
+    list.replaceChildren(...commits.map((c, i) => {
+      const row = { ...rows[i], head: c.refs.some(r => r.kind === "head") };
+      const li = make("li", { className: c.wip ? "gg-row wip" : "gg-row" });
+      if (!c.wip) li.title = `${c.sha.slice(0, 7)} · ${c.author} · ${new Date(c.time).toLocaleString(locale())}`;
+      li.append(rowSvg(row, width, c.wip), badges(c.refs), make("span", { className: "gg-subj", textContent: c.subject }), make("span", { className: "gg-time", textContent: c.wip ? "" : ago(c.time, now) }));
+      return li;
+    }));
+    $("ggFolded").hidden = !hidden;
+    $("ggFolded").textContent = tr("{n} more branches share the grey line on the right", { n: hidden });
+    drawMore();
+  }
+
+  function drawMore() {
+    $("ggMore").hidden = !graph?.more;
+    $("ggMore").disabled = busy;
+  }
+
+  // ---- entry points ----
+  async function draw() {
+    projects = await window.bridge.gitProjects();
+    const agent = ctx.agentCwd();
+    const pick = [recall(), agent, projects.saved[0]?.path].find(p => p && known(p)) || "";
+    drawMenu();
+    if (pick) await open(pick); else { remember(""); graph = null; drawHeader(); drawGraph(); }
+  }
+
+  function connect(c) {
+    ctx = { ...ctx, ...c };
+    $("ggProject").onclick = async () => {
+      menuOpen = !menuOpen;
+      if (menuOpen) projects = await window.bridge.gitProjects();
+      drawMenu(); drawHeader();
+    };
+    $("ggRefresh").onclick = () => (current ? open(current) : draw());
+    $("ggMore").onclick = () => current && open(current, { more: true });
+    $("ggMenu").addEventListener("keydown", e => { if (e.key === "Escape") { closeMenu(); $("ggProject").focus(); } });
+  }
+
+  window.GitGraphPanel = { connect, draw, ago };
+})();

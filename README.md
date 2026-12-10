@@ -21,7 +21,7 @@ A Dynamic-Island-style pill at the top of your screen for **music**, **Claude Co
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
 <img alt="Windows 10 / 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=flat-square&logo=windows11&logoColor=white">
 <img alt="Electron 45" src="https://img.shields.io/badge/Electron-45-47848f?style=flat-square&logo=electron&logoColor=white">
-<img alt="594 tests passing" src="https://img.shields.io/badge/tests-594%20passing-34c759?style=flat-square">
+<img alt="606 tests passing" src="https://img.shields.io/badge/tests-606%20passing-34c759?style=flat-square">
 
 <sub>Featured on <a href="https://makerroster.com/products/islet">MakerRoster</a> · <a href="https://www.sideprojectors.com/project/115638/islet-dynamic-island-for-windows">SideProjectors</a></sub>
 
@@ -181,7 +181,7 @@ The dock row opens a tall view with every tool, each in its own panel:
 | 🕒 **World clock** | Times in other cities |
 | 📋 **Clipboard** · 📝 **Notes** · 🗂️ **Shelf** | History with pins, quick notes, drag files in and out |
 | ⏱️ **Timer** | Timer, Pomodoro, stopwatch, Focus Mode |
-| 💻 **Dev** | Git status, listening ports, snippets and clipboard decoding |
+| 💻 **Dev** | Commit graph of a local git project, listening ports, snippets and clipboard decoding |
 | 📊 **System** · 🤖 **AI coding** | Live PC stats; your agent sessions, context use and Claude / Codex plan limits |
 
 The **pet** reacts to your PC. The first matching mood wins:
@@ -345,7 +345,7 @@ src/main.js ── window, tray, hotkeys, powerMonitor, config, IPC
 ### 🛠️ Develop
 
 ```powershell
-npm test     # 75 test files, node --test
+npm test     # 76 test files, node --test
 node_modules\electron\dist\electron.exe . --remote-debugging-port=9333   # then chrome://inspect
 ```
 

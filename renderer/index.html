@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="notch.css">
 <link rel="stylesheet" href="today.css">
 <link rel="stylesheet" href="charge-edge.css">
+<link rel="stylesheet" href="git-graph.css">
 </head>
 <body>
 <div class="notch" id="notch" tabindex="0" role="button" aria-expanded="false" aria-label="Now playing. Hover to expand">
@@ -182,8 +183,15 @@
         </div>
         <div class="dev">
           <div class="dsec" data-tab="git">
-            <div class="dhead"><span class="gitline" id="gitLine"></span><small id="gitRepo"></small></div>
-            <ul class="gitfiles" id="gitFiles"></ul>
+            <div class="gg-bar">
+              <button type="button" class="gg-project" id="ggProject" aria-haspopup="listbox" aria-expanded="false" aria-controls="ggMenu"><span class="gg-folder" aria-hidden="true"></span><span class="gg-pick-text"><b id="ggName">Choose a project</b><small id="ggPath"></small></span><span class="gg-head" id="ggHead" hidden></span></button>
+              <button type="button" class="gg-refresh" id="ggRefresh" title="Refresh" aria-label="Refresh"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+              <ul class="gg-menu" id="ggMenu" role="listbox" aria-label="Projects" hidden></ul>
+            </div>
+            <p class="gg-note" id="ggNote" role="status" hidden></p>
+            <p class="gg-folded" id="ggFolded" hidden></p>
+            <ul class="gg-list" id="ggList" aria-label="Commits"></ul>
+            <button type="button" class="gg-more" id="ggMore" hidden>Load more</button>
           </div>
           <div class="dsec" data-tab="ports" hidden>
             <div class="dhead"><span>Local dev servers</span><button class="link" id="portsRefresh" title="Look again">Refresh</button></div>
@@ -315,6 +323,8 @@
 <script src="notes-panel.js"></script>
 <script src="today-panel.js"></script>
 <script src="charge-edge.js"></script>
+<script src="../src/git-graph.js"></script>
+<script src="git-graph-panel.js"></script>
 <script src="notch.js"></script>
 </body>
 </html>

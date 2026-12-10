@@ -48,6 +48,11 @@ contextBridge.exposeInMainWorld("bridge", {
   copyText: t => ipcRenderer.send("copyText", t),
   pickColor: () => ipcRenderer.invoke("pickColor"), // zh-TW fork: { ok, value: "#rrggbb" | null (cancelled) } or { ok: false, error }
   devGit: cwd => ipcRenderer.invoke("devGit", cwd),
+  // zh-TW fork: Git tab projects and commit graph (src/dev-projects.js)
+  gitProjects: () => ipcRenderer.invoke("gitProjects"),
+  gitProjectAdd: () => ipcRenderer.invoke("gitProjectAdd"),
+  gitProjectRemove: path => ipcRenderer.invoke("gitProjectRemove", path),
+  gitGraph: (path, skip) => ipcRenderer.invoke("gitGraph", path, skip),
   devPorts: () => ipcRenderer.invoke("devPorts"),
   devKill: pid => ipcRenderer.invoke("devKill", pid),
   devOpenPort: port => ipcRenderer.send("devOpenPort", port),

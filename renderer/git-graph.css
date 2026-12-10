@@ -1,0 +1,53 @@
+/* Dev panel, Git tab (zh-TW fork): project picker and commit graph (renderer/git-graph-panel.js).
+   Buttons in list items are prefixed with .dev to beat notch.css's .panel li button. */
+.gg-bar { position: relative; display: flex; align-items: center; gap: 6px; flex: none; }
+.gg-bar > button { height: 40px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1px var(--border); }
+.gg-bar > button:hover { background: var(--secondary); }
+.gg-bar > button:active { transform: none; }
+.gg-project { flex: 1; min-width: 0; width: auto; display: flex; align-items: center; gap: 10px; padding: 0 12px; text-align: left; font: inherit; }
+.gg-refresh { width: 40px; flex: none; }
+.gg-refresh svg.i { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gg-pick-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.gg-pick-text b { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gg-pick-text small { font: 10.5px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gg-head { flex: none; font: 600 11px var(--mono); color: var(--ok); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gg-head[hidden] { display: none; }
+/* a folder outline, and the amber dot of a project an agent is working in */
+.gg-folder { flex: none; width: 14px; height: 11px; border: 1.5px solid var(--muted); border-radius: 2px 3px 3px 3px; box-sizing: border-box; position: relative; }
+.gg-folder::before { content: ""; position: absolute; left: -1.5px; top: -4px; width: 6px; height: 3px; border: 1.5px solid var(--muted); border-bottom: 0; border-radius: 2px 2px 0 0; }
+.gg-dot { flex: none; width: 8px; height: 8px; margin: 0 3px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 6px var(--warn); }
+
+.dev .gg-menu { position: absolute; z-index: 5; top: 46px; left: 0; right: 46px; flex: none; max-height: 300px; overflow-y: auto; margin: 0; padding: 6px; list-style: none; gap: 2px;
+  border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--input), 0 18px 40px #000c; }
+.dev .gg-menu[hidden] { display: none; }
+.gg-sec { padding: 6px 8px 2px; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; color: var(--muted); }
+.gg-pick-row { display: flex; align-items: center; gap: 2px; }
+.dev .gg-pick, .dev .gg-add { flex: 1; min-width: 0; width: auto; height: auto; min-height: 40px; display: flex; align-items: center; gap: 10px; padding: 4px 10px; border-radius: 8px; text-align: left; font: inherit; }
+.dev .gg-pick[aria-selected="true"] { background: var(--secondary); }
+.dev .gg-pick:active, .dev .gg-add:active { transform: none; }
+.dev .gg-add { color: #64d2ff; font-size: 12.5px; }
+.dev .gg-remove { flex: none; width: 32px; height: 32px; padding: 0; display: grid; place-items: center; border-radius: 8px; text-align: center; color: var(--muted); font-size: 16px; }
+.dev .gg-remove:hover { color: #ff453a; }
+
+.gg-note, .gg-folded { flex: none; margin: 0; padding: 6px 10px; border-radius: 8px; background: #ffffff0d; font-size: 11.5px; color: var(--muted); }
+.gg-note[hidden], .gg-folded[hidden] { display: none; }
+
+.dev .gg-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; gap: 0; }
+.gg-row { display: flex; align-items: center; gap: 8px; height: 24px; padding-right: 8px; border-radius: 6px; min-width: 0; }
+.gg-row:hover { background: #ffffff0a; }
+.gg-lines { flex: none; overflow: visible; }
+.gg-lines path { fill: none; stroke-width: 2; stroke-linecap: round; }
+.gg-refs { display: flex; gap: 4px; flex: none; }
+.gg-refs:empty { display: none; }
+.gg-ref { display: inline-block; height: 17px; line-height: 17px; max-width: 120px; padding: 0 6px; border-radius: 5px; font: 600 10px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gg-ref.head { background: var(--ok); color: #04210d; }
+.gg-ref.branch { background: #0a84ff33; color: #8cc4ff; }
+.gg-ref.remote, .gg-ref.more { background: #ffffff14; color: #c7c7cc; }
+.gg-ref.tag { background: #ff9f0a26; color: #ffc163; }
+.gg-subj { flex: 1; min-width: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gg-row.wip .gg-subj { font-style: italic; color: var(--muted); }
+.gg-time { flex: none; width: 56px; text-align: right; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gg-empty { padding: 16px 8px; font-size: 12px; color: var(--muted); text-align: center; }
+.gg-more { flex: none; width: 100%; height: 32px; border-radius: 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--border); font: inherit; font-size: 12px; color: var(--muted); }
+.gg-more[hidden] { display: none; }
+.gg-more:active { transform: none; }

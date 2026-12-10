@@ -1728,21 +1728,10 @@ async function drawSys() {
 // ---- Dev: git for the project an agent works in, local servers, snippets, clipboard decoding ----
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 function drawDev() { drawGit(); drawPorts(); drawSnippets(); drawDecode(); }
-async function drawGit() {
-  // the project of the session shown in the pill, else the newest one with a folder
-  const s = [shown(), ...sessions].find(x => x?.cwd);
-  const g = s ? await window.bridge.devGit(s.cwd) : null;
-  $("gitRepo").textContent = g ? g.repo : "";
-  if (!g) {
-    $("gitLine").textContent = s ? tr("Not a git repository") : tr("Start Claude Code or Codex in a project to see its git status");
-    $("gitFiles").replaceChildren(); $("tabGitN").textContent = "";
-    return;
-  }
-  const sync = [g.ahead ? `↑${g.ahead}` : "", g.behind ? `↓${g.behind}` : ""].filter(Boolean).join(" ") || tr("in sync");
-  $("gitLine").replaceChildren(el("b", { textContent: g.branch }), el("span", { textContent: ` · ${sync} · ${g.files.length ? tr("{n} changed", { n: g.files.length }) : tr("clean")}` }));
-  $("tabGitN").textContent = g.files.length || "";
-  $("gitFiles").replaceChildren(...g.files.slice(0, 30).map(f => el("li", { title: f.file }, el("i", { textContent: f.code, className: `c${f.code === "?" ? "N" : f.code}` }), el("span", { textContent: f.file }))));
-}
+// zh-TW fork: the Git tab is a commit graph of a local project you pick (renderer/git-graph-panel.js);
+// the project of the session shown in the pill, else the newest one with a folder, is offered first
+window.GitGraphPanel.connect({ agentCwd: () => [shown(), ...sessions].find(x => x?.cwd)?.cwd || null });
+function drawGit() { window.GitGraphPanel.draw(); }
 async function drawPorts() {
   const list = await window.bridge.devPorts();
   $("tabPortsN").textContent = list.length || "";

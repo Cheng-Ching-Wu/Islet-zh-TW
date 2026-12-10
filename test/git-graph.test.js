@@ -1,0 +1,178 @@
+// zh-TW fork: the Dev panel's Git Graph (src/git-graph.js, src/dev-projects.js)
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { parseLog, parseRefs, layout, FORMAT } = require("../src/git-graph");
+const projects = require("../src/dev-projects");
+
+const rec = (sha, parents, refs = "", subject = "s", author = "A", time = 1700000000) => [sha, parents.join(" "), author, time, refs, subject].join("\x1f") + "\x1e";
+const c = (sha, ...parents) => ({ sha, parents });
+
+test("parseLog reads every field, and subjects with any character survive", () => {
+  const text = rec("a".repeat(40), ["b".repeat(40), "c".repeat(40)], "HEAD -> main, tag: v1", "合併 | feat: a\tb", "Cheng", 1765000000) + "\n" + rec("b".repeat(40), [], "", "root");
+  const [m, r] = parseLog(text);
+  assert.deepStrictEqual(m.parents, ["b".repeat(40), "c".repeat(40)]);
+  assert.strictEqual(m.subject, "合併 | feat: a\tb");
+  assert.strictEqual(m.author, "Cheng");
+  assert.strictEqual(m.time, 1765000000000);
+  assert.deepStrictEqual(m.refs, [{ kind: "head", name: "main" }, { kind: "tag", name: "v1" }]);
+  assert.deepStrictEqual(r.parents, []);
+  assert.deepStrictEqual(parseLog(""), []);
+  assert.deepStrictEqual(parseLog("garbage\x1fno\x1e"), []);
+  assert.match(FORMAT, /%H%x1f%P/);
+});
+
+test("parseRefs tells local, remote and tag refs apart and drops remote HEAD pointers", () => {
+  assert.deepStrictEqual(parseRefs("HEAD -> develop, origin/develop, origin/HEAD, feature/note-snap, tag: v0.4.1, upstream/main", ["origin", "upstream"]), [
+    { kind: "head", name: "develop" }, { kind: "remote", name: "origin/develop" }, { kind: "branch", name: "feature/note-snap" },
+    { kind: "tag", name: "v0.4.1" }, { kind: "remote", name: "upstream/main" },
+  ]);
+  assert.deepStrictEqual(parseRefs("origin/x", ["fork"]), [{ kind: "branch", name: "origin/x" }]); // not a remote of this repo
+  assert.deepStrictEqual(parseRefs("HEAD"), []); // detached HEAD alone adds nothing
+});
+
+test("layout: a straight history stays in one lane", () => {
+  const { rows, width } = layout([c("3", "2"), c("2", "1"), c("1")]);
+  assert.strictEqual(width, 1);
+  assert.deepStrictEqual(rows.map(r => r.lane), [0, 0, 0]);
+  assert.deepStrictEqual(rows[0].to, [[0, 0]]);
+  assert.deepStrictEqual(rows[2].to, []); // the root ends its lane
+});
+
+test("layout: a merge opens a lane for the second parent and closes it where the branch forked", () => {
+  // M merges F into main; F and B both come from R
+  const { rows, width } = layout([c("M", "B", "F"), c("F", "R"), c("B", "R"), c("R")]);
+  assert.strictEqual(width, 2);
+  assert.deepStrictEqual(rows.map(r => r.lane), [0, 1, 0, 0]);
+  assert.deepStrictEqual(rows[0].to, [[0, 0], [0, 1]]);
+  assert.deepStrictEqual(rows[1].through, [0]); // main passes by F
+  assert.deepStrictEqual(rows[2].to, [[0, 0]]);
+  assert.deepStrictEqual(rows[2].through, [1]);
+  assert.deepStrictEqual(rows[3].from, [[0, 0], [1, 0]]); // both lanes meet at R
+});
+
+test("layout: an octopus merge, and branch tips that nothing points at yet", () => {
+  const oct = layout([c("O", "a", "b", "c"), c("a", "r"), c("b", "r"), c("c", "r"), c("r")]);
+  assert.strictEqual(oct.width, 3);
+  assert.deepStrictEqual(oct.rows[0].to, [[0, 0], [0, 1], [0, 2]]);
+  // two unrelated tips: the second takes a new lane
+  const tips = layout([c("x", "r"), c("y", "r"), c("r")]);
+  assert.deepStrictEqual(tips.rows.map(r => r.lane), [0, 1, 0]);
+});
+
+test("layout: lanes past the cap fold into one grey lane", () => {
+  // 13 branch tips open at once, all forking from root
+  const list = [...Array.from({ length: 13 }, (_, i) => c("t" + i, "root")), c("root")];
+  const open = layout(list);
+  assert.strictEqual(open.width, 13);
+  assert.strictEqual(open.hidden, 0);
+  const capped = layout(list, 10);
+  assert.strictEqual(capped.width, 11);
+  assert.strictEqual(capped.hidden, 3);
+  assert.ok(capped.rows.every(r => r.lane <= 10 && r.through.every(l => l <= 10)));
+  assert.deepStrictEqual(capped.rows.slice(10, 13).map(r => [r.lane, r.folded]), [[10, true], [10, true], [10, true]]);
+});
+
+test("project list: added goes first without duplicates; removed and touched match paths case-insensitively", () => {
+  const a = path.resolve("C:/work/A"), b = path.resolve("C:/work/B");
+  let list = projects.added([], a, 1);
+  list = projects.added(list, b, 2);
+  list = projects.added(list, a.toUpperCase(), 3);
+  assert.deepStrictEqual(list.map(p => p.name.toLowerCase()), ["a", "b"]);
+  assert.strictEqual(projects.removed(list, b.toLowerCase()).length, 1);
+  assert.strictEqual(projects.touched(list, b, 9)[1].last, 9);
+  assert.strictEqual(projects.clean({ path: "relative/x" }), null);
+});
+
+test("project list saves to userData and reads back only clean entries", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "islet-gg-"));
+  const a = path.join(dir, "repo");
+  projects.save(dir, [{ path: a, name: "repo", last: 5 }, { path: "nope" }, { path: a }]);
+  assert.deepStrictEqual(projects.load(dir), [{ path: a, name: "repo", last: 5 }]);
+  fs.writeFileSync(path.join(dir, "dev-projects.json"), "{broken");
+  assert.deepStrictEqual(projects.load(dir), []);
+});
+
+test("git runs only in a listed or agent-reported folder that exists", () => {
+  const dir = path.resolve("C:/work/A"), agent = path.resolve("C:/work/agent");
+  const isDir = () => ({ isDirectory: () => true });
+  const list = [{ path: dir, name: "A", last: 0 }];
+  assert.strictEqual(projects.allowed(dir.toLowerCase(), list, new Set(), isDir), path.resolve(dir.toLowerCase()));
+  assert.strictEqual(projects.allowed(agent, list, new Set([agent]), isDir), agent);
+  assert.strictEqual(projects.allowed(path.resolve("C:/Windows"), list, new Set([agent]), isDir), null);
+  assert.strictEqual(projects.allowed("relative", list, new Set(), isDir), null);
+  assert.strictEqual(projects.allowed(dir, list, new Set(), () => { throw new Error("gone"); }), null);
+});
+
+// ---- the panel, in a stand-in DOM ----
+const vm = require("vm");
+function panel(bridge, agentCwd = null) {
+  const node = tag => {
+    const el = { tag, kids: [], attrs: {}, hidden: false, textContent: "", className: "", disabled: false };
+    el.setAttribute = (k, v) => { el.attrs[k] = String(v); };
+    el.append = (...k) => el.kids.push(...k);
+    el.replaceChildren = (...k) => { el.kids = k; };
+    el.addEventListener = () => {};
+    el.focus = () => {};
+    return el;
+  };
+  const ids = {};
+  const store = {};
+  const window = { bridge, I18N: { tr: (t, v = {}) => t.replace(/\{(\w+)\}/g, (_, k) => v[k]), locale: () => "en" } };
+  const sandbox = {
+    window, self: window,
+    document: { getElementById: id => (ids[id] ||= node("div")), createElement: node, createElementNS: (_, t) => node(t) },
+    localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } },
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../src/git-graph.js"), "utf8"), sandbox);
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../renderer/git-graph-panel.js"), "utf8"), sandbox);
+  window.GitGraphPanel.connect({ agentCwd: () => agentCwd });
+  return { p: window.GitGraphPanel, ids, store };
+}
+
+test("panel: opens the agent's project first, draws a row per commit plus the uncommitted row", async () => {
+  const calls = [];
+  const bridge = {
+    gitProjects: async () => ({ saved: [{ path: "C:\\saved", name: "saved", last: 1 }], agents: [{ path: "C:\\agent", name: "agent" }] }),
+    gitGraph: async (p, skip) => {
+      calls.push([p, skip]);
+      return { path: p, status: { branch: "main", files: [{ code: "M", file: "a" }] }, more: true,
+        commits: [{ sha: "b".repeat(40), parents: ["a".repeat(40)], author: "A", time: Date.now(), refs: [{ kind: "head", name: "main" }], subject: "two" },
+          { sha: "a".repeat(40), parents: [], author: "A", time: Date.now() - 2 * 86400000, refs: [], subject: "one" }] };
+    },
+  };
+  const { p, ids, store } = panel(bridge, "C:\\agent");
+  await p.draw();
+  assert.deepStrictEqual(calls, [["C:\\agent", 0]]);
+  assert.strictEqual(store.ggProject, "C:\\agent");
+  assert.strictEqual(ids.ggHead.textContent, "main");
+  assert.strictEqual(ids.ggList.kids.length, 3); // uncommitted + 2 commits
+  assert.strictEqual(ids.ggList.kids[0].className, "gg-row wip");
+  assert.strictEqual(ids.tabGitN.textContent, 1);
+  assert.strictEqual(ids.ggMore.hidden, false);
+  await ids.ggMore.onclick();
+  assert.deepStrictEqual(calls.at(-1), ["C:\\agent", 2]); // the next page starts after what's loaded
+  assert.strictEqual(ids.ggList.kids.length, 5);
+});
+
+test("panel: with no projects it asks you to add one, and a refused folder shows a note", async () => {
+  const empty = panel({ gitProjects: async () => ({ saved: [], agents: [] }), gitGraph: async () => assert.fail("no git without a project") });
+  await empty.p.draw();
+  assert.strictEqual(empty.ids.ggName.textContent, "Choose a project");
+  assert.match(empty.ids.ggList.kids[0].textContent, /add one/);
+  const refused = panel({ gitProjects: async () => ({ saved: [{ path: "C:\\x", name: "x" }], agents: [] }), gitGraph: async () => ({ error: "not-a-repo" }) });
+  await refused.p.draw();
+  assert.strictEqual(refused.ids.ggNote.hidden, false);
+  assert.match(refused.ids.ggNote.textContent, /git/);
+});
+
+test("panel: relative times", () => {
+  const { p } = panel({});
+  const now = Date.UTC(2026, 11, 10, 12);
+  assert.strictEqual(p.ago(now - 30e3, now), "now");
+  assert.strictEqual(p.ago(now - 5 * 60e3, now), "{n}m".replace("{n}", 5));
+  assert.strictEqual(p.ago(now - 3 * 3600e3, now), "3h");
+  assert.strictEqual(p.ago(now - 2 * 86400e3, now), "2d");
+});

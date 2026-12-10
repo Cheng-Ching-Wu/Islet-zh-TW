@@ -1028,6 +1028,8 @@ ipcMain.handle("linksSave", (_, list) => saveResult("links", () => saveLinks(app
 ipcMain.on("copyText", (_, t) => { if (typeof t === "string" && t.length <= 100) clipboard.writeText(t); });
 // ---- dev panel: git, local ports, snippets, clipboard decoding (dev-tools.js) ----
 const runOut = (cmd, args, opts = {}) => new Promise(resolve => execFile(cmd, args, { windowsHide: true, timeout: 8000, maxBuffer: 4e6, ...opts }, (err, out) => resolve(err ? null : String(out))));
+// zh-TW fork: the Git tab's local projects and commit graph (src/dev-projects.js)
+require("./dev-projects").register({ app, ipcMain, dialog, runOut, parseStatus: devTools.parseGit, known: () => knownCwds, saveResult });
 ipcMain.handle("devGit", async (_, cwd) => {
   if (typeof cwd !== "string" || !cwd || !path.isAbsolute(cwd)) return null;
   try { if (!fs.statSync(cwd).isDirectory()) return null; } catch { return null; }
