@@ -1,7 +1,8 @@
 // Dev panel, Git tab (zh-TW fork): pick a local project and see the commit graph of all its branches,
 // like VS Code's Git Graph. Read-only. The lanes come from src/git-graph.js (window.GitGraph); git runs
 // in the main process (src/dev-projects.js). notch.js calls connect() once and draw() when the tab shows.
-// Clicking a row opens its details under it: the whole message and the files it changed.
+// Clicking a row opens its details under it: the whole message and the files it changed; clicking a
+// file there opens its diff under it.
 (() => {
   const $ = id => document.getElementById(id);
   const tr = (text, vars) => window.I18N.tr(text, vars);
@@ -22,6 +23,8 @@
   let openSha = "", copied = "", clicks = 0;
   let reveal = null;          // { sha, wrap, button } of the details on screen, to fold them away
   const details = new Map();  // sha -> gitCommit result, or { loading: true }
+  const diffs = new Map();    // sha + "\0" + file -> gitDiff result
+  const openFiles = new Set(); // the same keys, for the diffs shown
   let drawn = null;           // { commits, rows, width, now, pages } of the list on screen
   let fresh = null;           // { from, count }: the page "Load more" just added, animated in once
   const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -105,7 +108,7 @@
 
   // ---- the graph ----
   async function open(p, { more = false } = {}) {
-    if (!more) { remember(p); graph = null; openSha = ""; details.clear(); }
+    if (!more) { remember(p); graph = null; openSha = ""; details.clear(); diffs.clear(); openFiles.clear(); }
     const id = ++request;
     busy = true; drawHeader(); drawMore();
     const before = more && graph ? graph.commits.length : 0;
@@ -223,13 +226,23 @@
       li.append(rails(new Set([...row.through, ...row.from.map(([a]) => a)]), width, false, "gg-rails top"));
     }
     if (open) {
-      // the details sit in a grid row that goes from 0fr to 1fr, so the height animates to fit
-      const wrap = make("div", { className: animate ? "gg-reveal" : "gg-reveal open" }, make("div", { className: "gg-reveal-in" }, detailBox(c, PAD * 2 + (width - 1) * LANE)));
+      const wrap = grow(detailBox(c, PAD * 2 + (width - 1) * LANE), animate);
       li.append(continuing(row, width, c.wip), wrap);
       reveal = { sha: c.sha, wrap, button: b };
-      if (animate) frame(() => { wrap.className = "gg-reveal open"; });
     }
     return li;
+  }
+
+  // content in a grid row that goes from 0fr to 1fr, so the height animates to fit; fold() reverses it
+  function grow(content, animate) {
+    const wrap = make("div", { className: animate ? "gg-reveal" : "gg-reveal open" }, make("div", { className: "gg-reveal-in" }, content));
+    if (animate) frame(() => { wrap.className = "gg-reveal open"; });
+    return wrap;
+  }
+  function fold(wrap, done) {
+    if (!animated()) { wrap.remove(); done?.(); return; }
+    wrap.className = "gg-reveal";
+    setTimeout(() => { wrap.remove(); done?.(); }, FOLD_MS);
   }
 
   function redrawRow(i, animate = false) {
@@ -277,12 +290,70 @@
   }
 
   const fileTitle = code => ({ M: tr("Modified"), A: tr("Added"), D: tr("Deleted"), R: tr("Renamed"), C: tr("Copied from another file"), T: tr("Type changed"), U: tr("Unmerged"), "?": tr("Untracked") })[code] || code;
-  function fileList(files, more) {
-    const ul = make("ul", { className: "gg-files" }, ...files.map(f => make("li", { title: f.from ? `${f.from} → ${f.file}` : f.file },
-      make("b", { className: `gg-fc c${f.code === "?" ? "N" : f.code}`, textContent: f.code, title: fileTitle(f.code) }),
-      make("span", { textContent: f.from ? `${f.from} → ${f.file}` : f.file }))));
+  // each file is a button: it opens that file's diff under it
+  function fileList(c, files, more) {
+    const ul = make("ul", { className: "gg-files" }, ...files.map(f => fileItem(c, f)));
     if (more) ul.append(make("li", { className: "gg-files-more", textContent: tr("{n} more files", { n: more }) }));
     return ul;
+  }
+
+  const diffKey = (c, f) => `${c.sha}\0${f.file}`;
+  function fileItem(c, f) {
+    const name = f.from ? `${f.from} → ${f.file}` : f.file, k = diffKey(c, f);
+    const b = make("button", { type: "button", className: "gg-file", title: name },
+      make("b", { className: `gg-fc c${f.code === "?" ? "N" : f.code}`, textContent: f.code, title: fileTitle(f.code) }),
+      make("span", { textContent: name }));
+    b.setAttribute("aria-expanded", String(openFiles.has(k)));
+    const li = make("li", { className: "gg-file-item" }, b);
+    if (openFiles.has(k) && diffs.has(k)) li.append(grow(diffView(diffs.get(k)), false));
+    b.onclick = () => toggleFile(c, f, li, b);
+    return li;
+  }
+
+  async function toggleFile(c, f, li, b) {
+    const k = diffKey(c, f);
+    if (openFiles.has(k)) {
+      openFiles.delete(k);
+      b.setAttribute("aria-expanded", "false");
+      const wrap = [...(li.children || [])].find(e => e !== b);
+      if (wrap) fold(wrap);
+      return;
+    }
+    if (b.getAttribute("aria-busy") === "true") return;
+    if (!diffs.has(k)) {
+      const project = current;
+      b.setAttribute("aria-busy", "true");
+      const d = await window.bridge.gitDiff(project, c.sha, f.file, f.from);
+      b.setAttribute("aria-busy", "false");
+      if (project !== current) return;
+      diffs.set(k, d);
+    }
+    openFiles.add(k);
+    b.setAttribute("aria-expanded", "true");
+    li.append(grow(diffView(diffs.get(k)), animated()));
+  }
+
+  // the patch: a hunk header, then each line with its old and new line numbers
+  function diffView(d) {
+    const box = make("div", { className: "gg-diff" });
+    const say = text => { box.append(make("p", { className: "gg-diff-note", textContent: text })); return box; };
+    if (!d || d.error) return say(tr("Couldn't show the changes in this file."));
+    if (d.missing) return say(tr("Couldn't read this file."));
+    if (d.binary) return say(tr("Binary file: no text to compare."));
+    if (!d.hunks.length) return say(tr("No changes to the text in this file."));
+    const rows = [];
+    for (const h of d.hunks) {
+      rows.push(make("div", { className: "gg-hunk", textContent: h.head }));
+      for (const l of h.lines) {
+        rows.push(make("div", { className: l.t === "+" ? "gg-dl add" : l.t === "-" ? "gg-dl del" : "gg-dl" },
+          make("span", { className: "gg-ln", textContent: l.a || "" }), make("span", { className: "gg-ln", textContent: l.b || "" }),
+          make("span", { className: "gg-sg", textContent: l.t === " " ? "" : l.t }), make("span", { className: "gg-dt", textContent: l.text })));
+      }
+    }
+    box.append(make("div", { className: "gg-diff-in" }, ...rows));
+    if (d.untracked) box.prepend(make("p", { className: "gg-diff-note", textContent: tr("Not tracked by git yet: the whole file is new.") }));
+    if (d.truncated) box.append(make("p", { className: "gg-diff-note", textContent: tr("Showing the first {n} lines.", { n: d.hunks.reduce((n, h) => n + h.lines.length, 0) }) }));
+    return box;
   }
 
   function detailBox(c, indent) {
@@ -291,7 +362,7 @@
     if (c.wip) {
       const files = graph?.status?.files || [];
       box.append(make("p", { className: "gg-meta", textContent: tr("Not committed yet") }),
-        make("p", { className: "gg-files-h", textContent: tr("Changed files ({n})", { n: files.length }) }), fileList(files, 0));
+        make("p", { className: "gg-files-h", textContent: tr("Changed files ({n})", { n: files.length }) }), fileList(c, files, 0));
       return box;
     }
     const d = details.get(c.sha);
@@ -304,7 +375,7 @@
       make("p", { className: "gg-msg", textContent: d.message }));
     const n = d.files.length + d.more;
     box.append(make("p", { className: "gg-files-h", textContent: d.parents.length > 1 ? tr("Changed files compared with the first parent ({n})", { n }) : tr("Changed files ({n})", { n }) }));
-    if (n) box.append(fileList(d.files, d.more));
+    if (n) box.append(fileList(c, d.files, d.more));
     return box;
   }
 

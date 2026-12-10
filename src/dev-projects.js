@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const gitGraph = require("./git-graph");
 
-const MAX = 30, PAGE = 200, FILES = 100;
+const MAX = 30, PAGE = 200, FILES = 100, DIFF_LINES = 500, NEW_FILE = 200 * 1024;
 const key = p => path.resolve(p).toLowerCase();
 const file = dir => path.join(dir, "dev-projects.json");
 
@@ -50,6 +50,26 @@ function allowed(folder, list, known, stat = fs.statSync) {
   try { return stat(folder).isDirectory() ? path.resolve(folder) : null; } catch { return null; }
 }
 
+// a path git printed, relative to the project: it has to stay inside the project folder
+function inside(cwd, p) {
+  if (typeof p !== "string" || !p || p.length > 1000 || path.isAbsolute(p) || p.includes("\0")) return false;
+  const full = path.resolve(cwd, p);
+  return full.toLowerCase().startsWith(path.resolve(cwd).toLowerCase() + path.sep);
+}
+
+// an untracked file's text as one hunk of added lines (binary or too large: say so instead)
+function untracked(cwd, file, read = fs.readFileSync) {
+  let buf;
+  try { buf = read(path.resolve(cwd, file)); } catch { return { hunks: [], binary: false, truncated: false, missing: true }; }
+  if (buf.subarray(0, 8000).includes(0)) return { hunks: [], binary: true, truncated: false };
+  const big = buf.length > NEW_FILE;
+  const text = buf.subarray(0, NEW_FILE).toString("utf8").replace(/\r?\n$/, "");
+  const lines = text ? text.split(/\r?\n/) : [];
+  const shown = lines.slice(0, DIFF_LINES);
+  return { hunks: shown.length ? [{ head: `@@ -0,0 +1,${lines.length} @@`, lines: shown.map((t, i) => ({ t: "+", a: 0, b: i + 1, text: t })) }] : [],
+    binary: false, truncated: big || lines.length > DIFF_LINES, untracked: true };
+}
+
 const GIT = ["-c", "core.quotepath=false", "-c", "color.ui=false", "-c", "log.showSignature=false"];
 
 // register the IPC. runOut(cmd, args, opts) -> stdout or null (main.js's execFile wrapper);
@@ -91,6 +111,26 @@ function register({ app, ipcMain, dialog, runOut, parseStatus, known, saveResult
     return { ...detail, parents, files: files.slice(0, FILES), more: Math.max(0, files.length - FILES) };
   });
 
+  // one file's changes: in a commit (against its first parent), or sha "WIP" for the uncommitted ones
+  // (against HEAD). An untracked file has no diff yet: its text is shown as all new lines.
+  ipcMain.handle("gitDiff", async (_, folder, sha, file, from) => {
+    const cwd = allowed(folder, list, known());
+    if (!cwd) return { error: "not-allowed" };
+    const paths = [file, from].filter(p => p !== undefined && p !== null && p !== "");
+    if (!paths.length || !paths.every(p => inside(cwd, p))) return { error: "bad-path" };
+    if (sha === "WIP") {
+      const out = await runOut("git", ["--literal-pathspecs", ...GIT, "diff", "-M", "HEAD", "--", ...paths], { cwd, maxBuffer: 8e6 });
+      if (out === null) return { error: "failed" };
+      if (out.trim()) return gitGraph.parseDiff(out, DIFF_LINES);
+      return untracked(cwd, file);
+    }
+    if (typeof sha !== "string" || !/^[0-9a-f]{7,64}$/.test(sha)) return { error: "bad-sha" };
+    const parents = ((await runOut("git", [...GIT, "rev-list", "--parents", "-n", "1", sha, "--"], { cwd })) || "").trim().split(" ").slice(1);
+    const range = parents.length ? [parents[0], sha] : ["--root", sha];
+    const out = await runOut("git", ["--literal-pathspecs", ...GIT, "diff-tree", "--no-commit-id", "-r", "-p", "-M", ...range, "--", ...paths], { cwd, maxBuffer: 8e6 });
+    return out === null ? { error: "failed" } : gitGraph.parseDiff(out, DIFF_LINES);
+  });
+
   ipcMain.handle("gitGraph", async (_, folder, skip = 0) => {
     const cwd = allowed(folder, list, known());
     if (!cwd) return { error: "not-allowed" };
@@ -109,4 +149,4 @@ function register({ app, ipcMain, dialog, runOut, parseStatus, known, saveResult
   });
 }
 
-module.exports = { register, load, save, clean, added, removed, touched, allowed, MAX, PAGE };
+module.exports = { register, load, save, clean, added, removed, touched, allowed, inside, untracked, MAX, PAGE };

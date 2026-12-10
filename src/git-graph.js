@@ -101,5 +101,31 @@
     return out;
   }
 
-  return { FORMAT, DETAIL, parseLog, parseRefs, layout, parseDetail, parseNameStatus };
+  // one file's patch from `git diff` -> { hunks: [{ head, lines: [{ t, a, b, text }] }], binary, truncated }
+  // t is "+" (added), "-" (deleted) or " " (context); a and b are the old and new line numbers (0 = none).
+  // Stops after max lines, so a huge file can't flood the panel.
+  function parseDiff(text, max = 500) {
+    const out = { hunks: [], binary: false, truncated: false };
+    let hunk = null, a = 0, b = 0, n = 0;
+    for (const raw of String(text || "").split("\n")) {
+      const line = raw.replace(/\r$/, "");
+      const m = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/);
+      if (m) {
+        if (n >= max) { out.truncated = true; break; }
+        a = +m[1]; b = +m[2];
+        hunk = { head: line, lines: [] };
+        out.hunks.push(hunk);
+        continue;
+      }
+      if (!hunk) { if (/^Binary files .* differ$/.test(line) || line === "GIT binary patch") out.binary = true; continue; }
+      const t = line[0];
+      if (t !== "+" && t !== "-" && t !== " ") continue;  // "\ No newline at end of file", the trailing empty line
+      if (n >= max) { out.truncated = true; break; }
+      hunk.lines.push({ t, a: t === "+" ? 0 : a++, b: t === "-" ? 0 : b++, text: line.slice(1) });
+      n++;
+    }
+    return out;
+  }
+
+  return { FORMAT, DETAIL, parseLog, parseRefs, layout, parseDetail, parseNameStatus, parseDiff };
 });

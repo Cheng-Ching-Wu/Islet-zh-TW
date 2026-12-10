@@ -4,7 +4,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { parseLog, parseRefs, layout, FORMAT, parseDetail, parseNameStatus } = require("../src/git-graph");
+const { parseLog, parseRefs, layout, FORMAT, parseDetail, parseNameStatus, parseDiff } = require("../src/git-graph");
 const projects = require("../src/dev-projects");
 
 const rec = (sha, parents, refs = "", subject = "s", author = "A", time = 1700000000) => [sha, parents.join(" "), author, time, refs, subject].join("\x1f") + "\x1e";
@@ -128,6 +128,9 @@ function panel(bridge, agentCwd = null) {
     Object.defineProperty(el, "children", { get: () => el.kids });
     el.addEventListener = () => {};
     el.focus = () => {};
+    el.getAttribute = k => el.attrs[k] ?? null;
+    el.prepend = (...k) => el.kids.unshift(...adopt(k));
+    el.remove = () => { const p = el.parent; if (p) p.kids.splice(p.kids.indexOf(el), 1); };
     return el;
   };
   const ids = {};
@@ -252,4 +255,73 @@ test("panel: Load more shows it is loading, marks where the new page starts, and
   assert.strictEqual(again.ids.ggList.kids.length, 2);
   assert.match(again.ids.ggNote.textContent, /load more/);
   assert.strictEqual(again.ids.ggMore.hidden, false);
+});
+
+test("parseDiff numbers old and new lines, skips the headers and the no-newline note, and stops at the limit", () => {
+  const text = ["diff --git a/x b/x", "index 1..2 100644", "--- a/x", "+++ b/x", "@@ -3,3 +3,3 @@ function f() {",
+    " keep", "-old", "+new", "\\ No newline at end of file", "@@ -20 +20,2 @@", " a\r", "+b", ""].join("\n");
+  const d = parseDiff(text);
+  assert.strictEqual(d.hunks.length, 2);
+  assert.strictEqual(d.hunks[0].head, "@@ -3,3 +3,3 @@ function f() {");
+  assert.deepStrictEqual(d.hunks[0].lines, [{ t: " ", a: 3, b: 3, text: "keep" }, { t: "-", a: 4, b: 0, text: "old" }, { t: "+", a: 0, b: 4, text: "new" }]);
+  assert.deepStrictEqual(d.hunks[1].lines, [{ t: " ", a: 20, b: 20, text: "a" }, { t: "+", a: 0, b: 21, text: "b" }]);
+  assert.strictEqual(d.truncated, false);
+  assert.strictEqual(parseDiff(text, 2).truncated, true);
+  assert.strictEqual(parseDiff(text, 2).hunks[0].lines.length, 2);
+  assert.strictEqual(parseDiff("diff --git a/p b/p\nBinary files a/p and b/p differ\n").binary, true);
+  assert.deepStrictEqual(parseDiff(""), { hunks: [], binary: false, truncated: false });
+});
+
+test("a diff path must stay inside the project; an untracked file shows as all new lines", () => {
+  const root = path.resolve("C:/work/A");
+  assert.strictEqual(projects.inside(root, "src/a.js"), true);
+  assert.strictEqual(projects.inside(root, "../B/a.js"), false);
+  assert.strictEqual(projects.inside(root, path.resolve("C:/Windows/win.ini")), false);
+  assert.strictEqual(projects.inside(root, ""), false);
+  assert.strictEqual(projects.inside(root, 7), false);
+  const read = buf => () => buf;
+  const d = projects.untracked(root, "n.txt", read(Buffer.from("one\r\ntwo\n")));
+  assert.strictEqual(d.untracked, true);
+  assert.deepStrictEqual(d.hunks[0].lines.map(l => [l.t, l.b, l.text]), [["+", 1, "one"], ["+", 2, "two"]]);
+  assert.strictEqual(projects.untracked(root, "b.png", read(Buffer.from([137, 80, 0, 1]))).binary, true);
+  assert.strictEqual(projects.untracked(root, "gone", () => { throw new Error("ENOENT"); }).missing, true);
+  assert.strictEqual(projects.untracked(root, "big", read(Buffer.from("x\n".repeat(600)))).truncated, true);
+});
+
+test("panel: clicking a changed file opens its diff under it, and clicking again closes it", async () => {
+  const asked = [];
+  const bridge = {
+    gitProjects: async () => ({ saved: [{ path: "C:\\p", name: "p" }], agents: [] }),
+    gitGraph: async p => ({ path: p, status: { branch: "main", files: [{ code: "?", file: "new.txt" }] }, more: false,
+      commits: [{ sha: "c".repeat(40), parents: [], author: "A", time: Date.now(), refs: [{ kind: "head", name: "main" }], subject: "one" }] }),
+    gitCommit: async (p, sha) => ({ sha, author: "A", email: "a@x", time: Date.now(), message: "one", parents: [], files: [{ code: "R", file: "b.js", from: "a.js" }], more: 0 }),
+    gitDiff: async (...a) => { asked.push(a); return a[1] === "WIP" ? { hunks: [], binary: true, truncated: false }
+      : { hunks: [{ head: "@@ -1 +1 @@", lines: [{ t: "-", a: 1, b: 0, text: "old" }, { t: "+", a: 0, b: 1, text: "new" }] }], binary: false, truncated: true }; },
+  };
+  const { p, ids } = panel(bridge);
+  await p.draw();
+  const text = n => JSON.stringify(n, (k, v) => (k === "parent" ? undefined : v));
+  const files = i => ids.ggList.kids[i].kids[2].kids[0].kids[0].kids.find(k => k.className === "gg-files");
+  await ids.ggList.kids[1].kids[0].onclick();             // open the commit
+  const item = files(1).kids[0], button = item.kids[0];
+  assert.strictEqual(button.className, "gg-file");
+  assert.strictEqual(button.attrs["aria-expanded"], "false");
+  await button.onclick();
+  assert.deepStrictEqual(asked[0], ["C:\\p", "c".repeat(40), "b.js", "a.js"]); // a rename asks with both paths
+  assert.strictEqual(button.attrs["aria-expanded"], "true");
+  const diff = text(item.kids[1]);
+  assert.match(diff, /gg-dl del/);
+  assert.match(diff, /"textContent":"new"/);
+  assert.match(diff, /first 2 lines/);
+  await button.onclick();
+  assert.strictEqual(button.attrs["aria-expanded"], "false");
+  assert.strictEqual(item.kids.length, 1);                 // folded away
+  await button.onclick();
+  assert.strictEqual(asked.length, 1);                     // the diff is kept, not asked for again
+  // the uncommitted row: its files diff against HEAD ("WIP")
+  await ids.ggList.kids[0].kids[0].onclick();
+  const wip = files(0).kids[0];
+  await wip.kids[0].onclick();
+  assert.deepStrictEqual(asked.at(-1), ["C:\\p", "WIP", "new.txt", undefined]);
+  assert.match(text(wip.kids[1]), /Binary file/);
 });

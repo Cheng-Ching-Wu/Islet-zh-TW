@@ -984,5 +984,11 @@
   "Untracked": "未追蹤",
   "Couldn't load more commits. Try again.": "無法載入更多提交，請再試一次。",
   "Commits {from}–{to}": "第 {from}–{to} 筆",
-  "That's the first commit": "已經到第一筆提交"
+  "That's the first commit": "已經到第一筆提交",
+  "Couldn't show the changes in this file.": "無法顯示這個檔案的變更。",
+  "Couldn't read this file.": "無法讀取這個檔案。",
+  "Binary file: no text to compare.": "二進位檔案，沒有文字可以比較。",
+  "No changes to the text in this file.": "這個檔案的文字沒有變更。",
+  "Not tracked by git yet: the whole file is new.": "還沒加入 git：整個檔案都是新的。",
+  "Showing the first {n} lines.": "只顯示前 {n} 行。"
 }

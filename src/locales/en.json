@@ -984,5 +984,11 @@
   "Untracked": "Untracked",
   "Couldn't load more commits. Try again.": "Couldn't load more commits. Try again.",
   "Commits {from}–{to}": "Commits {from}–{to}",
-  "That's the first commit": "That's the first commit"
+  "That's the first commit": "That's the first commit",
+  "Couldn't show the changes in this file.": "Couldn't show the changes in this file.",
+  "Couldn't read this file.": "Couldn't read this file.",
+  "Binary file: no text to compare.": "Binary file: no text to compare.",
+  "No changes to the text in this file.": "No changes to the text in this file.",
+  "Not tracked by git yet: the whole file is new.": "Not tracked by git yet: the whole file is new.",
+  "Showing the first {n} lines.": "Showing the first {n} lines."
 }
