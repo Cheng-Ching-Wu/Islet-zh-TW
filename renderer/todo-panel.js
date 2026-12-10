@@ -1,6 +1,6 @@
 (() => {
   const { tr, locale } = window.I18N;
-  const { deadline, deadlineState, setDone, reminderAt, reminderKey, dueReminders } = window.TodoModel;
+  const { deadline, deadlineState, setDone, reminderAt, reminderKey, dueReminders, parseQuickAdd } = window.TodoModel;
   const $ = id => document.getElementById(id);
   const node = (tag, props) => Object.assign(document.createElement(tag), props);
   const button = (text, title = text, className = "link") => {
@@ -369,16 +369,26 @@
     $("todoList").replaceChildren(...items);
     refreshDeadlines();
   }
+  // a date or time written in the new task becomes its deadline (TodoModel.parseQuickAdd); shown before Enter
+  function showParsed() {
+    const value = $("todoText").value.trim(), { text, due } = value ? parseQuickAdd(value) : {};
+    $("todoParse").hidden = !due;
+    if (due) $("todoParse").textContent = tr("“{text}” · due {when}", { text, when: deadlineLabel(due, false, new Date()).value });
+  }
   async function saveNewTask() {
-    const input = $("todoText"), value = input.value, text = value.trim();
-    if (!text) return true;
-    const saved = await save(list => [...list, newTask(text)]);
-    if (saved && input.value === value) input.value = "";
+    const input = $("todoText"), value = input.value;
+    if (!value.trim()) return true;
+    const { text, due } = parseQuickAdd(value.trim());
+    const task = { ...newTask(text), due };
+    const saved = await save(list => [...list, task]);
+    if (saved && due && reminderAt(due, remindSettings || undefined) <= Date.now()) markReminded([reminderKey(task)]);
+    if (saved && input.value === value) { input.value = ""; showParsed(); }
     return saved;
   }
   $("todoAdd").onsubmit = event => { event.preventDefault(); saveNewTask(); };
+  $("todoText").oninput = showParsed;
   $("todoText").onkeydown = event => {
-    if (event.key === "Escape" && $("todoText").value) { event.stopPropagation(); $("todoText").value = ""; }
+    if (event.key === "Escape" && $("todoText").value) { event.stopPropagation(); $("todoText").value = ""; showParsed(); }
   };
   function selectTab(name) {
     if (name === tab) return;

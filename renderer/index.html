@@ -115,7 +115,8 @@
       </section>
       <section class="panel" id="todoPanel" hidden aria-label="To-do">
         <header><b>To-do</b><span class="dsub" id="todoCount"></span><span class="saveErr" id="todoErr" role="alert" hidden></span><button class="link" id="todoClearDone" hidden>Clear completed</button></header>
-        <form class="ladd" id="todoAdd"><input id="todoText" type="text" maxlength="200" placeholder="Add a task and press Enter" autocomplete="off" spellcheck="false" aria-label="New task"><button class="link">Add</button></form>
+        <form class="ladd" id="todoAdd"><input id="todoText" type="text" maxlength="200" placeholder="Add a task and press Enter" autocomplete="off" spellcheck="false" aria-label="New task" aria-describedby="todoParse"><button class="link">Add</button></form>
+        <small class="tparse" id="todoParse" aria-live="polite" hidden></small>
         <div class="dtabs" id="todoTabs" role="tablist"><button role="tab" data-tab="open" aria-selected="true" aria-controls="todoList"><span></span><small></small></button><button role="tab" data-tab="done" aria-selected="false" aria-controls="todoList"><span></span><small></small></button></div>
         <ul class="todos" id="todoList" aria-label="Tasks"></ul>
         <div class="tundo" id="todoUndo" role="status" hidden><span id="todoUndoText"></span><button type="button" class="link" id="todoUndoBtn">Undo</button></div>

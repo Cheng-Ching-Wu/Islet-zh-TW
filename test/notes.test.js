@@ -203,6 +203,31 @@ test("to-do: reminders come 15 minutes before a timed deadline, at 09:00 for a d
   assert.strictEqual(invalid.length, 3);
 });
 
+test("to-do: quick add takes a written date or time as the deadline and leaves the rest as the task", () => {
+  const { parseQuickAdd } = require("../src/todo-model");
+  const now = new Date(2026, 11, 10, 14, 0); // Thursday 2026-12-10 14:00
+  const p = text => { const r = parseQuickAdd(text, now); return [r.text, r.due && r.due.date, r.due && r.due.time]; };
+  assert.deepStrictEqual(p("繳電費 明天 15:00"), ["繳電費", "2026-12-11", "15:00"]);
+  assert.deepStrictEqual(p("明天下午三點開會"), ["開會", "2026-12-11", "15:00"]);
+  assert.deepStrictEqual(p("晚上8點半 打電話給媽媽"), ["打電話給媽媽", "2026-12-10", "20:30"]);
+  assert.deepStrictEqual(p("交報告 週五"), ["交報告", "2026-12-11", ""]);
+  assert.deepStrictEqual(p("週一 開會"), ["開會", "2026-12-14", ""]);
+  assert.deepStrictEqual(p("下週四 健檢"), ["健檢", "2026-12-17", ""]);
+  assert.deepStrictEqual(p("12/24 聚餐"), ["聚餐", "2026-12-24", ""]);
+  assert.deepStrictEqual(p("1月5日 年假"), ["年假", "2027-01-05", ""]);
+  assert.deepStrictEqual(p("2027-02-01 續約"), ["續約", "2027-02-01", ""]);
+  assert.deepStrictEqual(p("倒垃圾 9:00"), ["倒垃圾", "2026-12-11", "09:00"]); // already past today: tomorrow
+  assert.deepStrictEqual(p("中午1點 午餐會"), ["午餐會", "2026-12-11", "13:00"]);
+  assert.deepStrictEqual(p("後天上午10點 看牙"), ["看牙", "2026-12-12", "10:00"]);
+  assert.deepStrictEqual(p("call mom tomorrow 3pm"), ["call mom", "2026-12-11", "15:00"]);
+  assert.deepStrictEqual(p("pay rent next monday"), ["pay rent", "2026-12-14", ""]);
+  // left alone: no date or time, a bare number before 點 inside a word, a deadline with nothing else
+  assert.deepStrictEqual(p("買3點心"), ["買3點心", null, null]);
+  assert.deepStrictEqual(p("買牛奶"), ["買牛奶", null, null]);
+  assert.deepStrictEqual(p("明天"), ["明天", null, null]);
+  assert.deepStrictEqual(p("2/30 不存在"), ["2/30 不存在", null, null]);
+});
+
 test("to-do: checking a task off records when, reopening clears it, and an earlier time is kept", () => {
   const { setDone } = require("../src/todo-model");
   const { clean } = require("../src/todos");
