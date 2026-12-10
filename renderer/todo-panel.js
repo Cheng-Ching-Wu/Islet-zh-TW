@@ -266,7 +266,8 @@
     }
     if (task.done && task.doneAt) {
       const at = new Date(task.doneAt);
-      const time = at.toLocaleString(locale(), { year: at.getFullYear() === new Date().getFullYear() ? undefined : "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      // under a day heading (Completed tab) the day is already shown
+      const time = tab === "done" && top ? at.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) : at.toLocaleString(locale(), { year: at.getFullYear() === new Date().getFullYear() ? undefined : "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
       label.append(node("span", { className: "tdoneat", textContent: tr("Completed {time}", { time }), title: at.toLocaleString(locale()) }));
     }
     const menu = button("⋯", tr("Task options"), "tmenu");
@@ -322,6 +323,31 @@
       });
     };
   }
+  // Completed tab: latest first, one heading per day; tasks done before times were kept go last, under "Earlier"
+  const dayKey = time => { const d = new Date(time); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+  function dayLabel(time) {
+    const now = new Date(), yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    if (dayKey(time) === dayKey(now)) return tr("Today");
+    if (dayKey(time) === dayKey(yesterday)) return tr("Yesterday");
+    const d = new Date(time);
+    return d.toLocaleDateString(locale(), { year: d.getFullYear() === now.getFullYear() ? undefined : "numeric", month: "short", day: "numeric", weekday: "short" });
+  }
+  function doneByDay(done) {
+    const sorted = [...done].sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)); // stable: no time keeps list order
+    const out = [];
+    let last = null;
+    for (const task of sorted) {
+      const group = task.doneAt ? dayKey(task.doneAt) : "earlier";
+      if (group !== last) {
+        last = group;
+        const heading = node("li", { className: "tday", textContent: task.doneAt ? dayLabel(task.doneAt) : tr("Earlier") });
+        heading.setAttribute("role", "presentation");
+        out.push(heading);
+      }
+      out.push(item(task, task));
+    }
+    return out;
+  }
   function draw() {
     const open = tasks.filter(task => !task.done), done = tasks.filter(task => task.done);
     $("todoCount").textContent = open.length ? tr("{n} left", { n: open.length }) : tasks.length ? tr("All done") : "";
@@ -335,7 +361,7 @@
       b.tabIndex = name === tab ? 0 : -1;
     }
     const shown = tab === "done" ? done : open;
-    const items = shown.map(task => item(task, task));
+    const items = tab === "done" ? doneByDay(done) : shown.map(task => item(task, task));
     if (!shown.length) {
       const empty = tab === "done" ? "No completed tasks yet." : tasks.length ? "All done" : "Nothing to do. Add a task above.";
       items.push(node("li", { className: "tempty", textContent: tr(empty) }));

@@ -1035,3 +1035,5 @@ button.link:hover { background: var(--secondary); }
 #todoCount { margin: 0 auto 0 10px; }
 #todoPanel header .link { flex: none; }
 .tempty { color: var(--muted); font-size: 12px; padding: 8px 2px; }
+.tday { list-style: none; padding: 6px 4px 1px; color: var(--muted); font-size: 10.5px; font-weight: 600; }
+.tday:first-child { padding-top: 0; }
