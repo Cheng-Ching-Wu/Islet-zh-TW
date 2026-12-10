@@ -12,7 +12,8 @@
 .today-card small { color: var(--muted); font-size: 10px; }
 .today-card span { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .today-card .muted { color: var(--muted); }
-button.today-card { cursor: pointer; transition: background .15s; }
+/* the notch styles every button as a 28px round icon; the focus card is a full card */
+button.today-card { width: auto; height: auto; place-items: initial; cursor: pointer; transition: background .15s; }
 button.today-card:hover { background: #ffffff14; }
 button.today-card:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--accent); }
 #todayTimer { color: var(--accent); }

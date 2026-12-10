@@ -1252,7 +1252,7 @@ window.bridge.onHomeLayout(layout => {
 });
 // panels with lists that grow get half the screen (.notch.dash.tall; main.js sizes the window for it).
 // Not search: it shows at most 8 results, which fit, and would open as a tall empty box
-const TALL_PANELS = new Set(["todoPanel", "clipPanel", "notesPanel", "linksPanel", "shelfPanel", "devPanel"]);
+const TALL_PANELS = new Set(["todayPanel", "todoPanel", "clipPanel", "notesPanel", "linksPanel", "shelfPanel", "devPanel"]);
 // toggle: a second click on the button that opened it closes it (the dock only switches)
 function showPanel(id, toggle = true) {
   if (id && perms.length) return;
