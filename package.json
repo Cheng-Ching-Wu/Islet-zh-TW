@@ -1,6 +1,6 @@
 {
   "name": "islet-zh-tw",
-  "version": "2.6.26",
+  "version": "2.6.27",
   "description": "Islet: a Dynamic-Island style notch for Windows: Spotify now playing + latest Claude Code activity",
   "main": "src/main.js",
   "license": "MIT",
