@@ -124,8 +124,7 @@ pre.t { padding: 3mm 4mm; margin: 1.5mm 0 1.5mm; font-size: 8pt; }
   <div class="lead">Grouped by area. Everything below ships in this repository today.</div>
   <div class="grid2">
     <div class="card"><h3><span class="d" style="background:#34c759"></span>Music</h3><ul>
-      <li>Spotify, or any player using Windows media controls (YouTube in a browser, VLC, ...)</li>
-      <li>Settings &gt; Music lets you choose a detected player or use automatic selection. A preferred player is used again when it returns.</li>
+      <li>Spotify, or any player using Windows media controls (YouTube, VLC, ...); pick one in Settings &gt; Music</li>
       <li>Album art, title, artist; accent colour taken from the art; art clears when a track has none</li>
       <li>Previous / play-pause / next; click the bar to seek</li>
       <li>Scroll over the music side to change Spotify's own volume</li>
@@ -165,7 +164,7 @@ pre.t { padding: 3mm 4mm; margin: 1.5mm 0 1.5mm; font-size: 8pt; }
       <li>Timer from the tray, shown as a chip</li></ul></div>
     <div class="card"><h3><span class="d" style="background:#636366"></span>Tools and window</h3><ul>
       <li>Clipboard history: last 5 texts, memory only</li>
-      <li>File shelf: drop files in, drag them out (no duplicates). Holds the newest 12 items; a notice names any items removed to make room. Original files are never deleted. Offline-drive entries are retained.</li>
+      <li>File shelf: drop in, drag out; keeps the newest 12 (originals never deleted)</li>
       <li>Hover to open, click elsewhere to close</li>
       <li>Ctrl+Alt+N: pill, open, hidden; Ctrl+Alt+M: next monitor</li>
       <li><span class="new">NEW</span> Alt+F4 can't close the notch by mistake; use tray &gt; Quit</li>
@@ -335,8 +334,7 @@ npm start</pre>
   <div class="kick">SECTION 09</div>
   <h1>Using Islet</h1>
   <table><tr><th>Action</th><th>How</th></tr>
-    <tr><td>Open</td><td>Hover the notch</td></tr>
-    <tr><td>Close</td><td>Move away, or click anywhere else</td></tr>
+    <tr><td>Open / close</td><td>Hover the notch / move away, or click anywhere else</td></tr>
     <tr><td>Cycle pill / open / hidden</td><td>Ctrl+Alt+N</td></tr>
     <tr><td>Next monitor</td><td>Ctrl+Alt+M, or tray &gt; Show on screen</td></tr>
     <tr><td>Volume / seek</td><td>Scroll over the music side / click the progress bar</td></tr>
@@ -347,23 +345,17 @@ npm start</pre>
     <tr><td>Quit</td><td>Tray &gt; Quit (Alt+F4 does nothing on the notch)</td></tr></table>
   <div class="kick">SECTION 10</div>
   <h1>Claude Code and Codex</h1>
-  <div class="lead">Islet installs the hooks on first run. Tray &gt; Connect to Claude Code and Codex removes or adds them. Adding saves a backup next to each file.</div>
+  <div class="lead">Islet installs the hooks on first run. Tray &gt; Connect to Claude Code and Codex removes or adds them. Adding saves a backup next to each file; removing deletes only Islet's own handlers.</div>
   <table><tr><th>Hook event</th><th>What the notch shows</th></tr>
     <tr><td>UserPromptSubmit, PostToolUse</td><td>Working, with the latest actions</td></tr>
     <tr><td>PermissionRequest, permission Notification</td><td>Needs you; Claude Code requests get Allow / Deny</td></tr>
     <tr><td>Stop, any other Notification</td><td>Done</td></tr>
     <tr><td>SessionStart (Codex) · SessionEnd</td><td>New session · session leaves the list</td></tr></table>
   <ul style="margin-top:3mm">
-    <li>Hooks run with node, so Node.js must be on your PATH, even with the installed app.</li>
-    <li>Hooks point at the copy that installed them. After moving it or switching, untick and tick the option.</li>
-    <li>Claude Code: ~/.claude/settings.json (backup settings.json.islet-backup).</li>
-    <li>Codex: ~/.codex/hooks.json if ~/.codex exists (backup hooks.json.islet-backup). Approve Islet's hooks once in Codex (/hooks).</li>
-    <li>If Islet has installed the Codex hooks, it also checks recent Codex session logs for turn start, completion and interruption. This includes locally recorded desktop chats. The fallback shows only the project and activity status.</li>
-    <li>Enable local Gemini CLI activity in AI coding settings. For Gemini subscription usage, select the Chrome profile with Gemini Usage Extension installed or paste a reading from the Gemini usage page. The extension source is read once a minute and shows the extension's capture time.</li>
-    <li>GitHub Copilot usage uses a personal fine-grained token with Plan read permission. Settings &gt; AI coding connects the account. Islet checks the official monthly AI Credits report every 15 minutes and offers Refresh now.</li>
-    <li>Removing hooks deletes only Islet's handlers, even when they share a matcher group with your own.</li>
-    <li>permissionWaitSeconds (default 8) is how long a request waits for you in the notch. 0 turns holding off.</li>
-    <li>Codex permission requests show 'Needs you' but are answered in Codex.</li>
+    <li>Hooks run with node (Node.js must be on PATH) and point at the copy that installed them; after moving it, untick and tick the option.</li>
+    <li>Files: ~/.claude/settings.json, and ~/.codex/hooks.json if ~/.codex exists (backups end in .islet-backup). Approve Codex hooks once with /hooks; Islet also reads Codex session logs.</li>
+    <li>Settings &gt; AI coding: Gemini CLI activity and usage (Gemini Usage Extension or a pasted reading); Copilot usage with a Plan-read token.</li>
+    <li>permissionWaitSeconds (default 8, 0 = off) is how long a request waits in the notch. Codex requests are answered in Codex.</li>
     <li><b>New releases</b> get one pop-up each (Settings: <code>agentUpdates</code>).</li></ul>
   <div class="foot"><span>Islet · Project Guide</span><span>© 2026 Gopinath. All rights reserved.</span><span class="n"></span></div>
 </section>
