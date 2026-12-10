@@ -90,6 +90,7 @@ contextBridge.exposeInMainWorld("bridge", {
   stickyShow: id => ipcRenderer.invoke("stickyShow", id), // bring the note forward on the desktop (or put it back there)
   todosGet: () => ipcRenderer.invoke("todosGet"),
   todosSave: list => ipcRenderer.invoke("todosSave", list),
+  onTodosChanged: on("todosChanged"), // sync brought changes from another computer
   onSpotifyReconnect: on("spotifyReconnect"),
   pinClip: i => ipcRenderer.send("pinClip", i),
   clearClips: () => ipcRenderer.send("clearClips"),

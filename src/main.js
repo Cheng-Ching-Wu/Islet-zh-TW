@@ -26,7 +26,7 @@ const { privateCopy } = require("./clipboard-private");
 const clipActions = require("./clip-actions");
 const stickyWindows = require("./sticky-windows"); // zh-TW fork: Notes became sticky notes (notes.txt is migrated once)
 const stickySync = require("./sticky-sync"); // zh-TW fork: sticky notes synced through a cloud drive folder (off until a folder is chosen)
-const { loadTodos, saveTodos } = require("./todos");
+const { loadTodos, saveTodos, writeTodos, removedIds } = require("./todos");
 const windowGuard = require("./window-guard");
 const { projectToOpen } = require("./open-project");
 const universalSearch = require("./search");
@@ -765,8 +765,13 @@ const notes = stickyWindows.register({
   snapEnabled: () => config.stickySnap !== false,
   changed: () => noteSync?.changed(), deleted: id => noteSync?.deleted(id),
 });
+// the to-do list syncs in the same folder, right after the notes (src/todo-sync.js)
+const todoSync = require("./todo-sync").create({
+  dir: app.getPath("userData"),
+  store: { load: () => loadTodos(app.getPath("userData")), write: list => writeTodos(app.getPath("userData"), list), changed: () => send("todosChanged") },
+});
 noteSync = stickySync.create({
-  dir: app.getPath("userData"), tr,
+  dir: app.getPath("userData"), tr, extras: [todoSync],
   notes: { list: () => notes.all(), apply: notes.apply, busy: notes.busy },
   onStatus: status => { if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("stickySync", status); },
 });
@@ -781,7 +786,16 @@ ipcMain.handle("stickySync:now", () => noteSync.run());
 ipcMain.handle("stickySync:off", () => noteSync.disable());
 ipcMain.handle("stickySync:recreate", () => noteSync.recreate());
 ipcMain.handle("todosGet", () => loadTodos(app.getPath("userData")));
-ipcMain.handle("todosSave", (_, list) => saveResult("todos", () => saveTodos(app.getPath("userData"), list)));
+ipcMain.handle("todosSave", (_, list) => {
+  const dir = app.getPath("userData"), before = loadTodos(dir);
+  const result = saveResult("todos", () => saveTodos(dir, list));
+  if (result.ok) {
+    const gone = removedIds(before, result.value);
+    if (gone.length) todoSync.deleted(gone); // so other computers delete them too
+    noteSync.changed();
+  }
+  return result;
+});
 // Clipboard Actions: offer and run transforms on the full text of an item (the view is cut to 160 chars)
 ipcMain.handle("clipActions", (_, i) => clipActions.available(clipStore().text(i)));
 ipcMain.handle("runClipAction", async (_, i, id) => {

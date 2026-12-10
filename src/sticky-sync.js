@@ -161,7 +161,8 @@ const saveState = (dir, s) => writeAtomic(stateFile(dir), JSON.stringify(s));
 const looksLikeCloud = p => /google ?drive|my drive|我的雲端硬碟|共用雲端硬碟|shared drives|onedrive|dropbox|icloud/i.test(p || "");
 
 // notes: { list(), apply(list, changedIds), busy(id) } from sticky-windows; onStatus(status) for Settings
-function create({ dir, notes, onStatus = () => {}, tr = s => s, now = () => Date.now() }) {
+// extras: more lists synced in the same folder after the notes (src/todo-sync.js): { runOnce(folder), reset() }
+function create({ dir, notes, extras = [], onStatus = () => {}, tr = s => s, now = () => Date.now() }) {
   let state = loadState(dir);
   let running = null, again = false, timer = null, every = null;
   let lastError = null, lastReport = null, folderMissing = false;
@@ -206,9 +207,19 @@ function create({ dir, notes, onStatus = () => {}, tr = s => s, now = () => Date
     for (const [id, n] of Object.entries(p.base)) base[id] = failed.has(id) && state.base[id] ? state.base[id] : n;
     for (const id of failed) if (!state.base[id]) delete base[id];
     const deleted = Object.fromEntries(Object.entries(state.deleted).filter(([id, t]) => now() - t < KEEP_DELETED && !p.dropTombstones.includes(id)));
-    state = { ...state, base, deleted, synced: true, lastSyncAt: now() };
+    const report = { ...p.report, conflicts: p.report.conflicts + remote.conflicts.length };
+    state = { ...state, base, deleted, synced: true }; // the notes are done even if a list after them fails
     persist();
-    lastReport = { ...p.report, conflicts: p.report.conflicts + remote.conflicts.length, warnings: warnings.slice(0, 20) };
+    for (const extra of extras) {
+      const r = await extra.runOnce(folder);
+      if (r.again) again = true; // changed here mid-run: merged next time
+      if (!r.report) continue;
+      for (const k of ["uploaded", "downloaded", "deleted", "conflicts"]) report[k] += r.report[k] || 0;
+      warnings.push(...r.report.warnings);
+    }
+    state = { ...state, lastSyncAt: now() };
+    persist();
+    lastReport = { ...report, warnings: warnings.slice(0, 20) };
   }
 
   function run() {
@@ -251,6 +262,7 @@ function create({ dir, notes, onStatus = () => {}, tr = s => s, now = () => Date
     // a new folder: merged like a first sync, so nothing is deleted
     setFolder(folder) {
       state = { ...state, folder, base: {}, synced: false, lastSyncAt: null };
+      for (const extra of extras) extra.reset();
       lastError = null; lastReport = null; folderMissing = false;
       persist(); start(); tell();
       return run();
@@ -258,6 +270,7 @@ function create({ dir, notes, onStatus = () => {}, tr = s => s, now = () => Date
     disable() {
       clearTimeout(timer); clearInterval(every);
       state = { ...state, folder: "", base: {}, synced: false, lastSyncAt: null };
+      for (const extra of extras) extra.reset();
       lastError = null; lastReport = null; folderMissing = false;
       persist(); tell();
       return status();
@@ -268,6 +281,7 @@ function create({ dir, notes, onStatus = () => {}, tr = s => s, now = () => Date
       try { fs.mkdirSync(path.join(root(state.folder), "notes"), { recursive: true }); }
       catch (e) { lastError = e.message; tell(); return Promise.resolve(status()); }
       state = { ...state, base: {}, synced: false };
+      for (const extra of extras) extra.reset();
       folderMissing = false;
       persist();
       return run();

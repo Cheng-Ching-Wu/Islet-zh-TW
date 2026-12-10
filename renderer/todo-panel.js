@@ -26,9 +26,10 @@
     if (error) $("todoErr").textContent = tr("Not saved ({error})", { error });
   }
   const load = () => queue(async () => { tasks = await window.bridge.todosGet(); draw(); });
+  // the change is applied to the stored list, not the one on screen: sync may have brought changes since
   function save(change) {
     return queue(async () => {
-      const result = await window.bridge.todosSave(change(tasks));
+      const result = await window.bridge.todosSave(change(await window.bridge.todosGet()));
       showError(result.ok ? "" : result.error);
       if (!result.ok) return false;
       tasks = result.value;
@@ -114,6 +115,7 @@
     const target = key(parent, task);
     editor = editor?.target === target && editor.mode === mode ? null : { target, mode };
     draw();
+    reloadIfPending();
     const field = editor && $("todoList").querySelector("input[data-task-editor], [data-task-editor] input, [data-task-editor] button");
     field?.focus();
     if (field?.classList.contains("tinline")) field.select();
@@ -121,7 +123,16 @@
   function closeEditor() {
     editor = null;
     draw();
+    reloadIfPending();
   }
+  // sync changed the list: reload, but not under an open editor (it would lose what is being typed)
+  let reloadPending = false;
+  function reloadIfPending() {
+    if (!reloadPending || editor) return;
+    reloadPending = false;
+    load().then(checkReminders);
+  }
+  window.bridge.onTodosChanged(() => { reloadPending = true; reloadIfPending(); });
   function detailForm(parent, task) {
     const activeEditor = editor;
     const form = node("form", { className: "todo-editor" });
@@ -195,7 +206,9 @@
       input.replaceWith(span);
       if (row) row.draggable = parent === task && !task.done;
       if (refocus) row?.querySelector(".tmenu")?.focus();
-      return changed ? updateTask(parent, task, current => ({ ...current, text })) : true;
+      if (changed) return updateTask(parent, task, current => ({ ...current, text })).finally(reloadIfPending);
+      reloadIfPending();
+      return true;
     };
     input.commit = () => finish(true);
     input.onkeydown = event => {

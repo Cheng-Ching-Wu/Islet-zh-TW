@@ -920,10 +920,10 @@
   "Folder: {path}": "資料夾：{path}",
   "Change folder…": "更換資料夾…",
   "Choose folder…": "選擇資料夾…",
-  "Sticky note sync": "便利貼同步",
-  "Sync sticky notes across computers": "在多台電腦間同步便利貼",
+  "Sync": "同步",
+  "Sync sticky notes and to-dos across computers": "在多台電腦間同步便利貼和待辦",
   "Recreate folder and upload": "重新建立並上傳",
   "Sync now": "立即同步",
   "Stop syncing": "停止同步",
-  "Choose a folder inside Google Drive, OneDrive or Dropbox on each computer. Islet keeps the notes in an \"Islet Sync\" folder there and the drive's app copies it to your other computers. Title, text, tags and colour sync; position, size and whether a note is on the desktop stay on each computer.": "在每台電腦上選擇 Google 雲端硬碟、OneDrive 或 Dropbox 裡的同一個資料夾。Islet 會把便利貼存在其中的「Islet Sync」資料夾，由雲端硬碟程式同步到其他電腦。標題、內容、標籤與顏色會同步；位置、大小、是否放在桌面則各台電腦分開。"
+  "Choose a folder inside Google Drive, OneDrive or Dropbox on each computer. Islet keeps the notes and the to-do list in an \"Islet Sync\" folder there and the drive's app copies it to your other computers. Notes sync their title, text, tags and colour; position, size and whether a note is on the desktop stay on each computer. Tasks sync their text, deadline, subtasks, order and whether (and when) they were done; reminders and folded subtasks stay on each computer.": "在每台電腦上選擇 Google 雲端硬碟、OneDrive 或 Dropbox 裡的同一個資料夾。Islet 會把便利貼和待辦存在其中的「Islet Sync」資料夾，由雲端硬碟程式同步到其他電腦。便利貼會同步標題、內容、標籤與顏色；位置、大小、是否放在桌面則各台電腦分開。待辦會同步文字、截止時間、子任務、順序，以及是否完成和完成時間；提醒與子任務的展開狀態則各台電腦分開。"
 }

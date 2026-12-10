@@ -141,7 +141,7 @@ test("to-do: legacy rows keep their order and new deadlines and one-level childr
   const directory = tmp();
   fs.writeFileSync(path.join(directory, "todos.json"), JSON.stringify([{ id: "aaaa1111", text: "legacy", done: true, at: 10 }]));
   const [legacy] = todos.loadTodos(directory);
-  assert.deepStrictEqual(legacy, { id: "aaaa1111", text: "legacy", done: true, at: 10, due: null, doneAt: null, children: [], collapsed: false });
+  assert.deepStrictEqual(legacy, { id: "aaaa1111", text: "legacy", done: true, at: 10, due: null, doneAt: null, modifiedAt: 10, children: [], collapsed: false });
   const after = todos.saveTodos(directory, [legacy, {
     id: "bbbb2222", text: "parent", due: { date: "2028-02-29", time: "16:30" }, collapsed: true,
     children: [
