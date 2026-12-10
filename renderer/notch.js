@@ -1149,7 +1149,7 @@ const homeBase = { activity: full.querySelector(".claude"), music: musicColumn, 
 const PANELS = [...musicColumn.querySelectorAll(".panel")].map(p => p.id);
 // to-do deadline reminders (todo-panel.js decides when); clicking one opens the to-do panel
 window.TodoPanel.notify = (task, when) => toast({ app: "To-do", title: task.text, body: when, svg: NOTE_ICONS.calendar, color: "#f59e0b", panel: "todoPanel", ms: 10000 });
-const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, notesPanel: window.NotesPanel.open, todayPanel: window.TodayPanel.open, todoPanel: window.TodoPanel.open, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => { drawAi(); drawLimits(true); }, devPanel: drawDev };
+const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, iphonePanel: () => window.IphonePanel.open(), linksPanel: loadLinks, notesPanel: window.NotesPanel.open, todayPanel: window.TodayPanel.open, todoPanel: window.TodoPanel.open, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => { drawAi(); drawLimits(true); }, devPanel: drawDev };
 const { defaults: defaultHome } = window.HomeLayout;
 // the Today panel reads the next event and the running timer from here (renderer/today-panel.js, zh-TW fork)
 window.TodayPanel.connect({
@@ -1254,7 +1254,7 @@ window.bridge.onHomeLayout(layout => {
 });
 // panels with lists that grow get half the screen (.notch.dash.tall; main.js sizes the window for it).
 // Not search: it shows at most 8 results, which fit, and would open as a tall empty box
-const TALL_PANELS = new Set(["todayPanel", "todoPanel", "clipPanel", "notesPanel", "linksPanel", "shelfPanel", "devPanel"]);
+const TALL_PANELS = new Set(["todayPanel", "todoPanel", "clipPanel", "notesPanel", "linksPanel", "shelfPanel", "devPanel", "iphonePanel"]);
 // zh-TW fork: and these get the whole screen height (.notch.dash.tall.full-height): the Git graph needs the room
 const SCREEN_PANELS = new Set(["devPanel"]);
 // toggle: a second click on the button that opened it closes it (the dock only switches)
@@ -1735,6 +1735,8 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 function drawDev() { drawGit(); drawPorts(); drawSnippets(); drawDecode(); }
 // zh-TW fork: the Git tab is a commit graph of a local project you pick (renderer/git-graph-panel.js);
 // the project of the session shown in the pill, else the newest one with a folder, is offered first
+// zh-TW fork: the iPhone tab replaces Phone drop in the dock (renderer/iphone-panel.js); its new notifications pop up here
+window.IphonePanel.connect({ toast });
 window.GitGraphPanel.connect({ agentCwd: () => [shown(), ...sessions].find(x => x?.cwd)?.cwd || null });
 function drawGit() { window.GitGraphPanel.draw(); }
 async function drawPorts() {

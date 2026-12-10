@@ -79,7 +79,7 @@ const mixer = require("./mixer");
 const recording = require("./recording");
 const studio = require("./theme-studio");
 const configPath = () => path.join(app.getPath("userData"), "config.json");
-const DEFAULTS = { ...USAGE_VISIBILITY_DEFAULTS, geminiUsageProfile: "", mediaSource: "", language: i18n.DEFAULT_LANG, spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", chargeEdge: "glow", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true, codexAlerts: true, claudeAlerts: true, codexServerUsage: true, stickySnap: true, autoCheckUpdates: true, dismissedUpdateVersion: "", todoReminders: true, todoRemindMinutes: 15, todoRemindTime: "09:00" };
+const DEFAULTS = { ...USAGE_VISIBILITY_DEFAULTS, geminiUsageProfile: "", mediaSource: "", language: i18n.DEFAULT_LANG, spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", chargeEdge: "glow", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true, codexAlerts: true, claudeAlerts: true, codexServerUsage: true, stickySnap: true, autoCheckUpdates: true, dismissedUpdateVersion: "", todoReminders: true, todoRemindMinutes: 15, todoRemindTime: "09:00", iphone: false };
 let config = { ...DEFAULTS };
 // only a missing file is created; one that can't be read or parsed (a hand edit in
 // progress, a half-written save) is left alone and the current settings stay in use.
@@ -1023,6 +1023,23 @@ ipcMain.handle("phoneStart", async () => {
 });
 ipcMain.on("phoneStop", () => phoneDrop.stop());
 
+// zh-TW fork: the iPhone tab (src/iphone.js): its notifications and what it plays, over Bluetooth LE. Off until
+// turned on in the tab (config.iphone); new notifications pop up like the computer's, under the same rules
+const iphone = require("./iphone").create({
+  spawn: () => spawn("powershell.exe", [...PS, path.join(__dirname, "iphone.ps1"), "-ParentPid", String(process.pid)], { windowsHide: true }),
+  send: v => send("iphone", v),
+  popup: n => { if (config.notifications && !welcomePending && !dndActive()) send("iphoneNotif", n); },
+  log: (...a) => console.warn(...a),
+});
+ipcMain.handle("iphoneState", () => iphone.view());
+ipcMain.handle("iphoneEnable", (_, on) => {
+  config = { ...config, iphone: !!on };
+  try { saveConfig(); } catch (e) { console.warn("config", e.message); }
+  iphone.setEnabled(!!on);
+  return iphone.view();
+});
+ipcMain.on("iphoneCmd", (_, cmd, arg) => { iphone.command(String(cmd), arg); });
+
 // ---- links: saved sites, and web searches opened in the browser ----
 ipcMain.handle("linksGet", () => loadLinks(app.getPath("userData")));
 ipcMain.handle("linksSave", (_, list) => saveResult("links", () => saveLinks(app.getPath("userData"), list)));
@@ -1634,6 +1651,7 @@ app.whenReady().then(() => {
   // Actions runs, PR checks and deployments in the repos the agents work in (#219)
   // Started together by startGithubServices above.
   startDevices();
+  iphone.setEnabled(!!config.iphone);
   applyServices(); // remember what the services started with
   setInterval(readClaude, 2000);
   setInterval(refreshCopilotUsage, 60_000);
@@ -1658,7 +1676,7 @@ app.whenReady().then(() => {
   });
   // reload settings when the file is edited by hand
   fs.watchFile(configPath(), { interval: 2000 }, () => {
-    loadConfig(); applyLanguage(); buildMenu(); placeWindow(); applyVisibility(); sendDnd(); sendTheme(); applyBanners(); applyServices(); updateLyrics(); applySearchHotkey();
+    loadConfig(); iphone.setEnabled(!!config.iphone); applyLanguage(); buildMenu(); placeWindow(); applyVisibility(); sendDnd(); sendTheme(); applyBanners(); applyServices(); updateLyrics(); applySearchHotkey();
   });
   screen.on("display-added", () => { buildMenu(); placeWindow(); });
   screen.on("display-removed", () => { buildMenu(); placeWindow(); });
@@ -1677,6 +1695,7 @@ app.on("before-quit", () => { app.isQuitting = true; });
 app.on("will-quit", () => {
   updates?.stop();
   phoneDrop.stop();
+  iphone.stop();
   btConnect.stop();
   globalShortcut.unregisterAll();
   // keeps what failed for the next start

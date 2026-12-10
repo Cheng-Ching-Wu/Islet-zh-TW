@@ -139,6 +139,8 @@ const COMMANDS = [
 // Islet's own tools: typing a name opens that panel in the notch
 const TOOLS = [
   ["dashPanel", "Home", ["dashboard", "quick settings"]], ["phonePanel", "Phone drop", ["send", "transfer", "qr"]],
+  // zh-TW fork: the iPhone tab took Phone drop's place in the dock; Phone drop stays reachable from here
+  ["iphonePanel", "iPhone", ["phone", "bluetooth", "notifications", "music", "手機", "通知", "藍牙"]],
   ["linksPanel", "Links", ["bookmarks", "sites"]], ["clockPanel", "World clock", ["time zone", "clock"]],
   ["clipPanel", "Clipboard", ["history", "copy"]], ["notesPanel", "Sticky notes", ["note", "notes", "write", "sticky", "便利貼", "筆記"]], ["todayPanel", "Today", ["today", "overview", "agenda", "due", "今天", "今日", "總覽"]], ["todoPanel", "To-do", ["todo", "task", "tasks", "checklist", "待辦"]],
   ["timerPanel", "Timer and focus", ["pomodoro", "stopwatch", "focus"]], ["shelfPanel", "File shelf", ["files", "drop"]],
