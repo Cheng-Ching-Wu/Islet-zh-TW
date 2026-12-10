@@ -31,7 +31,7 @@ function setOpen(o) {
   notch.classList.toggle("open", o); notch.setAttribute("aria-expanded", o);
   if (o !== was) {
     if (o) syncHome();
-    else { closeHomeEditor(); showPanel(null); }
+    else { homeEditor.close(); showPanel(null); }
   }
 }
 // Home's tiles and sliders come from PowerShell (~0.7 s): start reading as the notch opens, so the
@@ -60,7 +60,7 @@ function petSay(mood, hello) {
 }
 notch.addEventListener("keydown", e => {
   if (e.key === "Escape") {
-    if (homeDraft) closeHomeEditor(true);
+    if (homeEditor.editing) homeEditor.close(true);
     else setOpen(false);
   }
   if (e.target === notch && (e.key === "Enter" || e.key === " ")) setOpen(!notch.classList.contains("open"));
@@ -587,7 +587,7 @@ function showPerm() {
   notch.classList.toggle("has-perm", !!p);
   $("perm").hidden = !p;
   if (!p) { if (permOpened && !hovering && !typing()) setOpen(false); permOpened = false; syncHome(); return; }
-  closeHomeEditor();
+  homeEditor.close();
   pinned = null;
   const agent = p.agent === "codex" ? "Codex" : "Claude";
   $("permTool").textContent = p.project ? tr("Allow {agent} {tool} in {project}?", { agent, tool: p.tool, project: p.project }) : tr("Allow {agent} {tool}?", { agent, tool: p.tool });
@@ -1147,113 +1147,16 @@ const homeBase = { activity: full.querySelector(".claude"), music: musicColumn, 
 const PANELS = [...musicColumn.querySelectorAll(".panel")].map(p => p.id);
 // to-do deadline reminders (todo-panel.js decides when); clicking one opens the to-do panel
 window.TodoPanel.notify = (task, when) => toast({ app: "To-do", title: task.text, body: when, svg: NOTE_ICONS.calendar, color: "#f59e0b", panel: "todoPanel", ms: 10000 });
-const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, notesPanel: openStickies, todoPanel: window.TodoPanel.open, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => { drawAi(); drawLimits(true); }, devPanel: drawDev };
-const { defaults: defaultHome, labels: homeLabels, replace: replaceColumn } = window.HomeLayout;
+const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, notesPanel: window.NotesPanel.open, todoPanel: window.TodoPanel.open, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => { drawAi(); drawLimits(true); }, devPanel: drawDev };
+const { defaults: defaultHome } = window.HomeLayout;
 let openPanel = null, homeLayout = defaultHome, activePanels = new Set(), phoneMode = "", phoneRequest = 0;
 const panelVisible = id => activePanels.has(id);
-const homeGearFallback = $("homeGearFallback"), homeEditor = $("homeLayoutEditor"), choiceList = $("homeLayoutChoices");
-const slotNames = ["Left column", "Middle column", "Right column"];
-const slotButtons = [...$("homeLayoutSlots").querySelectorAll("button")];
-let homeDraft = null, editingSlot = 0, savingHome = false, openingGear = null;
-
-const homeGears = slotNames.map((_, index) => {
-  const gear = $("homeGearTemplate").content.firstElementChild.cloneNode(true);
-  gear.dataset.homeSlot = index;
-  gear.onclick = () => openHomeEditor(index, gear);
-  homeGearFallback.append(gear);
-  return gear;
+// the gear on each home column and its editor: renderer/home-editor.js (zh-TW fork)
+const homeEditor = window.HomeEditor.create({
+  notch, getLayout: () => homeLayout, setLayout: layout => { homeLayout = layout; },
+  blocked: () => !!openPanel || perms.length > 0, sync: () => syncHome(),
 });
-for (const id of Object.keys(homeLabels)) {
-  const container = $(defaultHome.includes(id) ? "homeLayoutOriginal" : "homeLayoutTools");
-  const button = Object.assign(document.createElement("button"), { type: "button", className: "home-choice" });
-  button.dataset.layoutChoice = id;
-  container.append(button);
-}
-const homeChoices = [...choiceList.querySelectorAll("[data-layout-choice]")];
-function translateHomeEditor() {
-  homeGears.forEach((gear, index) => {
-    const title = tr("Configure {column}", { column: tr(slotNames[index]) });
-    gear.title = title;
-    gear.setAttribute("aria-label", title);
-  });
-  for (const button of homeChoices) {
-    const id = button.dataset.layoutChoice;
-    button.textContent = id ? tr(homeLabels[id]) : tr("Hide this column");
-  }
-  drawHomeEditor();
-}
-
-const sameLayout = (a, b) => a.every((id, i) => id === b[i]);
-function drawHomeEditor() {
-  if (!homeDraft) return;
-  slotButtons.forEach((button, i) => {
-    const id = homeDraft[i];
-    button.querySelector("b").textContent = id ? tr(homeLabels[id]) : tr("Hidden column");
-    button.setAttribute("aria-pressed", i === editingSlot);
-    button.disabled = savingHome;
-  });
-  for (const button of homeChoices) {
-    button.setAttribute("aria-pressed", button.dataset.layoutChoice === homeDraft[editingSlot]);
-    button.disabled = savingHome;
-  }
-  $("homeLayoutReset").disabled = savingHome || sameLayout(homeDraft, defaultHome);
-  $("homeLayoutSave").disabled = savingHome || sameLayout(homeDraft, homeLayout);
-}
-
-function openHomeEditor(index, gear) {
-  if (openPanel || perms.length || savingHome) return;
-  openingGear = gear;
-  editingSlot = index;
-  homeDraft = [...homeLayout];
-  $("homeLayoutError").textContent = "";
-  homeEditor.hidden = false;
-  notch.classList.add("editing-home");
-  choiceList.scrollTop = 0;
-  drawHomeEditor();
-  syncHome();
-  slotButtons[index].focus();
-}
-
-function closeHomeEditor(returnFocus = false) {
-  if (!homeDraft) return;
-  const gear = openingGear;
-  openingGear = homeDraft = null;
-  homeEditor.hidden = true;
-  notch.classList.remove("editing-home");
-  if (!notch.classList.contains("open")) return;
-  syncHome();
-  if (returnFocus) (gear && !gear.hidden ? gear : homeGears.find(button => !button.hidden))?.focus();
-}
-
-slotButtons.forEach((button, index) => button.onclick = () => {
-  editingSlot = index;
-  choiceList.scrollTop = 0;
-  drawHomeEditor();
-});
-choiceList.onclick = event => {
-  const choice = event.target.closest("[data-layout-choice]");
-  if (!choice || !homeDraft) return;
-  homeDraft = replaceColumn(homeDraft, editingSlot, choice.dataset.layoutChoice);
-  drawHomeEditor();
-};
-$("homeLayoutCancel").onclick = () => closeHomeEditor(true);
-$("homeLayoutReset").onclick = () => { homeDraft = [...defaultHome]; drawHomeEditor(); };
-$("homeLayoutSave").onclick = async () => {
-  savingHome = true;
-  $("homeLayoutError").textContent = "";
-  drawHomeEditor();
-  try {
-    homeLayout = await window.bridge.saveHomeLayout(homeDraft);
-    closeHomeEditor(true);
-    syncHome();
-  } catch (error) {
-    if (homeDraft) $("homeLayoutError").textContent = tr("Couldn't save: {error}", { error: error.message.replace(/^.*Error: /, "") });
-  } finally {
-    savingHome = false;
-    drawHomeEditor();
-  }
-};
-translateHomeEditor();
+const sameLayout = window.HomeEditor.same;
 
 function syncHome(leaving = null) {
   const isHome = !openPanel && notch.classList.contains("open");
@@ -1294,7 +1197,7 @@ function syncHome(leaving = null) {
   $("homePhoneStart").classList.toggle("in-home", embeddedPhone);
   const columns = layout.map((id, i) => ({ id, i })).filter(({ id }) => id);
   const columnNode = id => homeBase[id] || $(id === "settings" ? "homeSettings" : id);
-  const showGears = isHome && !homeDraft && !perms.length;
+  const showGears = isHome && !homeEditor.editing && !perms.length;
   musicColumn.classList.toggle("compact-home-music", showGears && columns.length === 3 && layout[1] !== "music");
   const widths = columns.map(({ id, i }) => {
     if (columns.length < 3 || i === 1) return "minmax(0,1fr)";
@@ -1303,17 +1206,17 @@ function syncHome(leaving = null) {
   });
   full.style.gridTemplateColumns = `${widths.length ? widths.join(" ") : "minmax(0,1fr)"} 26px`;
   toolRail.style.gridColumn = String(Math.max(columns.length, 1) + 1);
-  homeGearFallback.hidden = !showGears || columns.length > 0;
-  homeGears.forEach((gear, index) => {
+  homeEditor.fallback.hidden = !showGears || columns.length > 0;
+  homeEditor.gears.forEach((gear, index) => {
     const position = columns.findIndex(({ i }) => i === index);
     const column = columns[position], neighbor = columns[position + 1];
     const header = isHome && column && columnNode(column.id).querySelector(":scope > .home-title, :scope > header");
-    const parent = header || homeGearFallback;
+    const parent = header || homeEditor.fallback;
     if (gear.parentElement !== parent) parent.append(gear);
     gear.hidden = !showGears || (!header && (columns.length > 0 || index !== 0));
     // The activity column draws its right border. The clock and tool rail draw left borders after the gap.
     gear.classList.toggle("align-divider", !!column && column.id !== "activity" && (!neighbor || neighbor.id === "status"));
-    gear.setAttribute("aria-expanded", gear === openingGear);
+    gear.setAttribute("aria-expanded", gear === homeEditor.openingGear);
   });
   columns.forEach(({ id }, i) => {
     const node = columnNode(id);
@@ -1340,7 +1243,7 @@ function syncHome(leaving = null) {
 window.bridge.onHomeLayout(layout => {
   if (!window.HomeLayout.valid(layout) || sameLayout(layout, homeLayout)) return;
   homeLayout = layout;
-  drawHomeEditor();
+  homeEditor.draw();
   syncHome();
 });
 // panels with lists that grow get half the screen (.notch.dash.tall; main.js sizes the window for it).
@@ -1349,7 +1252,7 @@ const TALL_PANELS = new Set(["todoPanel", "clipPanel", "notesPanel", "linksPanel
 // toggle: a second click on the button that opened it closes it (the dock only switches)
 function showPanel(id, toggle = true) {
   if (id && perms.length) return;
-  if (id) closeHomeEditor();
+  if (id) homeEditor.close();
   if (toggle && id === openPanel) id = null;
   const was = openPanel;
   openPanel = id;
@@ -1552,61 +1455,9 @@ window.bridge.onClipboard(list => { clipItems = list; drawClips(); });
 $("clipSearch").oninput = drawClips;
 $("clipClear").onclick = () => window.bridge.clearClips();
 
-// ---- notes: sticky notes (zh-TW fork). Notes are written on the desktop, each in its own window
-// (src/sticky-windows.js, renderer/sticky.*); this panel lists them and brings one forward. New note opens one ----
-let stickyItems = [], stickyTag = "";
-// the title-bar colours of a note on the desktop (renderer/sticky.css, after PinNote)
-const STICKY_COLORS = { yellow: "#fcec8f", blue: "#c2dcf7", green: "#c3eabb", pink: "#f8c8dc", purple: "#dccdf7", gray: "#dededb" };
+// ---- notes: the sticky notes list is renderer/notes-panel.js (zh-TW fork) ----
 // a failed save says so; the links, to-do and snippets panels use this too
 const saveError = (id, r) => { $(id).hidden = r.ok; if (!r.ok) $(id).textContent = tr("Not saved ({error})", { error: r.error }); return r.ok; };
-// notes are Markdown: a note is called by its title, else its first line without its # / - [ ] / ** markers
-const stickyLine = l => l.replace(/^\s*(?:#{1,6}\s+|(?:>\s?)+|[-*+]\s+\[[ xX]\]\s+|(?:[-*+]|\d+[.)])\s+)/, "").replace(/(\*\*|__|~~|==|\+\+|`)(.+?)\1/g, "$2").replace(/\\(.)/g, "$1").trim();
-const stickyFirst = text => String(text || "").split(/\r?\n/).map(stickyLine).find(l => l && !/^(```|(?:[-*_]\s*){3,}$)/.test(l)) || "";
-const stickyTitle = s => (s.title?.trim() || stickyFirst(s.text) || tr("Empty note")).slice(0, 60);
-function drawStickies() {
-  const { normalizeTags, tagKey, parseQuery, matches } = window.NoteTags;
-  const query = parseQuery($("stickySearch").value);
-  const filters = $("stickyTagFilters");
-  const tags = normalizeTags(stickyItems.flatMap(note => note.tags || [])).sort((a, b) => a.localeCompare(b, loc()));
-  if (stickyTag && !tags.some(tag => tagKey(tag) === stickyTag)) stickyTag = "";
-  const chooseTag = tag => {
-    stickyTag = tag;
-    drawStickies();
-    [...filters.children].find(b => b.dataset.tag === tag)?.focus();
-  };
-  filters.hidden = !tags.length;
-  filters.replaceChildren(...["", ...tags].map(tag => {
-    const key = tagKey(tag);
-    const chip = Object.assign(document.createElement("button"), { type: "button", textContent: tag ? `#${tag}` : tr("All tags") });
-    chip.dataset.tag = key;
-    chip.setAttribute("aria-pressed", key === stickyTag);
-    chip.onclick = () => chooseTag(key);
-    return chip;
-  }));
-  const items = stickyItems.filter(note => matches(note, query, stickyTag)).map(n => {
-    const li = document.createElement("li"), b = document.createElement("button");
-    b.className = "snote" + (n.onDesktop ? "" : " off");
-    b.title = n.onDesktop ? tr("Bring to front") : tr("Put back on the desktop");
-    b.append(Object.assign(document.createElement("i"), { style: `background:${STICKY_COLORS[n.color] || STICKY_COLORS.yellow}` }),
-      Object.assign(document.createElement("span"), { textContent: stickyTitle(n) }),
-      Object.assign(document.createElement("small"), { textContent: n.onDesktop ? tr("on desktop") : tr("put away") }));
-    b.onclick = async () => saveError("notesErr", await window.bridge.stickyShow(n.id));
-    li.append(b);
-    if (n.tags?.length) {
-      const tags = Object.assign(document.createElement("small"), { className: "snote-tags", textContent: n.tags.map(tag => `#${tag}`).join(" · ") });
-      tags.title = tags.textContent;
-      li.append(tags);
-    }
-    return li;
-  });
-  if (!items.length) items.push(Object.assign(document.createElement("li"), { className: "tempty", textContent: stickyItems.length ? tr("No notes match the search.") : tr("No notes yet. Click New note to start one.") }));
-  $("stickyList").replaceChildren(...items);
-}
-window.bridge.onStickies(list => { stickyItems = list; drawStickies(); });
-$("stickySearch").oninput = drawStickies;
-$("notesErr").onclick = () => { $("notesErr").hidden = true; };
-$("stickyNew").onclick = async () => saveError("notesErr", await window.bridge.stickyNew());
-async function openStickies() { stickyItems = await window.bridge.stickiesGet(); drawStickies(); }
 
 window.bridge.onShelfNotice(msg => toast({ app: "Shelf", title: msg }));
 let shelfFiles = [];
@@ -1725,10 +1576,7 @@ window.isletSaveBeforeUpdate = async () => {
     if (!link.checkValidity() || !await saveLinksNow([...links, { url }])) return false;
     link.value = "";
   }
-  if (homeDraft && !sameLayout(homeDraft, homeLayout)) {
-    homeLayout = await window.bridge.saveHomeLayout(homeDraft);
-    closeHomeEditor();
-  }
+  await homeEditor.saveDraft();
   return true;
 };
 
@@ -2098,9 +1946,9 @@ sendBox();
 window.bridge.onLang?.(({ lang, strings }) => {
   window.I18N.setLang(lang, strings);
   window.I18N.translateDom(document);
-  translateHomeEditor();
+  homeEditor.translate();
   window.TodoPanel.localize();
-  drawStickies();
+  window.NotesPanel.draw();
   $("clockAdd").length = 1; // city names are added again in the new language
   prevAction = "";
   applyDnd(dndOn); battShow?.(); drawShelf(shelfFiles); drawClips(); drawSearch(); renderClaude(); renderAlbum();

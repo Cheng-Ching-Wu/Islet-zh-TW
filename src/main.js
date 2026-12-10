@@ -24,9 +24,6 @@ const focusLog = require("./focus-log");
 const { clipHistory } = require("./clip-history");
 const { privateCopy } = require("./clipboard-private");
 const clipActions = require("./clip-actions");
-const stickyWindows = require("./sticky-windows"); // zh-TW fork: Notes became sticky notes (notes.txt is migrated once)
-const stickySync = require("./sticky-sync"); // zh-TW fork: sticky notes synced through a cloud drive folder (off until a folder is chosen)
-const { loadTodos, saveTodos, writeTodos, removedIds } = require("./todos");
 const windowGuard = require("./window-guard");
 const { projectToOpen } = require("./open-project");
 const universalSearch = require("./search");
@@ -756,45 +753,12 @@ let snippetsCache = null;
 const snippetsValue = () => snippetsCache ??= devTools.loadSnippets(app.getPath("userData"));
 const storeSnippets = list => snippetsCache = devTools.saveSnippets(app.getPath("userData"), list);
 const saveResult = (what, fn) => { try { return { ok: true, value: fn() }; } catch (e) { console.warn(what, e.message); return { ok: false, error: e.code || e.message }; } };
-// zh-TW fork: sticky notes (any number; each can be pinned to the desktop) and a to-do list, both local only
 // zh-TW fork: "Pick from screen" (Electron has no EyeDropper): full-screen windows over a still capture of each screen
 require("./screen-picker").register({ BrowserWindow, screen, ipcMain, desktopCapturer, windowGuard });
-let noteSync = null;
-const notes = stickyWindows.register({
-  app, BrowserWindow, screen, ipcMain, tr, send: (...a) => send(...a), saveResult,
-  snapEnabled: () => config.stickySnap !== false,
-  changed: () => noteSync?.changed(), deleted: id => noteSync?.deleted(id),
-});
-// the to-do list syncs in the same folder, right after the notes (src/todo-sync.js)
-const todoSync = require("./todo-sync").create({
-  dir: app.getPath("userData"),
-  store: { load: () => loadTodos(app.getPath("userData")), write: list => writeTodos(app.getPath("userData"), list), changed: () => send("todosChanged") },
-});
-noteSync = stickySync.create({
-  dir: app.getPath("userData"), tr, extras: [todoSync],
-  notes: { list: () => notes.all(), apply: notes.apply, busy: notes.busy },
-  onStatus: status => { if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("stickySync", status); },
-});
-ipcMain.handle("stickySync:status", () => noteSync.status());
-ipcMain.handle("stickySync:choose", async event => {
-  const owner = BrowserWindow.fromWebContents(event.sender);
-  const r = await dialog.showOpenDialog(owner, { title: tr("Choose a folder in your cloud drive"), properties: ["openDirectory", "createDirectory"] });
-  if (r.canceled || !r.filePaths[0]) return null;
-  return noteSync.setFolder(r.filePaths[0]);
-});
-ipcMain.handle("stickySync:now", () => noteSync.run());
-ipcMain.handle("stickySync:off", () => noteSync.disable());
-ipcMain.handle("stickySync:recreate", () => noteSync.recreate());
-ipcMain.handle("todosGet", () => loadTodos(app.getPath("userData")));
-ipcMain.handle("todosSave", (_, list) => {
-  const dir = app.getPath("userData"), before = loadTodos(dir);
-  const result = saveResult("todos", () => saveTodos(dir, list));
-  if (result.ok) {
-    const gone = removedIds(before, result.value);
-    if (gone.length) todoSync.deleted(gone); // so other computers delete them too
-    noteSync.changed();
-  }
-  return result;
+// sticky notes, the to-do list and their sync: src/notes-todos-main.js
+const { notes, noteSync } = require("./notes-todos-main").register({
+  app, BrowserWindow, screen, ipcMain, dialog, tr, send: (...a) => send(...a), saveResult,
+  snapEnabled: () => config.stickySnap !== false, settingsWindow: () => settingsWin,
 });
 // Clipboard Actions: offer and run transforms on the full text of an item (the view is cut to 160 chars)
 ipcMain.handle("clipActions", (_, i) => clipActions.available(clipStore().text(i)));
@@ -1189,57 +1153,11 @@ ipcMain.handle("settings:load", async () => {
   const geminiProfiles = await geminiQuota.extensionProfiles();
   return { ...settingsView(), geminiProfiles };
 });
-ipcMain.handle("settings:copilotTokenPage", event => {
-  if (event.sender === settingsWin?.webContents) return shell.openExternal(copilotUsage.TOKEN_PAGE);
-});
-ipcMain.handle("settings:copilotUsage", async (event, action, token) => {
-  if (event.sender !== settingsWin?.webContents || !copilot) return null;
-  let result;
-  switch (action) {
-    case "connect": result = await copilot.connect(token); break;
-    case "refresh": result = await copilot.refresh(true); break;
-    case "disconnect": result = copilot.disconnect(); break;
-    default: return null;
-  }
-  if (result && !result.error) sendCopilotUsage();
-  return result ?? copilot.view();
-});
-ipcMain.handle("settings:openGeminiUsage", event => {
-  if (event.sender === settingsWin?.webContents) return shell.openExternal(geminiQuota.URL);
-});
-ipcMain.handle("settings:openGeminiExtension", event => {
-  if (event.sender === settingsWin?.webContents) return shell.openExternal(geminiQuota.EXTENSION_URL);
-});
-ipcMain.handle("settings:importGeminiUsage", (event, text) => {
-  if (event.sender !== settingsWin?.webContents) return null;
-  const data = text === null ? null : geminiQuota.parse(text);
-  if (text !== null && !data) return null;
-  const next = { ...config };
-  if (data) next.geminiUsage = data;
-  else delete next.geminiUsage;
-  saveConfig(next);
-  config = next;
-  send("aiUsageChanged");
-  return { at: data?.at ?? null };
-});
-ipcMain.handle("settings:saveCalendarSources", (_, value) => {
-  const list = calendarSources.sourceList(value);
-  if (!list) throw new Error(tr("Enter a name and a different valid calendar link for each source."));
-  const next = { ...config, calendarSources: list };
-  delete next.calendarIcsUrl;
-  saveConfig(next);
-  config = next;
-  applyServices();
-  return { sources: list, state: calendarState };
-});
-ipcMain.handle("homeLayout:save", (event, value) => {
-  if (event.sender !== win?.webContents) throw new Error(tr("Invalid home layout."));
-  if (!homeLayout.valid(value)) throw new Error(tr("Invalid home layout."));
-  const next = { ...config, homeLayout: value };
-  saveConfig(next);
-  config = next;
-  send("homeLayout", value);
-  return value;
+// Copilot and Gemini usage, calendar subscriptions and the home layout: src/settings-ipc.js
+require("./settings-ipc").register({
+  ipcMain, tr, send, config: () => config, commit: next => { saveConfig(next); config = next; },
+  settingsWindow: () => settingsWin, mainWindow: () => win, copilot: () => copilot,
+  sendCopilotUsage, applyServices: () => applyServices(), calendarState: () => calendarState,
 });
 // Theme Studio presets (#222): the current look as a code, or a pasted code applied
 ipcMain.handle("settings:themeCode", () => studio.encode(config));

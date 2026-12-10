@@ -42,7 +42,7 @@ test("a folder that doesn't exist throws instead of pretending to save", () => {
 // zh-TW fork: the Notes panel only lists the sticky notes; they are written on the desktop (#320 no longer applies:
 // the panel does not edit note content. A desktop note flushes its unfinished edit in renderer/sticky.js.
 test("the Notes panel lists notes by title and brings one forward on the desktop; New note opens one there", async () => {
-  const vm = require("vm"), source = fs.readFileSync(path.join(__dirname, "../renderer/notch.js"), "utf8"), calls = [];
+  const vm = require("vm"), source = fs.readFileSync(path.join(__dirname, "../renderer/notes-panel.js"), "utf8"), calls = [];
   const el = () => ({ style: {}, dataset: {}, children: [], hidden: true, textContent: "", className: "", value: "", setAttribute() {}, append(...c) { this.children.push(...c); }, replaceChildren(...c) { this.children = c; } });
   const nodes = {}, $ = id => (nodes[id] ||= el());
   const bridge = {
@@ -50,9 +50,9 @@ test("the Notes panel lists notes by title and brings one forward on the desktop
     stickyShow: async id => { calls.push(["show", id]); return { ok: true }; },
     stickyNew: async () => { calls.push(["new"]); return { ok: false, error: "disk full" }; },
   };
-  const context = { $, loc: () => "en", tr: (s, v) => v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k]) : s, document: { createElement: el }, window: { bridge, NoteTags: require("../src/note-tags") } };
-  const a = source.indexOf("// ---- notes:"), b = source.indexOf("window.bridge.onShelf", a);
-  vm.runInNewContext(source.slice(a, b), context);
+  const I18N = { locale: () => "en", tr: (s, v) => v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k]) : s };
+  const context = { document: { createElement: el, getElementById: $ }, window: { bridge, I18N, NoteTags: require("../src/note-tags") } };
+  vm.runInNewContext(source, context);
   bridge.push([
     { id: "note01", title: "Groceries", text: "milk", color: "blue", onDesktop: true },
     { id: "note02", title: "", text: "## **Plan** for Friday\nmore", color: "pink", tags: ["Work"], onDesktop: false },
