@@ -1519,6 +1519,7 @@ window.bridge.onScreenshot(d => toast({ quiet: true, id: d.id, app: "Screenshot"
 window.bridge.onTheme(t => {
   theme = t;
   window.TodoPanel.setReminders(t.todoReminders);
+  window.ChargeEdge.set(t.chargeEdge); // zh-TW: charging edge style (charge-edge.js)
   // Theme Studio (#222): colour tokens, shape and motion
   if (t.studio) {
     const root = document.documentElement;

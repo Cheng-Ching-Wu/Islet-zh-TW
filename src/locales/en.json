@@ -943,5 +943,8 @@
   "{when} · {title}": "{when} · {title}",
   "{label}: {n} min left": "{label}: {n} min left",
   "Next event": "Next event",
-  "Open the timer": "Open the timer"
+  "Open the timer": "Open the timer",
+  "Green edge while charging": "Green edge while charging",
+  "Green glow": "Green glow",
+  "Electron stream": "Electron stream"
 }
