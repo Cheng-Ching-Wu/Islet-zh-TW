@@ -13,6 +13,7 @@ const homeLayout = require("./home-layout");
 const icons = require("./icons");
 const bridge = require("./claude-bridge");
 const lyrics = require("./lyrics");
+const mediaMix = require("./media-mix");
 const weather = require("./weather");
 const usage = require("./usage");
 const codexActivity = require("./codex-activity");
@@ -216,7 +217,19 @@ function onMediaLine(l) {
     musicSourcesKey = sourcesKey;
     if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("mediaSources", sources);
   }
+  d.sourceName = d.active ? (sources.find(source => source.id === d.source)?.name || mediaSourceName(d.source)) : "";
+  pcMedia = d;
+  showMedia();
+}
+// zh-TW fork: the card shows the computer's player, or the iPhone's when only that one plays (media-mix.js)
+let pcMedia = null, phoneMedia = null;
+const PHONE_ICON = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>');
+function showMedia() {
+  // the iPhone went away before the computer's player said anything: back to "nothing playing"
+  const d = mediaMix.pick(pcMedia, phoneMedia) || (lastMedia ? { active: false } : null);
+  if (!d) return;
   if (!d.active && iconFor) { iconFor = null; send("spotifyIcon", null); }
+  if (d.active && d.source === mediaMix.SOURCE && iconFor !== d.source) { iconFor = d.source; send("spotifyIcon", PHONE_ICON); }
   // logo of whichever player is shown (Spotify, a browser, VLC...)
   if (d.active && d.source && d.source !== iconFor) {
     const src = iconFor = d.source;
@@ -224,9 +237,10 @@ function onMediaLine(l) {
     (/spotify/i.test(src) ? icons.forSpotify() : icons.forNotification(src))
       .then(icon => { if (src === iconFor) send("spotifyIcon", icon || null); });
   }
-  d.sourceName = d.active ? (sources.find(source => source.id === d.source)?.name || mediaSourceName(d.source)) : "";
+  const volumeBefore = lastMedia?.source === mediaMix.SOURCE ? lastMedia.volume : undefined;
   send("media", d);
   lastMedia = d;
+  if (d.source === mediaMix.SOURCE && d.volume !== null && d.volume !== volumeBefore && volumeBefore !== undefined) send("volume", d.volume);
   captureFor(d.active ? d.source : "");
   const key = d.active ? `${d.source}|${d.title}|${d.artist}` : "";
   if (key !== lastTitle) { lastTitle = key; refreshSpotifyExtras(); }
@@ -235,6 +249,10 @@ function onMediaLine(l) {
 // a media command that fails to launch is logged, not an uncaught crash
 const media = (...args) => spawn("powershell.exe", [...MEDIA, ...args], { windowsHide: true }).on("error", e => console.warn("media", e.message));
 ipcMain.on("control", (_, cmd, source) => {
+  if (source === mediaMix.SOURCE) {
+    if (lastMedia?.source === source && ["toggle", "next", "prev"].includes(cmd)) iphone.command(cmd);
+    return;
+  }
   if (lastMedia?.preferred !== config.mediaSource) return;
   const args = cmd === "seek" ? null : mediaCommand(lastMedia, cmd, source);
   if (args) media(...args);
@@ -295,6 +313,12 @@ function applyVisibility() {
 }
 
 ipcMain.on("volume", (_, delta) => {
+  if (lastMedia?.source === mediaMix.SOURCE) {
+    const step = Number.isFinite(delta) && mediaMix.volumeStep(delta);
+    if (step) iphone.command(step);
+    else if (lastMedia.volume !== null) send("volume", lastMedia.volume); // the slider got focus: show the level
+    return;
+  }
   if (lastMedia?.preferred !== config.mediaSource || !/spotify/i.test(lastMedia?.source || "")) return;
   if (Number.isFinite(delta)) helpers.current()?.stdin.write(`vol ${delta}\n`);
 });
@@ -1027,7 +1051,7 @@ ipcMain.on("phoneStop", () => phoneDrop.stop());
 // turned on in the tab (config.iphone); new notifications pop up like the computer's, under the same rules
 const iphone = require("./iphone").create({
   spawn: () => spawn("powershell.exe", [...PS, path.join(__dirname, "iphone.ps1"), "-ParentPid", String(process.pid)], { windowsHide: true }),
-  send: v => send("iphone", v),
+  send: v => { send("iphone", v); phoneMedia = mediaMix.fromIphone(v); showMedia(); },
   popup: n => { if (config.notifications && !welcomePending && !dndActive()) send("iphoneNotif", n); },
   log: (...a) => console.warn(...a),
 });

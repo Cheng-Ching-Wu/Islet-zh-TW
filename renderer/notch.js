@@ -365,7 +365,7 @@ const shownPos = (now = Date.now()) => {
   if (track.playing) pos += (now - (track.updated || track.at)) / 1000; // Spotify only reports it now and then
   return Math.min(Math.max(pos, 0), track.duration || 0);
 };
-const canChangeVolume = () => /spotify/i.test(track?.source || ""); // volume is Spotify's own
+const canChangeVolume = () => /spotify/i.test(track?.source || "") || track?.source === "iphone"; // Spotify's own, or the iPhone's
 let seekSend;
 $("seekArea").onkeydown = e => {
   if (!canSeek()) return;

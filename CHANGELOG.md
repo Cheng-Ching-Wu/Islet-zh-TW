@@ -2,6 +2,12 @@
 
 本檔只記錄 Islet-zh-TW 分支自己的變更。上游功能的變更請見 https://github.com/goprocker/Islet/releases 。
 
+## [未發行]
+
+### 新增
+
+- **主畫面音樂卡片也顯示 iPhone**：開啟 iPhone 頁籤並連上後，電腦沒在播放、iPhone 在播時，主畫面和懸浮島的音樂卡片會換成 iPhone 正在播的內容（來源顯示「iPhone · YouTube」這類名稱），可以播放／暫停、上一首、下一首，滾輪和音量滑桿調的是 iPhone 的音量。兩邊都在播或都暫停時以電腦為主。iPhone 的曲目沒有封面，進度條也不能拖動。
+
 ## [2.6.33-zh-TW] - 2026-12-10
 
 ### 新增
