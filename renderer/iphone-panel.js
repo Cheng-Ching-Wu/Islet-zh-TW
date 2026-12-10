@@ -50,6 +50,8 @@
     $("ipArtist").textContent = [m.artist, m.album].filter(Boolean).join(" · ");
     $("ipPlayer").textContent = m.player || "";
     $("ipPlay").querySelector("svg").innerHTML = m.playing ? PAUSE : PLAY;
+    // skipping only shows when the playing app takes it (or the iPhone hasn't said yet)
+    for (const k of ["skipback", "skipfwd"]) document.querySelector(`#ipNow [data-ip="${k}"]`).hidden = !!state.commands && !state.commands.includes(k);
     $("ipPlay").setAttribute("aria-label", m.playing ? tr("Pause") : tr("Play"));
     drawTime();
   }

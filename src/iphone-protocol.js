@@ -96,7 +96,10 @@ const PLAYER = { name: 0, playback: 1, volume: 2 }, TRACK = { artist: 0, album: 
 // Entity Update writes: what to be told about
 const WATCH_PLAYER = hex([0, PLAYER.name, PLAYER.playback, PLAYER.volume]);
 const WATCH_TRACK = hex([2, TRACK.artist, TRACK.album, TRACK.title, TRACK.duration]);
-const REMOTE = { play: 0, pause: 1, toggle: 2, next: 3, prev: 4, volup: 5, voldown: 6 };
+// AMS has no "go to this time": skipping jumps by an amount the playing app chooses (YouTube: 10 s)
+const REMOTE = { play: 0, pause: 1, toggle: 2, next: 3, prev: 4, volup: 5, voldown: 6, skipfwd: 9, skipback: 10 };
+// Remote Command notification: the commands the playing app takes now -> their names here
+const supported = h => [...bytes(h)].map(id => Object.keys(REMOTE).find(k => REMOTE[k] === id)).filter(Boolean);
 
 // one Entity Update -> the now-playing state after it; at = when it arrived (elapsed time counts from there)
 function applyEntity(state, h, at = Date.now()) {
@@ -130,4 +133,4 @@ const applyAttribute = (state, q, h, at) => (/^[0-9a-f]{4}$/i.test(q || "") ? ap
 // where playback is now, in seconds
 const position = (s, now = Date.now()) => Math.max(0, Math.min(s.duration || Infinity, (s.elapsed || 0) + (s.playing ? (s.rate || 1) * (now - (s.at || now)) / 1000 : 0)));
 
-module.exports = { parseNotificationSource, askAttributes, performAction, DataSource, ancsDate, appName, applyEntity, applyAttribute, truncated, position, WATCH_PLAYER, WATCH_TRACK, READ_NOW, REMOTE, CATEGORIES };
+module.exports = { parseNotificationSource, askAttributes, performAction, DataSource, ancsDate, appName, applyEntity, applyAttribute, truncated, supported, position, WATCH_PLAYER, WATCH_TRACK, READ_NOW, REMOTE, CATEGORIES };

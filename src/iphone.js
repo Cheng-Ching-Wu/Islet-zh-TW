@@ -12,11 +12,12 @@ const RETRY = [2000, 5000, 15000, 60000];
 function create({ spawn, send, popup, now = Date.now, log = () => {} }) {
   let child = null, enabled = false, tries = 0, timer = null, pushTimer = null;
   let status = "off", name = "", media = null, notes = [];
+  let commands = null;                 // what the playing app takes, once the iPhone says; null = not told yet
   let ds = new p.DataSource();
   const pending = new Map();           // uid -> Notification Source event, until its attributes arrive
   let asked = 0;                       // old notifications asked for since connecting
 
-  const view = () => ({ enabled, status, name, media: media && { ...media, position: p.position(media, now()) }, notes });
+  const view = () => ({ enabled, status, name, media: media && { ...media, position: p.position(media, now()) }, notes, commands });
   // many lines come at once (a connection, a track change): one message per tick is enough
   const push = () => { if (!pushTimer) pushTimer = setTimeout(() => { pushTimer = null; send(view()); }, 50); };
   const write = line => { try { child?.stdin.write(line + "\n"); } catch (e) { log("iphone write", e.message); } };
@@ -73,6 +74,7 @@ function create({ spawn, send, popup, now = Date.now, log = () => {} }) {
       const cut = p.truncated(m.h);
       if (cut) write(`read ${cut}`);
     } else if (m.t === "ea") media = p.applyAttribute(media || {}, m.q, m.h, now());
+    else if (m.t === "remote") commands = p.supported(m.h);
     else return;
     push();
   }
@@ -107,7 +109,7 @@ function create({ spawn, send, popup, now = Date.now, log = () => {} }) {
     const c = child;
     child = null;
     if (c) { try { c.stdin.write("quit\n"); } catch {} setTimeout(() => { try { c.kill(); } catch {} }, 1500); }
-    status = "off"; media = null; notes = []; pending.clear();
+    status = "off"; media = null; notes = []; commands = null; pending.clear();
     push();
   }
 

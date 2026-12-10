@@ -145,7 +145,7 @@ while ($true) {
         $r = Await ($script:chars["ea"].ReadValueAsync($Cache::Uncached)) $RR
         if ($r.Status -eq "Success") { Say @{ t = "ea"; q = $arg; h = (-join ([byte[]]$toArray.Invoke($null, @($r.Value)) | ForEach-Object { $_.ToString("x2") })) } }
       }
-      elseif ($cmd -eq "remote" -and $arg -match '^[0-9]$') { Write-Char "remote" ("0" + $arg) }
+      elseif ($cmd -eq "remote" -and $arg -match '^[0-9]{1,2}$') { Write-Char "remote" ([int]$arg).ToString("x2") }
     }
   } catch {
     State "error"

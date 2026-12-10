@@ -20,11 +20,12 @@
 .ip-bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--text); border-radius: 2px; transition: width .9s linear; }
 .ip-times { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px; font-variant-numeric: tabular-nums; color: var(--muted); }
 .ip-times span:nth-child(2) { flex: 1; min-width: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ip-ctl { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: 14px; }
+.ip-ctl { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: 10px; }
 #iphonePanel .ip-ctl button { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; padding: 0; background: none; color: var(--text); }
 #iphonePanel .ip-ctl button:hover { background: #ffffff14; }
 #iphonePanel .ip-ctl button svg.i { width: 18px; height: 18px; fill: currentColor; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-#iphonePanel .ip-ctl [data-ip^="vol"] svg.i { fill: none; }
+#iphonePanel .ip-ctl [data-ip^="vol"] svg.i, #iphonePanel .ip-ctl [data-ip^="skip"] svg.i { fill: none; }
+#iphonePanel .ip-ctl button[hidden] { display: none; }
 #iphonePanel .ip-ctl [data-ip^="vol"] svg.i path:first-child { fill: currentColor; }
 #iphonePanel .ip-ctl .ip-play { width: 42px; height: 42px; background: var(--text); color: #000; }
 #iphonePanel .ip-ctl .ip-play:hover { background: #fff; }

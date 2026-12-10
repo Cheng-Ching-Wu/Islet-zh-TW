@@ -106,6 +106,12 @@ test("iphone.js: starts the helper only when turned on, and asks for what's play
   assert.strictEqual(v.media.playing, true);
   assert.strictEqual(h.m.command("toggle"), true);
   assert.strictEqual(h.written.at(-1), "remote 2");
+  assert.strictEqual(h.m.command("skipback"), true);
+  assert.strictEqual(h.written.at(-1), "remote 10");
+  assert.strictEqual(h.sent.at(-1).commands, null);          // not told yet: the tab shows skipping
+  h.say({ t: "remote", h: "0001020304" });                    // an app that can't skip
+  await flush();
+  assert.deepStrictEqual(h.sent.at(-1).commands, ["play", "pause", "toggle", "next", "prev"]);
   assert.strictEqual(h.m.command("rm -rf"), false);         // only the known commands reach the helper
   h.m.setEnabled(false);
   assert.strictEqual(h.written.at(-1), "quit");
