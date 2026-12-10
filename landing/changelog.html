@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Islet changelog: what's new in each version</title>
 <meta name="description" content="What is new in each version of Islet, the notch for Windows.">
-<link rel="canonical" href="https://islet.loopfound.in/changelog.html">
+<link rel="canonical" href="https://islet.loopfound.in/changelog">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Islet">
 <meta property="og:title" content="Islet changelog: what's new in each version">
 <meta property="og:description" content="What is new in each version of Islet, the notch for Windows.">
-<meta property="og:url" content="https://islet.loopfound.in/changelog.html">
+<meta property="og:url" content="https://islet.loopfound.in/changelog">
 <meta property="og:image" content="https://islet.loopfound.in/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -36,14 +36,17 @@
 .k-new{color:#2b7a3d}.k-fixed{color:#3d55c7}.k-security{color:#b3541e}
 @media (max-width:680px){.rel{grid-template-columns:1fr}.rel aside{position:static}.rel li{grid-template-columns:1fr;gap:2px}}
 </style>
+<script src="/posthog.js"></script>
 </head>
 <body>
 <header class="top"><div class="sbar">
   <a class="brand" href="./" aria-label="Islet"><img src="favicon-32.png" alt="" width="22" height="22">Islet</a>
-  <nav aria-label="Site"><a href="features.html">Features</a><a href="changelog.html" aria-current="page">Changelog</a><a href="blog/">Blog</a><a href="about.html">About</a><a class="get" href="/Islet-Setup-2.6.12.exe">Get Islet</a></nav>
+  <nav aria-label="Site"><a href="features">Features</a><a href="changelog" aria-current="page">Changelog</a><a href="blog/">Blog</a><a href="about">About</a><a class="get" href="/Islet-Setup-2.6.12.exe">Get Islet</a></nav>
 </div></header>
 <main class="wrap">
   <div class="pagehead"><p class="eyebrow">Changelog</p><h1>What's new in Islet.</h1><p>Every release, in plain words. The full history is on <a href="https://github.com/goprocker/Islet/commits/main">GitHub</a>.</p></div>
+  <section class="rel" id="v2-6-16"><aside><h2>2.6.16</h2><time>Dec 8, 2026</time><span class="badge">Fixes</span></aside>
+    <ul><li><span class="kind k-new">New</span><span>Search now opens with <strong>Ctrl+Alt+Space</strong>, so Alt+Space works as usual in Windows again.</span></li><li><span class="kind k-new">New</span><span>Separate switches in Settings for GitHub notifications and live activities, and a Pin button on each clipboard item.</span></li><li><span class="kind k-new">New</span><span>Claude Code&#39;s PowerShell activity shows in the notch, and ending a process from the Dev panel&#39;s Ports list asks you to confirm.</span></li><li><span class="kind k-security">Security</span><span>Copies marked private by password managers stay out of clipboard history, and Spotify sign-in tokens are stored encrypted.</span></li><li><span class="kind k-fixed">Fixed</span><span>Search finds close matches later in a name, and sorting or removing duplicate lines keeps your line endings.</span></li><li><span class="kind k-fixed">Fixed</span><span>The shelf keeps items on disconnected drives and says when older ones are removed, and ZIP includes hidden files.</span></li><li><span class="kind k-fixed">Fixed</span><span>The meeting Join link stays for 10 minutes after the start, calendar errors show in Settings, and weather says when a forecast is out of date.</span></li><li><span class="kind k-fixed">Fixed</span><span>Phone drop picks your real network adapter, survives a page reload and leaves shelf folders out.</span></li><li><span class="kind k-fixed">Fixed</span><span>Notes and Settings save before closing, Do Not Disturb hides more pop-ups, Spotify asks you to reconnect when needed, and the test badge counts Node results correctly.</span></li></ul></section>
   <section class="rel" id="v2-6-15"><aside><h2>2.6.15</h2><time>Dec 3, 2026</time><span class="badge">Fixes</span></aside>
     <ul><li><span class="kind k-fixed">Fixed</span><span>Every Quick settings tile fits in one row again.</span></li><li><span class="kind k-fixed">Fixed</span><span>Calendar event titles show commas, semicolons and line breaks properly instead of backslashes.</span></li><li><span class="kind k-security">Security</span><span>Islet runs on Electron 45.5.0, with patched minimatch, tar and ws.</span></li></ul></section>
   <section class="rel" id="v2-6-14"><aside><h2>2.6.14</h2><time>Dec 1, 2026</time><span class="badge">New</span></aside>
@@ -84,9 +87,9 @@
 <footer class="foot"><div class="sbar">
   <div class="cols">
     <div><a class="brand" href="./"><img src="favicon-32.png" alt="" width="22" height="22">Islet</a><p>The notch Windows never had. Free and open source, for Windows 10 and 11.</p></div>
-    <div><h4>Product</h4><ul><li><a href="features.html">Features</a></li><li><a href="downloads.html">Download</a></li><li><a href="changelog.html">Changelog</a></li><li><a href="blog/">Blog</a></li></ul></div>
-    <div><h4>Project</h4><ul><li><a href="about.html">About</a></li><li><a href="https://github.com/goprocker/Islet">GitHub</a></li><li><a href="https://github.com/goprocker/Islet/issues/new">Report a problem</a></li><li><a href="https://www.linkedin.com/in/gopinath2638">LinkedIn</a></li></ul></div>
-    <div><h4>Legal</h4><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li><li><a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a></li></ul></div>
+    <div><h4>Product</h4><ul><li><a href="features">Features</a></li><li><a href="downloads">Download</a></li><li><a href="changelog">Changelog</a></li><li><a href="blog/">Blog</a></li></ul></div>
+    <div><h4>Project</h4><ul><li><a href="about">About</a></li><li><a href="https://github.com/goprocker/Islet">GitHub</a></li><li><a href="https://github.com/goprocker/Islet/issues/new">Report a problem</a></li><li><a href="https://www.linkedin.com/in/gopinath2638">LinkedIn</a></li></ul></div>
+    <div><h4>Legal</h4><ul><li><a href="privacy">Privacy</a></li><li><a href="terms">Terms</a></li><li><a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a></li></ul></div>
     <div><h4>Featured on</h4><ul><li><a href="https://makerroster.com/products/islet">MakerRoster</a></li><li><a href="https://www.sideprojectors.com/project/115638/islet-dynamic-island-for-windows">SideProjectors</a></li></ul></div>
   </div>
   <small>© 2026 Gopinath. A product by <a href="https://www.loopfound.in">LoopFound</a>, free and open source under the <a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a>.</small>

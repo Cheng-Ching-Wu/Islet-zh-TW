@@ -299,13 +299,22 @@ navigator.getBattery?.().then(b => {
     clearTimeout(popTimer);
     popTimer = setTimeout(() => { for (const el of [$("batt"), $("pillBatt")]) el.classList.remove("plugged"); }, 700);
   });
-  let warned = false;
-  const pct = () => `${Math.round(b.level * 100)}%`;
+  // warns at 20, 10 and 5%, each once per discharge (#369; renderer/battery.js)
+  const warnedSteps = new Set();
   b.addEventListener("levelchange", () => {
-    if (!b.charging && b.level <= 0.2 && !warned) { warned = true; toast({ app: "Battery", svg: NOTE_ICONS.batteryLow, color: "#d1453b", title: tr("Battery low"), body: tr("{pct} left. Plug in soon.", { pct: pct() }) }); }
-    if (b.level > 0.25) warned = false;
+    // one pop-up even when a fast drop passes several steps at once
+    if (window.LowBattery.lowBatterySteps(b.level, b.charging, warnedSteps).length)
+      toast({ app: "Battery", svg: NOTE_ICONS.batteryLow, color: "#d1453b", ...batteryWarningText(b.level, b.dischargingTime) });
   });
 });
+
+// zh-TW fork: LowBattery.warningText in the display language
+function batteryWarningText(level, seconds) {
+  const pctText = Math.round(level * 100) + "%";
+  const m = Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds / 60) : 0;
+  const left = m < 1 ? "" : m >= 60 ? tr("{h}h {m}m", { h: Math.floor(m / 60), m: m % 60 }) : tr("{m}m", { m });
+  return { title: tr("Battery low"), body: left ? tr("{pct} left, about {time}. Plug in soon.", { pct: pctText, time: left }) : tr("{pct} left. Plug in soon.", { pct: pctText }) };
+}
 
 // ---- timer + calendar ----
 let timerTotal = 0; // length of the running timer, for the focus bar

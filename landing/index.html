@@ -217,12 +217,13 @@ footer{background:var(--sea);padding:30px 0;font-size:15px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <link rel="stylesheet" href="chrome.css">
+<script src="/posthog.js"></script>
 </head>
 <body>
 <!-- site:top -->
 <header class="top over"><div class="sbar">
   <a class="brand" href="./" aria-label="Islet"><img src="favicon-32.png" alt="" width="22" height="22">Islet</a>
-  <nav aria-label="Site"><a href="features.html">Features</a><a href="changelog.html">Changelog</a><a href="blog/">Blog</a><a href="about.html">About</a><a class="get" href="/Islet-Setup-2.6.15.exe">Get Islet</a></nav>
+  <nav aria-label="Site"><a href="features">Features</a><a href="changelog">Changelog</a><a href="blog/">Blog</a><a href="about">About</a><a class="get" href="/Islet-Setup-2.6.16.exe">Get Islet</a></nav>
 </div></header>
 <!-- /site:top -->
 
@@ -233,10 +234,10 @@ footer{background:var(--sea);padding:30px 0;font-size:15px}
   </h1>
   <p class="lede">A Dynamic Island for Windows 10 and 11, made for developers.<br>Claude Code, Codex, GitHub builds and dev servers in one small pill.</p>
   <div class="ctas">
-    <a class="cta" href="/Islet-Setup-2.6.15.exe">Download for Windows</a>
+    <a class="cta" href="/Islet-Setup-2.6.16.exe">Download for Windows</a>
     <a class="cta2" href="#see">See how it works <span aria-hidden="true">&darr;</span></a>
   </div>
-  <p class="note">Free and open source · Windows 10 (1903+) and 11 · <a href="blog/getting-started.html">Setup guide</a></p>
+  <p class="note">Free and open source · Windows 10 (1903+) and 11 · <a href="blog/getting-started">Setup guide</a></p>
   <p class="note" data-stats hidden></p>
   <p class="note"><a class="star" href="https://github.com/goprocker/Islet" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>Star Islet on GitHub<span class="sc" data-stars hidden></span></a></p>
   <div class="featured">Featured on <a href="https://makerroster.com/products/islet" target="_blank" rel="noopener">MakerRoster</a> <span aria-hidden="true">&middot;</span> <a href="https://www.sideprojectors.com/project/115638/islet-dynamic-island-for-windows" target="_blank" rel="noopener">SideProjectors</a></div>
@@ -257,7 +258,7 @@ footer{background:var(--sea);padding:30px 0;font-size:15px}
     <h2>Everything in one glance.</h2>
     <p class="intro">Phones and Macs keep live status in one place at the top of the screen. Windows spreads it across the taskbar, the tray, a corner of banners and hidden terminal windows. Islet pulls it into one pill, and lets you act on it there.</p>
     <img class="shot" src="open.png" width="2016" height="498" alt="Islet open: Codex sessions on the left, Spotify in the middle, time and battery on the right, tools at the edge" loading="lazy">
-    <p class="intro"><a href="features.html">See every feature →</a></p>
+    <p class="intro"><a href="features">See every feature →</a></p>
     <div class="features">
       <div><h3>Music</h3><ul><li>Spotify, or any player using Windows media controls</li><li>Album art, with the accent colour taken from it</li><li>Play, skip, seek, scroll for volume, like the song</li><li>A live wave drawn from the player's own audio</li><li>Timed lyrics and an enlarged album view</li></ul></div>
       <div><h3>Claude Code and Codex</h3><ul><li>Sessions from both agents in one column</li><li>Each shows working, needs you or done</li><li>The last 3 actions: tools, edited files, replies</li><li>Allow or Deny Claude Code requests from the notch</li></ul></div>
@@ -266,7 +267,7 @@ footer{background:var(--sea);padding:30px 0;font-size:15px}
       <div><h3>Battery and system</h3><ul><li>A black hole plays when the charger goes in or out</li><li>A green edge glow while charging</li><li>A one-time low-battery warning</li><li>Mic, camera and screen-capture dots</li><li>Hides behind fullscreen apps</li></ul></div>
       <div><h3>Info</h3><ul><li>Weather by city, with no API key</li><li>Your next event from a private calendar link</li><li>Browser download progress</li><li>A timer, started from the tray</li></ul></div>
       <div><h3>Phone drop</h3><ul><li>Scan a QR code to send photos and files from your phone</li><li>Send shelf files back the other way</li><li>Same Wi-Fi only: no app, no cable, no account</li><li>Stops by itself after 10 minutes</li></ul></div>
-      <div><h3>Search</h3><ul><li>Alt+Space opens one box for everything</li><li>Apps, files and folders</li><li>Wi-Fi, Bluetooth, clipboard and notes</li><li>Arrow keys move, Enter opens</li></ul></div>
+      <div><h3>Search</h3><ul><li>Ctrl+Alt+Space opens one box for everything</li><li>Apps, files and folders</li><li>Wi-Fi, Bluetooth, clipboard and notes</li><li>Arrow keys move, Enter opens</li></ul></div>
       <div><h3>Tools</h3><ul><li>Clipboard history: last 5 texts, in memory only</li><li>File shelf: drop files in, drag them out</li><li>Ctrl+Alt+N cycles pill, open and hidden</li><li>Ctrl+Alt+M moves Islet to the next monitor</li></ul></div>
     </div>
   </div></section>
@@ -284,7 +285,7 @@ footer{background:var(--sea);padding:30px 0;font-size:15px}
   <section><div class="wrap">
     <h2>At a glance.</h2>
     <dl class="facts">
-      <div><dt>Version</dt><dd>2.6.15</dd></div>
+      <div><dt>Version</dt><dd>2.6.16</dd></div>
       <div><dt>Runs on</dt><dd>Windows 10 1903+ and 11</dd></div>
       <div><dt>Licence</dt><dd>MIT</dd></div>
       <div><dt>Made by</dt><dd>Gopinath</dd></div>
@@ -301,7 +302,7 @@ footer{background:var(--sea);padding:30px 0;font-size:15px}
       <details><summary>Is it free?</summary><p>Yes. Islet is free and open source under the MIT licence. There is no account, subscription or paid tier.</p></details>
       <details><summary>Which versions of Windows does it run on?</summary><p>Windows 10 (version 1903 or later) and Windows 11.</p></details>
       <details><summary>Why does Windows show a SmartScreen warning?</summary><p>The installer is not code-signed yet, so SmartScreen may say "unknown publisher". The code is open on GitHub for you to check. Choose <strong>More info</strong>, then <strong>Run anyway</strong>.</p></details>
-      <details><summary>Does it send my data anywhere?</summary><p>No account, no cloud and no tracking. It only goes online to check GitHub for updates and for extras you use: lyrics from lrclib.net, weather from Open-Meteo, your calendar link, and Spotify if you connect it. See the <a href="privacy.html">privacy page</a>.</p></details>
+      <details><summary>Does it send my data anywhere?</summary><p>No account, no cloud and no tracking. It only goes online to check GitHub for updates and for extras you use: lyrics from lrclib.net, weather from Open-Meteo, your calendar link, and Spotify if you connect it. See the <a href="privacy">privacy page</a>.</p></details>
       <details><summary>Which AI coding agents does it support?</summary><p>Claude Code and Codex. Sessions from both show in one column with their status and last actions, and you can Allow or Deny Claude Code requests from the notch.</p></details>
       <details><summary>Which music players work?</summary><p>Spotify, or any player that uses Windows media controls.</p></details>
       <details><summary>Will it get in the way?</summary><p>No. Clicks pass through everywhere except the notch, it shrinks to a dot when nothing is happening, and it hides behind fullscreen apps. Ctrl+Alt+N cycles it between pill, open and hidden.</p></details>
@@ -311,8 +312,8 @@ footer{background:var(--sea);padding:30px 0;font-size:15px}
       <details><summary>Does it start with Windows?</summary><p>Only if you choose it. The welcome screen asks first, and you can change it any time from the tray menu or Settings.</p></details>
       <details><summary>How do I turn it off for a while?</summary><p>Press Ctrl+Alt+N to hide it, or quit from the tray icon. Do Not Disturb silences pop-ups without hiding the notch.</p></details>
       <details><summary>Does it work offline?</summary><p>Yes. Everything runs on your PC. Only lyrics, weather, your calendar link, Spotify and update checks need the internet.</p></details>
-      <details><summary>How does it update?</summary><p>Islet checks GitHub for new releases and installs them when you quit. Every change is on the <a href="changelog.html">changelog</a>.</p></details>
-      <details><summary>Something isn't working. Where do I get help?</summary><p>Read the <a href="blog/getting-started.html">setup guide</a>, or <a href="https://github.com/goprocker/Islet/issues/new">open an issue on GitHub</a>.</p></details>
+      <details><summary>How does it update?</summary><p>Islet checks GitHub for new releases and installs them when you quit. Every change is on the <a href="changelog">changelog</a>.</p></details>
+      <details><summary>Something isn't working. Where do I get help?</summary><p>Read the <a href="blog/getting-started">setup guide</a>, or <a href="https://github.com/goprocker/Islet/issues/new">open an issue on GitHub</a>.</p></details>
       <details><summary>How do I uninstall it?</summary><p>Like any Windows app: Settings, Apps, then Islet, then Uninstall.</p></details>
     </div>
   </div></section>
@@ -387,9 +388,9 @@ footer{background:var(--sea);padding:30px 0;font-size:15px}
 <footer class="foot"><div class="sbar">
   <div class="cols">
     <div><a class="brand" href="./"><img src="favicon-32.png" alt="" width="22" height="22">Islet</a><p>The notch Windows never had. Free and open source, for Windows 10 and 11.</p></div>
-    <div><h4>Product</h4><ul><li><a href="features.html">Features</a></li><li><a href="downloads.html">Download</a></li><li><a href="changelog.html">Changelog</a></li><li><a href="blog/">Blog</a></li></ul></div>
-    <div><h4>Project</h4><ul><li><a href="about.html">About</a></li><li><a href="https://github.com/goprocker/Islet">GitHub</a></li><li><a href="https://github.com/goprocker/Islet/issues/new">Report a problem</a></li><li><a href="https://www.linkedin.com/in/gopinath2638">LinkedIn</a></li></ul></div>
-    <div><h4>Legal</h4><ul><li><a href="privacy.html">Privacy</a></li><li><a href="terms.html">Terms</a></li><li><a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a></li></ul></div>
+    <div><h4>Product</h4><ul><li><a href="features">Features</a></li><li><a href="downloads">Download</a></li><li><a href="changelog">Changelog</a></li><li><a href="blog/">Blog</a></li></ul></div>
+    <div><h4>Project</h4><ul><li><a href="about">About</a></li><li><a href="https://github.com/goprocker/Islet">GitHub</a></li><li><a href="https://github.com/goprocker/Islet/issues/new">Report a problem</a></li><li><a href="https://www.linkedin.com/in/gopinath2638">LinkedIn</a></li></ul></div>
+    <div><h4>Legal</h4><ul><li><a href="privacy">Privacy</a></li><li><a href="terms">Terms</a></li><li><a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a></li></ul></div>
     <div><h4>Featured on</h4><ul><li><a href="https://makerroster.com/products/islet">MakerRoster</a></li><li><a href="https://www.sideprojectors.com/project/115638/islet-dynamic-island-for-windows">SideProjectors</a></li></ul></div>
   </div>
   <small>© 2026 Gopinath. A product by <a href="https://www.loopfound.in">LoopFound</a>, free and open source under the <a href="https://github.com/goprocker/Islet/blob/main/LICENSE">MIT licence</a>.</small>

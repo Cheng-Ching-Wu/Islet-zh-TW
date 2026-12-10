@@ -925,5 +925,11 @@
   "Recreate folder and upload": "Recreate folder and upload",
   "Sync now": "Sync now",
   "Stop syncing": "Stop syncing",
-  "Choose a folder inside Google Drive, OneDrive or Dropbox on each computer. Islet keeps the notes and the to-do list in an \"Islet Sync\" folder there and the drive's app copies it to your other computers. Notes sync their title, text, tags and colour; position, size and whether a note is on the desktop stay on each computer. Tasks sync their text, deadline, subtasks, order and whether (and when) they were done; reminders and folded subtasks stay on each computer.": "Choose a folder inside Google Drive, OneDrive or Dropbox on each computer. Islet keeps the notes and the to-do list in an \"Islet Sync\" folder there and the drive's app copies it to your other computers. Notes sync their title, text, tags and colour; position, size and whether a note is on the desktop stay on each computer. Tasks sync their text, deadline, subtasks, order and whether (and when) they were done; reminders and folded subtasks stay on each computer."
+  "Choose a folder inside Google Drive, OneDrive or Dropbox on each computer. Islet keeps the notes and the to-do list in an \"Islet Sync\" folder there and the drive's app copies it to your other computers. Notes sync their title, text, tags and colour; position, size and whether a note is on the desktop stay on each computer. Tasks sync their text, deadline, subtasks, order and whether (and when) they were done; reminders and folded subtasks stay on each computer.": "Choose a folder inside Google Drive, OneDrive or Dropbox on each computer. Islet keeps the notes and the to-do list in an \"Islet Sync\" folder there and the drive's app copies it to your other computers. Notes sync their title, text, tags and colour; position, size and whether a note is on the desktop stay on each computer. Tasks sync their text, deadline, subtasks, order and whether (and when) they were done; reminders and folded subtasks stay on each computer.",
+  "Sending {name}... {pct}%": "Sending {name}... {pct}%",
+  "Cancelled {n}.": "Cancelled {n}.",
+  "Cancelled {n} ({sent} sent).": "Cancelled {n} ({sent} sent).",
+  "Cancel all uploads": "Cancel all uploads",
+  "{m}m": "{m}m",
+  "{pct} left, about {time}. Plug in soon.": "{pct} left, about {time}. Plug in soon."
 }
