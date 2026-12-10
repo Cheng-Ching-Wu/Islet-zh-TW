@@ -1146,11 +1146,16 @@ function openSettings(section) {
     return;
   }
   settingsWin = new BrowserWindow({
-    width: 780, height: 620, title: tr("Islet settings"), icon: APP_ICON, backgroundColor: "#0b0b0c", autoHideMenuBar: true,
+    width: 780, height: 620, title: tr("Islet settings"), icon: APP_ICON, backgroundColor: "#0b0b0c", autoHideMenuBar: true, show: false,
     webPreferences: { preload: path.join(__dirname, "..", "settings", "preload.js") },
   });
   const settingsPage = path.join(__dirname, "..", "settings", "settings.html");
   windowGuard.guard(settingsWin, settingsPage);
+  // shown once its first frame is drawn, not as an empty dark window while the page starts; a page that never
+  // gets there still opens after 3 s
+  const w = settingsWin, reveal = () => { if (!w.isDestroyed() && !w.isVisible()) w.show(); };
+  w.once("ready-to-show", reveal);
+  setTimeout(reveal, 3000);
   if (section === "info") settingsWin.webContents.once("did-finish-load", showUpdates);
   settingsWin.loadFile(settingsPage);
 }
