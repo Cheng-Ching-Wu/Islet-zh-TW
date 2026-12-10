@@ -1334,6 +1334,9 @@ window.bridge.onHomeLayout(layout => {
   drawHomeEditor();
   syncHome();
 });
+// panels with lists that grow get half the screen (.notch.dash.tall; main.js sizes the window for it).
+// Not search: it shows at most 8 results, which fit, and would open as a tall empty box
+const TALL_PANELS = new Set(["todoPanel", "clipPanel", "notesPanel", "linksPanel", "shelfPanel", "devPanel"]);
 // toggle: a second click on the button that opened it closes it (the dock only switches)
 function showPanel(id, toggle = true) {
   if (id && perms.length) return;
@@ -1343,7 +1346,7 @@ function showPanel(id, toggle = true) {
   openPanel = id;
   for (const b of document.querySelectorAll("[data-panel]")) b.setAttribute("aria-pressed", b.dataset.panel === id);
   notch.classList.toggle("dash", !!id);
-  notch.classList.toggle("tall", id === "todoPanel");
+  notch.classList.toggle("tall", TALL_PANELS.has(id));
   const leaving = was && id && was !== id && !matchMedia("(prefers-reduced-motion: reduce)").matches ? was : null;
   syncHome(leaving);
   if (leaving) setTimeout(() => {
