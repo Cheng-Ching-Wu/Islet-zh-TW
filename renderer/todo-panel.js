@@ -1,6 +1,6 @@
 (() => {
   const { tr, locale } = window.I18N;
-  const { deadline, deadlineState, setDone } = window.TodoModel;
+  const { deadline, deadlineState, setDone, reminderAt, reminderKey, dueReminders } = window.TodoModel;
   const $ = id => document.getElementById(id);
   const node = (tag, props) => Object.assign(document.createElement(tag), props);
   const button = (text, title = text, className = "link") => {
@@ -36,6 +36,75 @@
       return true;
     });
   }
+  // ---- delete with undo: change(list) returns the list without the items and how to put them back ----
+  let undo = null, undoTimer;
+  function dropUndo() {
+    undo = null;
+    clearTimeout(undoTimer);
+    $("todoUndo").hidden = true;
+  }
+  function removeWithUndo(change, message) {
+    let restore;
+    return save(list => { const result = change(list); restore = result.restore; return result.list; }).then(ok => {
+      if (!ok || !restore) return ok;
+      undo = restore;
+      $("todoUndoText").textContent = message;
+      $("todoUndo").hidden = false;
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(dropUndo, 8000);
+      return ok;
+    });
+  }
+  function runUndo() {
+    const restore = undo;
+    dropUndo();
+    if (restore) save(restore);
+  }
+  const insertAt = (list, index, item) => list.some(other => other.id === item.id) ? list : [...list.slice(0, index), item, ...list.slice(index)];
+  function removeTask(parent, task) {
+    removeWithUndo(list => {
+      if (parent === task) {
+        const index = list.findIndex(other => other.id === task.id);
+        if (index < 0) return { list };
+        const removed = list[index];
+        return { list: list.filter(other => other !== removed), restore: now => insertAt(now, index, removed) };
+      }
+      const owner = list.find(other => other.id === parent.id), index = owner ? owner.children.findIndex(child => child.id === task.id) : -1;
+      if (index < 0) return { list };
+      const removed = owner.children[index];
+      return {
+        list: list.map(other => other === owner ? { ...owner, children: owner.children.filter(child => child !== removed) } : other),
+        restore: now => now.map(other => other.id === parent.id ? { ...other, children: insertAt(other.children || [], index, removed) } : other),
+      };
+    }, tr("Deleted “{name}”", { name: task.text }));
+  }
+  function clearDone() {
+    const count = tasks.filter(task => task.done).length;
+    removeWithUndo(list => {
+      const removed = list.map((task, index) => [index, task]).filter(([, task]) => task.done);
+      return { list: list.filter(task => !task.done), restore: now => removed.reduce((out, [index, task]) => insertAt(out, Math.min(index, out.length), task), now) };
+    }, tr("Cleared {n} completed tasks", { n: count }));
+  }
+
+  // ---- deadline reminders: shown by notch.js (TodoPanel.notify); keys already shown are kept in localStorage ----
+  const REMINDED = "todoReminded";
+  const reminded = () => { try { return new Set(JSON.parse(localStorage.getItem(REMINDED)) || []); } catch { return new Set(); } };
+  function markReminded(keys) {
+    const live = new Set();
+    for (const task of tasks) for (const item of [task, ...(task.children || [])]) if (item.due) live.add(reminderKey(item));
+    const kept = [...reminded(), ...keys].filter(k => live.has(k)); // forget deleted tasks and old deadlines
+    localStorage.setItem(REMINDED, JSON.stringify([...new Set(kept)]));
+  }
+  // from settings, through the theme; none until it arrives, so a start never reminds with the wrong timing
+  let remindSettings = null, loaded = false;
+  function checkReminders() {
+    if (!remindSettings || !loaded) return;
+    const due = dueReminders(tasks, Date.now(), reminded(), remindSettings);
+    if (!due.length) return;
+    markReminded(due.map(reminderKey)); // with reminders off they are passed over, so turning them on doesn't bring a pile
+    if (remindSettings.on) for (const task of due) window.TodoPanel.notify?.(task, deadlineLabel(task.due, false, new Date()).text);
+  }
+
   const update = (parentId, mutate) => save(list => list.map(parent => parent.id === parentId ? mutate(parent) : parent));
   function updateTask(parent, task, mutate) {
     return update(parent.id, current => parent === task ? mutate(current)
@@ -45,7 +114,9 @@
     const target = key(parent, task);
     editor = editor?.target === target && editor.mode === mode ? null : { target, mode };
     draw();
-    if (editor) $("todoList").querySelector("[data-task-editor] input, [data-task-editor] button")?.focus();
+    const field = editor && $("todoList").querySelector("input[data-task-editor], [data-task-editor] input, [data-task-editor] button");
+    field?.focus();
+    if (field?.classList.contains("tinline")) field.select();
   }
   function closeEditor() {
     editor = null;
@@ -58,19 +129,18 @@
     const cancel = button(tr("Cancel"));
     cancel.onclick = closeEditor;
     const submit = node("button", { type: "submit", className: "link", textContent: tr("Save") });
-    if (editor.mode === "text" || editor.mode === "child") {
-      const adding = editor.mode === "child";
-      const name = adding ? tr("New subtask") : tr("Edit task");
-      const input = node("input", { type: "text", maxLength: 200, required: true, autocomplete: "off", value: adding ? "" : task.text, placeholder: name });
+    if (editor.mode === "child") {
+      const name = tr("New subtask");
+      const input = node("input", { type: "text", maxLength: 200, required: true, autocomplete: "off", placeholder: name });
       input.setAttribute("aria-label", name);
-      if (adding) submit.textContent = tr("Add");
+      submit.textContent = tr("Add");
       form.append(input, submit, cancel);
       form.commit = async () => {
         const text = input.value.trim();
-        if (!text || (!adding && text === task.text)) return true;
-        const result = adding ? await update(parent.id, current => ({
+        if (!text) return true;
+        const result = await update(parent.id, current => ({
           ...current, done: false, collapsed: false, children: [...(current.children || []), newTask(text)],
-        })) : await updateTask(parent, task, current => ({ ...current, text }));
+        }));
         if (result && editor === activeEditor) {
           closeEditor();
           $("todoList").querySelector(`[data-key="${key(parent, task)}"] .tmenu`)?.focus();
@@ -88,6 +158,8 @@
       }
       const apply = async due => {
         const result = await updateTask(parent, task, current => ({ ...current, due }));
+        // a deadline set after its reminder time: the person knows, no pop-up right away
+        if (result && due && reminderAt(due, remindSettings || undefined) <= Date.now()) markReminded([reminderKey({ ...task, due })]);
         if (result && editor === activeEditor) closeEditor();
         return result;
       };
@@ -106,6 +178,33 @@
     };
     return form;
   }
+  // edit in place: the task's text becomes an input; Enter or leaving it saves, Escape cancels
+  function inlineInput(parent, task, span) {
+    const input = node("input", { type: "text", className: "tinline", maxLength: 200, autocomplete: "off", spellcheck: false, value: task.text });
+    input.setAttribute("aria-label", tr("Edit task"));
+    input.dataset.taskEditor = "";
+    let finished = false;
+    const finish = async save => {
+      if (finished) return true;
+      finished = true;
+      const text = input.value.trim(), changed = save && text && text !== task.text, refocus = document.activeElement === input;
+      editor = null;
+      // swap back in place rather than redrawing, so a click that caused the blur still lands
+      const row = input.closest(".todo");
+      span.textContent = changed ? text : task.text;
+      input.replaceWith(span);
+      if (row) row.draggable = parent === task && !task.done;
+      if (refocus) row?.querySelector(".tmenu")?.focus();
+      return changed ? updateTask(parent, task, current => ({ ...current, text })) : true;
+    };
+    input.commit = () => finish(true);
+    input.onkeydown = event => {
+      if (event.key === "Enter") { event.preventDefault(); finish(true); }
+      else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); finish(false); }
+    };
+    input.onblur = () => finish(true);
+    return input;
+  }
   function menus(parent, task) {
     const div = node("div", { className: "todo-editor" });
     div.dataset.taskEditor = "";
@@ -119,17 +218,22 @@
     return div;
   }
 
+  function deadlineLabel({ date, time }, done, now) {
+    const state = done ? "upcoming" : deadlineState({ date, time }, now);
+    const day = new Date(date + "T00:00:00Z").toLocaleDateString(locale(), { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+    const value = time ? `${day} ${time}` : day;
+    const text = state === "overdue" ? tr("Overdue · {date}", { date: value })
+      : state === "today" ? (time ? tr("Due today · {time}", { time }) : tr("Due today")) : value;
+    return { state, value, text };
+  }
   function refreshDeadlines() {
     const now = new Date();
     for (const badge of $("todoList").querySelectorAll(".tdue")) {
       const { date, time, done } = badge.dataset;
-      const state = done === "true" ? "upcoming" : deadlineState({ date, time }, now);
-      const day = new Date(date + "T00:00:00Z").toLocaleDateString(locale(), { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
-      const value = time ? `${day} ${time}` : day;
+      const { state, value, text } = deadlineLabel({ date, time }, done === "true", now);
       badge.dataset.state = state;
       badge.title = value;
-      badge.textContent = state === "overdue" ? tr("Overdue · {date}", { date: value })
-        : state === "today" ? (time ? tr("Due today · {time}", { time }) : tr("Due today")) : value;
+      badge.textContent = text;
     }
   }
   function item(parent, task) {
@@ -150,19 +254,26 @@
     const text = node("span", { className: "ttext", textContent: task.text, title: tr("Double-click to edit") });
     text.ondblclick = () => toggleEditor(parent, task, "text");
     const label = node("div", { className: "tlabel" });
-    label.append(text);
-    if (task.due) {
+    const inline = editor?.target === li.dataset.key && editor.mode === "text";
+    label.append(inline ? inlineInput(parent, task, text) : text);
+    if (inline) row.draggable = false; // dragging would grab the row while selecting text
+    // not done: the deadline; done: when it was completed instead
+    if (task.due && !task.done) {
       const badge = button("", tr("Set deadline"), "tdue");
       Object.assign(badge.dataset, task.due, { done: task.done });
       badge.onclick = () => toggleEditor(parent, task, "date");
       label.append(badge);
     }
+    if (task.done && task.doneAt) {
+      const at = new Date(task.doneAt);
+      const time = at.toLocaleString(locale(), { year: at.getFullYear() === new Date().getFullYear() ? undefined : "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      label.append(node("span", { className: "tdoneat", textContent: tr("Completed {time}", { time }), title: at.toLocaleString(locale()) }));
+    }
     const menu = button("⋯", tr("Task options"), "tmenu");
-    menu.setAttribute("aria-expanded", editor?.target === li.dataset.key);
+    menu.setAttribute("aria-expanded", editor?.target === li.dataset.key && !inline);
     menu.onclick = () => toggleEditor(parent, task, "menu");
     const remove = button("×", tr("Remove {name}", { name: task.text }), "lx");
-    remove.onclick = () => top ? save(list => list.filter(candidate => candidate.id !== task.id))
-      : update(parent.id, current => ({ ...current, children: current.children.filter(child => child.id !== task.id) }));
+    remove.onclick = () => removeTask(parent, task);
     row.append(check, label);
     if (top && children.length) {
       const count = tr("{done} of {total} subtasks", { done: children.filter(child => child.done).length, total: children.length });
@@ -178,7 +289,7 @@
     row.append(menu, remove);
     if (top && !task.done) wireDrag(row, task.id);
     li.append(row);
-    if (editor?.target === li.dataset.key) li.append(editor.mode === "menu" ? menus(parent, task) : detailForm(parent, task));
+    if (editor?.target === li.dataset.key && !inline) li.append(editor.mode === "menu" ? menus(parent, task) : detailForm(parent, task));
     if (children.length && !task.collapsed) {
       const list = node("ul", { className: "tchildren" });
       list.append(...children.map(child => item(parent, child)));
@@ -259,13 +370,27 @@
       selectTab(tab === "open" ? "done" : "open");
     }
   };
-  $("todoClearDone").onclick =() => save(list => list.filter(task => !task.done));
-  setInterval(refreshDeadlines, 30000);
+  $("todoClearDone").onclick = clearDone;
+  $("todoUndoBtn").onclick = runUndo;
+  // Ctrl+Z in the panel, except while typing (the field's own undo)
+  $("todoPanel").addEventListener("keydown", event => {
+    if (!undo || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z" || event.target.matches("input, textarea")) return;
+    event.preventDefault();
+    runUndo();
+  });
+  setInterval(() => { refreshDeadlines(); checkReminders(); }, 30000);
+  // loaded at start, not only when the panel opens, so reminders work with it closed
+  load().then(() => { loaded = true; checkReminders(); });
   window.TodoPanel = {
-    open: load, localize: draw,
+    open: load, localize: draw, notify: null,
+    setReminders(settings) {
+      const ok = settings && typeof settings.on === "boolean" && Number.isFinite(settings.lead) && /^\d{2}:\d{2}$/.test(settings.time);
+      remindSettings = ok ? settings : { on: true, lead: 15, time: "09:00" };
+      checkReminders();
+    },
     async flush() {
       await operations;
-      const form = $("todoList").querySelector("form[data-task-editor]");
+      const form = $("todoList").querySelector("form[data-task-editor], .tinline");
       return (!form || await form.commit()) && await saveNewTask();
     },
   };

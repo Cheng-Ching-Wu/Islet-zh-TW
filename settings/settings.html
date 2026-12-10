@@ -68,6 +68,11 @@
       <span class="inline"><input type="time" name="dndFrom" aria-label="From"> to <input type="time" name="dndTo" aria-label="To"></span>
     </div>
     <p class="hint">Leave both times empty for no schedule.</p>
+    <h3 class="sub">To-do reminders</h3>
+    <label class="row"><span>Remind me of to-do deadlines</span><input type="checkbox" name="todoReminders"></label>
+    <label class="row"><span>Minutes before a deadline with a time</span><input type="number" name="todoRemindMinutes" min="0" max="1440" step="5"></label>
+    <label class="row"><span>Time of day for a deadline with only a date</span><input type="time" name="todoRemindTime"></label>
+    <p class="hint">0 minutes reminds you at the deadline itself.</p>
   </section>
 
   <section id="agents">

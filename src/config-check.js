@@ -25,6 +25,7 @@ const CHECKS = {
   notifications: bool, githubNotify: bool, githubLive: bool, hideInFullscreen: bool, lyrics: bool, dnd: bool, clipboardHistory: bool, volumeHud: bool, focusDnd: bool, universalSearch: bool,
   idleHide: bool, hideWindowsBanners: bool, screenshotShelf: bool, agentUpdates: bool, codexAlerts: bool, claudeAlerts: bool, codexServerUsage: bool, powerAnim: bool, pet: bool, stickySnap: bool,
   permissionWaitSeconds: v => number(v) && v >= 0 && v <= 24,
+  todoReminders: bool, todoRemindMinutes: v => Number.isInteger(v) && v >= 0 && v <= 1440, todoRemindTime: clock,
   dndFrom: time, dndTo: time, dndSkipUntil: number,
   weatherUnit: v => v === "C" || v === "F",
   size: v => ["compact", "normal", "large"].includes(v),

@@ -118,6 +118,7 @@
         <form class="ladd" id="todoAdd"><input id="todoText" type="text" maxlength="200" placeholder="Add a task and press Enter" autocomplete="off" spellcheck="false" aria-label="New task"><button class="link">Add</button></form>
         <div class="dtabs" id="todoTabs" role="tablist"><button role="tab" data-tab="open" aria-selected="true" aria-controls="todoList"><span></span><small></small></button><button role="tab" data-tab="done" aria-selected="false" aria-controls="todoList"><span></span><small></small></button></div>
         <ul class="todos" id="todoList" aria-label="Tasks"></ul>
+        <div class="tundo" id="todoUndo" role="status" hidden><span id="todoUndoText"></span><button type="button" class="link" id="todoUndoBtn">Undo</button></div>
       </section>
       <section class="panel" id="phonePanel" hidden aria-label="Phone drop">
         <header><b>Phone drop</b><span class="dsub">Same Wi-Fi, no app needed</span></header>

@@ -179,6 +179,7 @@ function endToast() {
   setTimeout(nextToast, 450);
 }
 $("notch").querySelector(".toastv").addEventListener("click", () => {
+  if (current?.panel) { const panel = current.panel; endToast(); setOpen(true); showPanel(panel, false); return; }
   if (current?.update) window.bridge.openUpdateSettings();
   else if (current?.link) window.bridge.joinMeeting(current.link);
   else if (current?.open) window.bridge.openLink(current.open);
@@ -1135,6 +1136,8 @@ function drawHello() {
 const full = notch.querySelector(".full"), musicColumn = $("music"), toolRail = full.querySelector(".tools");
 const homeBase = { activity: full.querySelector(".claude"), music: musicColumn, status: full.querySelector(".stat") };
 const PANELS = [...musicColumn.querySelectorAll(".panel")].map(p => p.id);
+// to-do deadline reminders (todo-panel.js decides when); clicking one opens the to-do panel
+window.TodoPanel.notify = (task, when) => toast({ app: "To-do", title: task.text, body: when, svg: NOTE_ICONS.calendar, color: "#f59e0b", panel: "todoPanel", ms: 10000 });
 const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, notesPanel: openStickies, todoPanel: window.TodoPanel.open, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => { drawAi(); drawLimits(true); }, devPanel: drawDev };
 const { defaults: defaultHome, labels: homeLabels, replace: replaceColumn } = window.HomeLayout;
 let openPanel = null, homeLayout = defaultHome, activePanels = new Set(), phoneMode = "", phoneRequest = 0;
@@ -1340,6 +1343,7 @@ function showPanel(id, toggle = true) {
   openPanel = id;
   for (const b of document.querySelectorAll("[data-panel]")) b.setAttribute("aria-pressed", b.dataset.panel === id);
   notch.classList.toggle("dash", !!id);
+  notch.classList.toggle("tall", id === "todoPanel");
   const leaving = was && id && was !== id && !matchMedia("(prefers-reduced-motion: reduce)").matches ? was : null;
   syncHome(leaving);
   if (leaving) setTimeout(() => {
@@ -1647,6 +1651,7 @@ window.bridge.onScreenshot(d => toast({ quiet: true, id: d.id, app: "Screenshot"
 // ---- look ----
 window.bridge.onTheme(t => {
   theme = t;
+  window.TodoPanel.setReminders(t.todoReminders);
   // Theme Studio (#222): colour tokens, shape and motion
   if (t.studio) {
     const root = document.documentElement;

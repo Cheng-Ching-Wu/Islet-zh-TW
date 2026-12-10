@@ -141,7 +141,7 @@ test("to-do: legacy rows keep their order and new deadlines and one-level childr
   const directory = tmp();
   fs.writeFileSync(path.join(directory, "todos.json"), JSON.stringify([{ id: "aaaa1111", text: "legacy", done: true, at: 10 }]));
   const [legacy] = todos.loadTodos(directory);
-  assert.deepStrictEqual(legacy, { id: "aaaa1111", text: "legacy", done: true, at: 10, due: null, children: [], collapsed: false });
+  assert.deepStrictEqual(legacy, { id: "aaaa1111", text: "legacy", done: true, at: 10, due: null, doneAt: null, children: [], collapsed: false });
   const after = todos.saveTodos(directory, [legacy, {
     id: "bbbb2222", text: "parent", due: { date: "2028-02-29", time: "16:30" }, collapsed: true,
     children: [
@@ -177,6 +177,45 @@ test("to-do: completing a parent completes its children and reopening a child re
   assert.deepStrictEqual(reopened.children.map(child => child.done), [true, false]);
   assert.strictEqual(reopened.done, false);
   assert.strictEqual(setDone(reopened, "b", true).done, false);
+});
+
+test("to-do: reminders come 15 minutes before a timed deadline, at 09:00 for a date, once, and not for old or done tasks", () => {
+  const { dueReminders, reminderKey } = require("../src/todo-model");
+  const timed = { id: "a", done: false, due: { date: "2026-12-10", time: "15:00" } };
+  const dated = { id: "b", done: false, due: { date: "2026-12-10", time: "" } };
+  const old = { id: "c", done: false, due: { date: "2026-12-01", time: "" } };
+  const child = { id: "d", done: false, due: { date: "2026-12-10", time: "09:30" } };
+  const list = [timed, dated, old, { id: "e", done: false, children: [child, { ...child, id: "f", done: true }] }];
+  const ids = (now, sent = new Set()) => dueReminders(list, new Date(...now).getTime(), sent).map(task => task.id);
+  assert.deepStrictEqual(ids([2026, 11, 10, 8, 59]), []);
+  assert.deepStrictEqual(ids([2026, 11, 10, 9, 15]), ["b", "d"]);
+  assert.deepStrictEqual(ids([2026, 11, 10, 14, 45]), ["a", "b", "d"]);
+  assert.deepStrictEqual(ids([2026, 11, 10, 14, 45], new Set([reminderKey(timed), reminderKey(dated)])), ["d"]);
+  assert.deepStrictEqual(ids([2026, 11, 12, 12, 0]), []);
+  // settings: reminded at the deadline itself, and date-only ones at 18:00
+  const custom = now => dueReminders(list, new Date(...now).getTime(), new Set(), { lead: 0, time: "18:00" }).map(task => task.id);
+  assert.deepStrictEqual(custom([2026, 11, 10, 14, 45]), ["d"]);
+  assert.deepStrictEqual(custom([2026, 11, 10, 15, 0]), ["a", "d"]);
+  assert.deepStrictEqual(custom([2026, 11, 10, 18, 0]), ["a", "b", "d"]);
+  const { checkConfig } = require("../src/config-check");
+  const { config, invalid } = checkConfig({ todoRemindMinutes: -5, todoRemindTime: "9:00", todoReminders: "yes" }, { todoRemindMinutes: 15, todoRemindTime: "09:00", todoReminders: true });
+  assert.deepStrictEqual([config.todoRemindMinutes, config.todoRemindTime, config.todoReminders], [15, "09:00", true]);
+  assert.strictEqual(invalid.length, 3);
+});
+
+test("to-do: checking a task off records when, reopening clears it, and an earlier time is kept", () => {
+  const { setDone } = require("../src/todo-model");
+  const { clean } = require("../src/todos");
+  const parent = { done: false, children: [{ id: "a", done: true, doneAt: 100 }, { id: "b", done: false }] };
+  const completed = setDone(parent, null, true, 500);
+  assert.strictEqual(completed.doneAt, 500);
+  assert.deepStrictEqual(completed.children.map(child => child.doneAt), [100, 500]);
+  const reopened = setDone(completed, "b", false, 600);
+  assert.strictEqual(reopened.doneAt, null);
+  assert.deepStrictEqual(reopened.children.map(child => child.doneAt), [100, null]);
+  assert.strictEqual(clean({ text: "x", done: true, doneAt: 700 }).doneAt, 700);
+  assert.strictEqual(clean({ text: "x", done: false, doneAt: 700 }).doneAt, null);
+  assert.strictEqual(clean({ text: "x", done: true }).doneAt, null);
 });
 
 test("stickies: normalized tags persist and #tag queries combine with the selected tag and note text", () => {

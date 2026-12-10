@@ -12,7 +12,8 @@ function fields(t) {
   const text = String(t?.text ?? "").replace(/\s+/g, " ").trim().slice(0, TEXT_MAX);
   if (!text) return null;
   const id = typeof t?.id === "string" && /^[a-z0-9]{4,24}$/.test(t.id) ? t.id : newId();
-  return { id, text, done: t?.done === true, at: Number.isFinite(t?.at) ? t.at : Date.now(), due: deadline(t?.due) };
+  const done = t?.done === true;
+  return { id, text, done, at: Number.isFinite(t?.at) ? t.at : Date.now(), due: deadline(t?.due), doneAt: done && Number.isFinite(t?.doneAt) ? t.doneAt : null };
 }
 function distinct(list, normalize) {
   const seen = new Set();

@@ -82,7 +82,7 @@ const mixer = require("./mixer");
 const recording = require("./recording");
 const studio = require("./theme-studio");
 const configPath = () => path.join(app.getPath("userData"), "config.json");
-const DEFAULTS = { ...USAGE_VISIBILITY_DEFAULTS, geminiUsageProfile: "", mediaSource: "", language: i18n.DEFAULT_LANG, spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true, codexAlerts: true, claudeAlerts: true, codexServerUsage: true, stickySnap: true, autoCheckUpdates: true, dismissedUpdateVersion: "" };
+const DEFAULTS = { ...USAGE_VISIBILITY_DEFAULTS, geminiUsageProfile: "", mediaSource: "", language: i18n.DEFAULT_LANG, spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true, codexAlerts: true, claudeAlerts: true, codexServerUsage: true, stickySnap: true, autoCheckUpdates: true, dismissedUpdateVersion: "", todoReminders: true, todoRemindMinutes: 15, todoRemindTime: "09:00" };
 let config = { ...DEFAULTS };
 // only a missing file is created; one that can't be read or parsed (a hand edit in
 // progress, a half-written save) is left alone and the current settings stay in use.
@@ -136,7 +136,8 @@ function targetDisplay() {
 }
 function placeWindow() {
   const { bounds, workArea } = targetDisplay();
-  const W = Math.round(BASE_W * scale()), H = Math.round(BASE_H * scale());
+  // tall enough for the to-do panel to reach half the screen; the window's shape keeps the rest click-through
+  const W = Math.round(BASE_W * scale()), H = Math.max(Math.round(BASE_H * scale()), Math.round((workArea || bounds).height / 2 + 12 * scale()));
   win.setBounds({ x: Math.round(bounds.x + (bounds.width - W) / 2), y: workArea?.y ?? bounds.y, width: W, height: H });
   win.webContents.setZoomFactor(scale());
   appliedShape = null; applyShape(); // a new size or zoom moves the notch's pixels
@@ -1258,6 +1259,9 @@ function saveSettings(v) {
     downloadsFolder: str(v.downloadsFolder, 500), clipboardHistory: !!v.clipboardHistory, volumeHud: !!v.volumeHud, focusDnd: !!v.focusDnd, universalSearch: !!v.universalSearch,
     screenshotShelf: !!v.screenshotShelf, agentUpdates: !!v.agentUpdates, codexAlerts: v.codexAlerts !== false, claudeAlerts: v.claudeAlerts !== false, codexServerUsage: v.codexServerUsage !== false,
     stickySnap: v.stickySnap !== false,
+    todoReminders: v.todoReminders !== false,
+    todoRemindMinutes: Math.min(1440, Math.max(0, Math.round(Number(v.todoRemindMinutes) || 0))),
+    todoRemindTime: clock(v.todoRemindTime) ? v.todoRemindTime : "09:00",
     autoCheckUpdates: v.autoCheckUpdates !== false,
     language: v.language === undefined ? config.language : i18n.normalize(v.language),
   };
@@ -1317,7 +1321,8 @@ function wallpaperThumb() {
 }
 function sendTheme() {
   if (win && !win.isDestroyed()) win.webContents.setZoomFactor(scale());
-  send("theme", { wallpaper: config.accent === "album" ? wallpaperThumb() : "", accent: /^#[0-9a-f]{6}$/i.test(config.accent) ? config.accent : "album", idleHide: !!config.idleHide, pet: config.pet !== false, powerAnim: config.powerAnim !== false, powerAnimStyle: config.powerAnimStyle === "subtle" ? "subtle" : "cinematic", name: displayName(), petPack: loadPet(config.customPet), studio: studio.forNotch(config) });
+  send("theme", { wallpaper: config.accent === "album" ? wallpaperThumb() : "", accent: /^#[0-9a-f]{6}$/i.test(config.accent) ? config.accent : "album", idleHide: !!config.idleHide, pet: config.pet !== false, powerAnim: config.powerAnim !== false, powerAnimStyle: config.powerAnimStyle === "subtle" ? "subtle" : "cinematic", name: displayName(), petPack: loadPet(config.customPet), studio: studio.forNotch(config),
+    todoReminders: { on: config.todoReminders !== false, lead: config.todoRemindMinutes ?? 15, time: config.todoRemindTime || "09:00" } });
   send("homeLayout", currentHomeLayout());
 }
 // the name the pet and the dashboard greet you by: the one from settings, else the Windows account name

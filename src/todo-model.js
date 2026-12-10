@@ -16,14 +16,36 @@
     return value.date === today ? "today" : "upcoming";
   }
 
-  function setDone(task, childId, done) {
+  // doneAt: when the task was checked off; an already-done task keeps its time, reopening clears it
+  const mark = (item, done, now) => ({ ...item, done, doneAt: done ? (item.done && item.doneAt) || now : null });
+  function setDone(task, childId, done, now = Date.now()) {
     const children = task.children || [];
-    if (!childId) return { ...task, done, children: done ? children.map(child => ({ ...child, done: true })) : children };
+    if (!childId) return { ...mark(task, done, now), children: done ? children.map(child => mark(child, true, now)) : children };
     if (!children.some(child => child.id === childId)) return task;
-    return { ...task, done: done && task.done, children: children.map(child => child.id === childId ? { ...child, done } : child) };
+    return { ...mark(task, done && task.done, now), children: children.map(child => child.id === childId ? mark(child, done, now) : child) };
   }
 
-  const api = { deadline, deadlineState, setDone };
+  // Reminders (settings): a deadline with a time `lead` minutes before it, a date-only one at `time` that day.
+  // One per task and deadline (key). A deadline more than a day past gets none, so an old list stays quiet.
+  const LATE_MS = 24 * 3600000, REMIND = { lead: 15, time: "09:00" };
+  const at = (due, hours, minutes, days = 0) => {
+    const [y, m, d] = due.date.split("-").map(Number);
+    return new Date(y, m - 1, d + days, hours, minutes).getTime();
+  };
+  const dueEnd = due => due.time ? at(due, ...due.time.split(":").map(Number)) : at(due, 0, 0, 1);
+  const reminderAt = (due, { lead, time } = REMIND) => due.time ? dueEnd(due) - lead * 60000 : at(due, ...time.split(":").map(Number));
+  const reminderKey = task => `${task.id}|${task.due.date}|${task.due.time}`;
+  function dueReminders(list, now, sent, settings = REMIND) {
+    const out = [];
+    const visit = task => {
+      if (task.done || !task.due || sent.has(reminderKey(task))) return;
+      if (now >= reminderAt(task.due, settings) && now < dueEnd(task.due) + LATE_MS) out.push(task);
+    };
+    for (const task of list) { visit(task); (task.children || []).forEach(visit); }
+    return out;
+  }
+
+  const api = { deadline, deadlineState, setDone, reminderAt, reminderKey, dueReminders };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.TodoModel = api;
 })(globalThis);
