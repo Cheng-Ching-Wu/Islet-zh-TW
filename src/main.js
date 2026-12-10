@@ -66,6 +66,10 @@ const PS = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"];
 const MEDIA = [...PS, path.join(__dirname, "media.ps1")];
 let win, tray;
 
+// Chromium's occlusion tracking counts the always-on-top notch, which now spans the screen's height, as covering
+// other windows: a window shown under it (settings, notes...) stayed black until it was moved. Measured: settings
+// shown at once stayed black for over 8 s with it, and drew in under 0.4 s without it
+app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
 // a second copy exits at once (quit() is async and would start helpers first)
 if (!app.requestSingleInstanceLock()) app.exit(0);
 // starting Islet again while it runs opens its settings
