@@ -68,7 +68,14 @@
 @media (prefers-reduced-motion: reduce) { .gg-new, .gg-new.gg-page::before { animation: none; } .dev .gg-more.busy::before { animation-duration: 2s; } }
 .gg-more:active { transform: none; }
 
-/* a commit's details, opened under its row; the lanes that go on run down beside them */
+/* a commit's details, opened under its row; the lanes that go on run down beside them. The details
+   grow from 0fr to 1fr, so opening and closing animate to whatever height they need. */
+.gg-reveal { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .28s var(--ease-out), opacity .2s ease; }
+.gg-reveal.open { grid-template-rows: 1fr; opacity: 1; }
+.gg-reveal-in { min-height: 0; overflow: hidden; }
+.dev .gg-row[aria-busy="true"] { cursor: progress; }
+.dev .gg-row[aria-busy="true"] .gg-time { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .gg-reveal { transition: none; } }
 .gg-item { position: relative; }
 .gg-rails { position: absolute; left: 0; top: 24px; bottom: 0; height: calc(100% - 24px); pointer-events: none; }
 .gg-rails.top { top: 0; bottom: auto; height: 30px; } /* beside a page divider: 8 + 16 + 6 px */

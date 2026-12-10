@@ -19,7 +19,8 @@
   let current = "";           // path of the project shown
   let graph = null;           // last gitGraph result, commits of every loaded page
   let busy = false, menuOpen = false, request = 0;
-  let openSha = "", copied = "";
+  let openSha = "", copied = "", clicks = 0;
+  let reveal = null;          // { sha, wrap, button } of the details on screen, to fold them away
   const details = new Map();  // sha -> gitCommit result, or { loading: true }
   let drawn = null;           // { commits, rows, width, now, pages } of the list on screen
   let fresh = null;           // { from, count }: the page "Load more" just added, animated in once
@@ -202,7 +203,8 @@
   }
 
   // one list item: the row (a button that opens the details) and, when open, the details under it
-  function rowItem(i) {
+  // animate = this row is opening now: its details grow in from nothing
+  function rowItem(i, animate = false) {
     const { commits, rows, width, now } = drawn, c = commits[i];
     const row = { ...rows[i], head: c.refs.some(r => r.kind === "head") };
     const open = openSha === c.sha;
@@ -220,29 +222,58 @@
       li.style.setProperty?.("--gw", PAD * 2 + (width - 1) * LANE + "px");
       li.append(rails(new Set([...row.through, ...row.from.map(([a]) => a)]), width, false, "gg-rails top"));
     }
-    if (open) li.append(continuing(row, width, c.wip), detailBox(c, PAD * 2 + (width - 1) * LANE));
+    if (open) {
+      // the details sit in a grid row that goes from 0fr to 1fr, so the height animates to fit
+      const wrap = make("div", { className: animate ? "gg-reveal" : "gg-reveal open" }, make("div", { className: "gg-reveal-in" }, detailBox(c, PAD * 2 + (width - 1) * LANE)));
+      li.append(continuing(row, width, c.wip), wrap);
+      reveal = { sha: c.sha, wrap, button: b };
+      if (animate) frame(() => { wrap.className = "gg-reveal open"; });
+    }
     return li;
   }
 
-  function redrawRow(i) {
+  function redrawRow(i, animate = false) {
     const li = $("ggList").children?.[i];
-    if (li && drawn) li.replaceWith(rowItem(i));
+    if (li && drawn) li.replaceWith(rowItem(i, animate));
+  }
+
+  const animated = () => !reduced() && typeof window.requestAnimationFrame === "function";
+  // two frames: the closed state has to be painted once before the open one, or nothing animates
+  const frame = fn => (animated() ? window.requestAnimationFrame(() => window.requestAnimationFrame(fn)) : fn());
+  const FOLD_MS = 280;
+
+  // fold a row's details away, then draw the row without them
+  function collapse(sha) {
+    const at = () => drawn.commits.findIndex(k => k.sha === sha);
+    if (reveal?.sha === sha && animated()) {
+      const { wrap, button } = reveal;
+      reveal = null;
+      button.setAttribute("aria-expanded", "false");
+      wrap.className = "gg-reveal";
+      setTimeout(() => { if (openSha !== sha && at() >= 0) redrawRow(at()); }, FOLD_MS);
+    } else if (at() >= 0) redrawRow(at());
   }
 
   async function toggle(i) {
     const c = drawn.commits[i];
-    const before = drawn.commits.findIndex(k => k.sha === openSha);
-    openSha = openSha === c.sha ? "" : c.sha;
-    if (before >= 0 && before !== i) redrawRow(before);
-    redrawRow(i);
-    if (!openSha || c.wip || details.has(c.sha)) return;
-    details.set(c.sha, { loading: true });
-    const project = current;
-    const d = await window.bridge.gitCommit(project, c.sha);
-    if (project !== current) return;
-    details.set(c.sha, d);
+    const click = ++clicks;
+    if (openSha === c.sha) { openSha = ""; collapse(c.sha); return; }
+    // read the commit first, so the details open once at their full height
+    if (!c.wip && !details.has(c.sha)) {
+      const project = current, button = $("ggList").children?.[i]?.children?.[0];
+      button?.setAttribute("aria-busy", "true");
+      details.set(c.sha, { loading: true });
+      const d = await window.bridge.gitCommit(project, c.sha);
+      button?.setAttribute("aria-busy", "false");
+      if (project !== current) return;
+      details.set(c.sha, d);
+      if (click !== clicks) return; // another row was clicked meanwhile
+    }
+    const before = openSha;
+    openSha = c.sha;
+    if (before) collapse(before);
     const at = drawn.commits.findIndex(k => k.sha === c.sha);
-    if (at >= 0) redrawRow(at);
+    if (at >= 0) redrawRow(at, animated());
   }
 
   const fileTitle = code => ({ M: tr("Modified"), A: tr("Added"), D: tr("Deleted"), R: tr("Renamed"), C: tr("Copied from another file"), T: tr("Type changed"), U: tr("Unmerged"), "?": tr("Untracked") })[code] || code;

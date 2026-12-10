@@ -206,7 +206,8 @@ test("panel: clicking a commit opens its message and files under it, and clickin
   assert.deepStrictEqual(asked[0], ["C:\\p", "c".repeat(40)]);
   assert.strictEqual(row().className, "gg-item open");
   assert.strictEqual(row().kids[1].attrs.class, "gg-rails"); // lanes that go on run beside the details
-  const box = row().kids[2];
+  assert.strictEqual(row().kids[2].className, "gg-reveal open");
+  const box = row().kids[2].kids[0].kids[0];
   const text = JSON.stringify(box, (k, v) => (k === "parent" ? undefined : v));
   assert.match(text, /why it was merged/);
   assert.match(text, /first parent \(5\)/); // 1 listed + 4 more, against the first parent
