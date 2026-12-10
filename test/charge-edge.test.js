@@ -72,33 +72,16 @@ test("the outline sits inside the edge and clamps the corner radius", () => {
   assert.match(ce.outlinePath(400, 62, 0, 22), /^M2 2H398A0 0 0 0 1 398 2V40A20 20/);
 });
 
-test("stream runs the electron when plugged in, then settles and stops", () => {
+test("stream keeps the electron running for as long as the charger is in", () => {
   const { ce, notch, timers, svg } = load();
   ce.set("stream");
   assert.strictEqual(notch.dataset.chargeEdge, "stream");
   assert.strictEqual(svg().classList.contains("go"), false); // not charging yet
   notch.classList.add("charging");
   assert.strictEqual(svg().classList.contains("go"), true);
+  assert.strictEqual(timers.length, 0); // nothing scheduled to stop it
   assert.strictEqual(svg().querySelectorAll("path").length, ce.LAYERS + 2); // rail + tail + head
   assert.ok(svg().querySelectorAll("path").every(p => p.attrs.d.startsWith("M")));
-  timers.at(-1).fn(); // run over: fade out
-  assert.strictEqual(svg().classList.contains("settled"), true);
-  timers.at(-1).fn(); // faded: stop the animation
-  assert.strictEqual(svg().classList.contains("go"), false);
-  notch.classList.remove("charging");
-  assert.strictEqual(svg().classList.contains("settled"), false);
-});
-
-test("flow keeps the electron running for as long as the charger is in", () => {
-  const { ce, notch, timers, svg } = load();
-  ce.set("flow");
-  assert.strictEqual(notch.dataset.chargeEdge, "flow");
-  notch.classList.add("charging");
-  assert.strictEqual(svg().classList.contains("go"), true);
-  assert.strictEqual(timers.length, 0); // nothing scheduled to stop it
-  ce.set("stream"); // switching to the timed style starts over and schedules the fade
-  assert.strictEqual(svg().classList.contains("go"), true);
-  assert.strictEqual(timers.length, 1);
   notch.classList.remove("charging");
   assert.strictEqual(svg().classList.contains("go"), false);
 });
@@ -110,14 +93,15 @@ test("other styles never run the stream, and unknown ones fall back to the glow"
   assert.strictEqual(svg().classList.contains("go"), false);
   ce.set("nonsense");
   assert.strictEqual(notch.dataset.chargeEdge, "glow");
-  ce.set("stream"); // switched on while plugged in: shows once
+  ce.set("stream"); // switched on while plugged in: starts now
   assert.strictEqual(svg().classList.contains("go"), true);
 });
 
-test("config accepts the four charging edge styles only", () => {
+test("config accepts the three charging edge styles only", () => {
   const defaults = { chargeEdge: "glow" };
-  for (const v of ["glow", "stream", "flow", "off"]) assert.strictEqual(checkConfig({ chargeEdge: v }, defaults).config.chargeEdge, v);
+  for (const v of ["glow", "stream", "off"]) assert.strictEqual(checkConfig({ chargeEdge: v }, defaults).config.chargeEdge, v);
   const bad = checkConfig({ chargeEdge: "rainbow" }, defaults);
   assert.strictEqual(bad.config.chargeEdge, "glow");
+  assert.strictEqual(checkConfig({ chargeEdge: "flow" }, defaults).config.chargeEdge, "glow"); // never released
   assert.deepStrictEqual(bad.invalid, ["chargeEdge"]);
 });

@@ -1,6 +1,5 @@
 // Charging edge, "Electron stream" style (zh-TW fork): while plugged in, one electron with a fading
-// tail runs around the notch outline for a few seconds, then only a steady green rail is left.
-// "flow" is the same electron, kept running for as long as the charger is in.
+// tail keeps running around the notch outline, over a dim green rail.
 // The other styles ("glow", the default, and "off") are plain CSS in notch.css / charge-edge.css.
 //
 // SVG has no gradient along a path, so the tail is LAYERS overlapping dashes: each one starts a
@@ -9,7 +8,7 @@
 // pill and on the open notch.
 (function () {
   const NS = "http://www.w3.org/2000/svg";
-  const LAYERS = 12, TAIL = 14, HEAD = 0.4, LAP_S = 2.6, RUN_MS = 8000, FADE_MS = 1200, INSET = 2;
+  const LAYERS = 12, TAIL = 14, HEAD = 0.4, LAP_S = 2.6, INSET = 2;
 
   // [stroke width, dash pattern] for each tail layer, faint end first. The leading 0 is an empty
   // dash; the tail uses butt caps, so it draws nothing.
@@ -20,8 +19,8 @@
     });
   }
 
-  const STYLES = ["glow", "stream", "flow", "off"], streams = s => s === "stream" || s === "flow";
-  let notch = null, svg = null, style = "glow", charging = false, runTimer = 0, stopTimer = 0;
+  const STYLES = ["glow", "stream", "off"];
+  let notch = null, svg = null, style = "glow", charging = false;
 
   function outline(cls, css) {
     const r = document.createElementNS(NS, "path");
@@ -56,7 +55,7 @@
 
   // keep the outline on the notch's edge while it changes size and shape
   function fit() {
-    if (!svg || !streams(style)) return;
+    if (!svg || style !== "stream") return;
     const w = notch.clientWidth, h = notch.clientHeight;
     if (!w || !h) return;
     const cs = getComputedStyle(notch);
@@ -65,24 +64,15 @@
     for (const p of svg.querySelectorAll("path")) p.setAttribute("d", d);
   }
 
-  function stop() {
-    clearTimeout(runTimer); clearTimeout(stopTimer);
-    svg?.classList.remove("go", "settled");
-  }
+  function stop() { svg?.classList.remove("go"); }
 
-  // plugged in: run the electron. "stream" fades it out after a while and stops the animation so
-  // nothing redraws while plugged in; "flow" keeps it going until the charger comes out.
+  // plugged in: run the electron until the charger comes out
   function start() {
     stop();
-    if (!svg || !streams(style) || !charging) return;
+    if (!svg || style !== "stream" || !charging) return;
     fit();
     void svg.getBoundingClientRect(); // restart the CSS animation from the top
     svg.classList.add("go");
-    if (style === "flow") return;
-    runTimer = setTimeout(() => {
-      svg.classList.add("settled");
-      stopTimer = setTimeout(() => svg.classList.remove("go"), FADE_MS);
-    }, RUN_MS);
   }
 
   function watch() {
@@ -100,7 +90,7 @@
     if (typeof ResizeObserver === "function") new ResizeObserver(fit).observe(notch);
   }
 
-  // style comes with the theme: "glow" (default), "stream", "flow" or "off"
+  // style comes with the theme: "glow" (default), "stream" or "off"
   function set(next) {
     next = STYLES.includes(next) ? next : "glow";
     watch();
@@ -108,7 +98,7 @@
     const was = style;
     style = next;
     notch.dataset.chargeEdge = style;
-    if (!streams(style)) stop();
+    if (style !== "stream") stop();
     else if (was !== style) start(); // switched on while plugged in: show it now
   }
 
