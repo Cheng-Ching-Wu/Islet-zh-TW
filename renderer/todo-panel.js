@@ -186,7 +186,7 @@
       const row = input.closest(".todo");
       span.textContent = changed ? text : task.text;
       input.replaceWith(span);
-      if (row) row.draggable = parent === task && !task.done;
+      if (row) row.draggable = !task.done;
       if (refocus) row?.querySelector(".tmenu")?.focus();
       if (changed) return updateTask(parent, task, current => ({ ...current, text })).finally(reloadIfPending);
       reloadIfPending();
@@ -297,7 +297,7 @@
     const top = parent === task, children = task.children || [];
     const li = node("li", { className: "todo-group" });
     li.dataset.key = key(parent, task);
-    const row = node("div", { className: task.done ? "todo done" : "todo", draggable: top && !task.done });
+    const row = node("div", { className: task.done ? "todo done" : "todo", draggable: !task.done });
     const check = button("", task.text, "tcheck");
     check.setAttribute("role", "checkbox");
     check.setAttribute("aria-checked", task.done);
@@ -352,7 +352,7 @@
       row.append(plus);
     }
     row.append(menu, remove);
-    if (top && !task.done) wireDrag(row, task.id);
+    if (!task.done) wireDrag(row, task.id, top ? null : parent.id);
     li.append(row);
     if (editor?.target === li.dataset.key && !inline && !adding) li.append(editor.mode === "menu" ? menus(parent, task) : detailForm(parent, task));
     // adding a subtask shows them even when folded, with the new row last
@@ -364,29 +364,32 @@
     }
     return li;
   }
-  function wireDrag(row, target) {
+  // reorder by dragging: tasks among tasks, subtasks among the subtasks of the same task (never across)
+  function wireDrag(row, target, parentId) {
     row.ondragstart = event => {
-      dragging = target;
+      event.stopPropagation();
+      dragging = { id: target, parentId };
       event.dataTransfer.effectAllowed = "move";
       row.classList.add("dragging");
     };
     row.ondragend = () => { dragging = null; row.classList.remove("dragging"); };
     row.ondragover = event => {
-      if (dragging && dragging !== target) { event.preventDefault(); row.classList.add("over"); }
+      if (dragging && dragging.id !== target && dragging.parentId === parentId) { event.preventDefault(); event.stopPropagation(); row.classList.add("over"); }
     };
     row.ondragleave = () => row.classList.remove("over");
     row.ondrop = event => {
       event.preventDefault();
       row.classList.remove("over");
-      const source = dragging;
+      const source = dragging?.parentId === parentId ? dragging.id : null;
       if (!source || source === target) return;
-      save(list => {
+      const move = list => {
         const from = list.findIndex(task => task.id === source), to = list.findIndex(task => task.id === target);
         if (from < 0 || to < 0) return list;
         const next = [...list];
         next.splice(to, 0, next.splice(from, 1)[0]);
         return next;
-      });
+      };
+      save(list => parentId ? list.map(task => task.id === parentId ? { ...task, children: move(task.children || []) } : task) : move(list));
     };
   }
   // Completed tab: latest first, one heading per day; tasks done before times were kept go last, under "Earlier"
