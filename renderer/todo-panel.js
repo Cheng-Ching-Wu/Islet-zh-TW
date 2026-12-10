@@ -437,6 +437,7 @@
     }
     $("todoList").replaceChildren(...items);
     refreshDeadlines();
+    window.TodoPanel?.changed?.();
   }
   // a date or time written in the new task becomes its deadline (TodoModel.parseQuickAdd); shown before Enter
   function showParsed() {
@@ -488,6 +489,14 @@
   load().then(() => { loaded = true; checkReminders(); });
   window.TodoPanel = {
     open: load, localize: draw, notify: null,
+    // the Today panel (renderer/today-panel.js): the list as loaded, told after each draw; checking off goes through the save queue
+    list: () => tasks, changed: null,
+    toggle(taskId, childId = null) {
+      return update(taskId, current => {
+        const item = childId ? current.children?.find(child => child.id === childId) : current;
+        return item ? setDone(current, childId, !item.done) : current;
+      });
+    },
     setReminders(settings) {
       const ok = settings && typeof settings.on === "boolean" && Number.isFinite(settings.lead) && /^\d{2}:\d{2}$/.test(settings.time);
       remindSettings = ok ? settings : { on: true, lead: 15, time: "09:00" };

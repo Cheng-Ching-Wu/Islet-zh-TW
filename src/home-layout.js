@@ -5,7 +5,7 @@
     activity: "AI activity", music: "Music player", status: "Time and battery",
     dashPanel: "Quick settings", phonePanel: "Phone drop", linksPanel: "Links",
     clockPanel: "World clock", clipPanel: "Clipboard", notesPanel: "Sticky notes",
-    todoPanel: "To-do", timerPanel: "Timer and focus", shelfPanel: "File shelf",
+    todayPanel: "Today", todoPanel: "To-do", timerPanel: "Timer and focus", shelfPanel: "File shelf",
     colorPanel: "Colour picker", sysPanel: "System", aiPanel: "AI coding",
     devPanel: "Dev: git, ports, snippets", settings: "Settings",
   };

@@ -931,5 +931,17 @@
   "Cancelled {n} ({sent} sent).": "Cancelled {n} ({sent} sent).",
   "Cancel all uploads": "Cancel all uploads",
   "{m}m": "{m}m",
-  "{pct} left, about {time}. Plug in soon.": "{pct} left, about {time}. Plug in soon."
+  "{pct} left, about {time}. Plug in soon.": "{pct} left, about {time}. Plug in soon.",
+  "Mark done": "Mark done",
+  "Mark “{text}” done": "Mark “{text}” done",
+  "Open to-do": "Open to-do",
+  "Nothing due today": "Nothing due today",
+  "{n} overdue": "{n} overdue",
+  "{n} due today": "{n} due today",
+  "No more events today": "No more events today",
+  "Tomorrow {time}": "Tomorrow {time}",
+  "{when} · {title}": "{when} · {title}",
+  "{label}: {n} min left": "{label}: {n} min left",
+  "Next event": "Next event",
+  "Open the timer": "Open the timer"
 }

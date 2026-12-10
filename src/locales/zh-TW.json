@@ -931,5 +931,17 @@
   "Cancelled {n} ({sent} sent).": "已取消 {n} 個檔案（已傳送 {sent} 個）。",
   "Cancel all uploads": "全部取消",
   "{m}m": "{m} 分鐘",
-  "{pct} left, about {time}. Plug in soon.": "剩餘 {pct}，大約還能用 {time}，請盡快接上電源。"
+  "{pct} left, about {time}. Plug in soon.": "剩餘 {pct}，大約還能用 {time}，請盡快接上電源。",
+  "Mark done": "標示為完成",
+  "Mark “{text}” done": "將「{text}」標示為完成",
+  "Open to-do": "開啟待辦",
+  "Nothing due today": "今天沒有到期的待辦",
+  "{n} overdue": "{n} 項逾期",
+  "{n} due today": "{n} 項今天到期",
+  "No more events today": "今天沒有其他行程",
+  "Tomorrow {time}": "明天 {time}",
+  "{when} · {title}": "{when} · {title}",
+  "{label}: {n} min left": "{label}：還剩 {n} 分鐘",
+  "Next event": "下一個行程",
+  "Open the timer": "開啟計時器"
 }

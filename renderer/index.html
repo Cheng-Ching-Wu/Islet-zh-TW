@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
 <title>Islet</title>
 <link rel="stylesheet" href="notch.css">
+<link rel="stylesheet" href="today.css">
 </head>
 <body>
 <div class="notch" id="notch" tabindex="0" role="button" aria-expanded="false" aria-label="Now playing. Hover to expand">
@@ -29,6 +30,7 @@
 
   <nav class="dock" id="dock" aria-label="Tools">
     <button id="dockHome" data-panel="dashPanel" aria-pressed="false" title="Home"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Home</span></button>
+    <button id="todayBtn" data-panel="todayPanel" aria-pressed="false" title="Today"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg><span>Today</span></button>
     <button id="phoneBtn" data-panel="phonePanel" aria-pressed="false" title="Phone drop"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg><span>Phone drop</span></button>
     <button id="linksBtn" data-panel="linksPanel" aria-pressed="false" title="Links"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span>Links</span></button>
     <button id="clockBtn" data-panel="clockPanel" aria-pressed="false" title="World clock"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg><span>World clock</span></button>
@@ -112,6 +114,15 @@
         <div id="stickyTagFilters" class="sticky-tag-filters" role="group" aria-label="Filter notes by tag" hidden></div>
         <!-- zh-TW fork: the notes are written on the desktop; this lists them and brings one forward -->
         <ul class="slist" id="stickyList" aria-label="Notes"></ul>
+      </section>
+      <section class="panel" id="todayPanel" hidden aria-label="Today">
+        <header><b>Today</b><span class="dsub" id="todayDate"></span><button class="link" id="todayOpenTodo" type="button">Open to-do</button></header>
+        <p class="today-sum" id="todaySum" aria-live="polite"></p>
+        <ul class="todos today-tasks" id="todayTasks" aria-label="Due today"></ul>
+        <div class="today-cards">
+          <div class="today-card"><small>Next event</small><span id="todayEvent"></span></div>
+          <button class="today-card" id="todayFocus" type="button" title="Open the timer"><small>Focus</small><span id="todayTimer" hidden></span><span id="todayFocusLine"></span></button>
+        </div>
       </section>
       <section class="panel" id="todoPanel" hidden aria-label="To-do">
         <header><b>To-do</b><span class="dsub" id="todoCount"></span><span class="saveErr" id="todoErr" role="alert" hidden></span><button class="link" id="todoClearDone" hidden>Clear completed</button></header>
@@ -290,6 +301,7 @@
 <script src="../src/i18n.js"></script>
 <script src="../src/home-layout.js"></script>
 <script src="../src/todo-model.js"></script>
+<script src="../src/today.js"></script>
 <script src="../src/note-tags.js"></script>
 <script src="blackhole.js"></script>
 <script src="sliders.js"></script>
@@ -300,6 +312,7 @@
 <script src="todo-panel.js"></script>
 <script src="home-editor.js"></script>
 <script src="notes-panel.js"></script>
+<script src="today-panel.js"></script>
 <script src="notch.js"></script>
 </body>
 </html>

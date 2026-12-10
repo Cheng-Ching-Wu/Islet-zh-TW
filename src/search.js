@@ -140,7 +140,7 @@ const COMMANDS = [
 const TOOLS = [
   ["dashPanel", "Home", ["dashboard", "quick settings"]], ["phonePanel", "Phone drop", ["send", "transfer", "qr"]],
   ["linksPanel", "Links", ["bookmarks", "sites"]], ["clockPanel", "World clock", ["time zone", "clock"]],
-  ["clipPanel", "Clipboard", ["history", "copy"]], ["notesPanel", "Sticky notes", ["note", "notes", "write", "sticky", "便利貼", "筆記"]], ["todoPanel", "To-do", ["todo", "task", "tasks", "checklist", "待辦"]],
+  ["clipPanel", "Clipboard", ["history", "copy"]], ["notesPanel", "Sticky notes", ["note", "notes", "write", "sticky", "便利貼", "筆記"]], ["todayPanel", "Today", ["today", "overview", "agenda", "due", "今天", "今日", "總覽"]], ["todoPanel", "To-do", ["todo", "task", "tasks", "checklist", "待辦"]],
   ["timerPanel", "Timer and focus", ["pomodoro", "stopwatch", "focus"]], ["shelfPanel", "File shelf", ["files", "drop"]],
   ["colorPanel", "Colour picker", ["color", "hex", "eyedropper"]], ["sysPanel", "System", ["cpu", "memory", "ram", "disk"]],
   ["aiPanel", "AI coding", ["claude", "codex", "agent"]], ["devPanel", "Dev", ["git", "ports", "snippets", "jwt", "json", "decode"]],

@@ -1147,8 +1147,12 @@ const homeBase = { activity: full.querySelector(".claude"), music: musicColumn, 
 const PANELS = [...musicColumn.querySelectorAll(".panel")].map(p => p.id);
 // to-do deadline reminders (todo-panel.js decides when); clicking one opens the to-do panel
 window.TodoPanel.notify = (task, when) => toast({ app: "To-do", title: task.text, body: when, svg: NOTE_ICONS.calendar, color: "#f59e0b", panel: "todoPanel", ms: 10000 });
-const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, notesPanel: window.NotesPanel.open, todoPanel: window.TodoPanel.open, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => { drawAi(); drawLimits(true); }, devPanel: drawDev };
+const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, linksPanel: loadLinks, notesPanel: window.NotesPanel.open, todayPanel: window.TodayPanel.open, todoPanel: window.TodoPanel.open, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => { drawAi(); drawLimits(true); }, devPanel: drawDev };
 const { defaults: defaultHome } = window.HomeLayout;
+// the Today panel reads the next event and the running timer from here (renderer/today-panel.js, zh-TW fork)
+window.TodayPanel.connect({
+  event: () => event, timer: () => timerEnd > Date.now() ? { end: timerEnd, label: tlabel(timerLabel) } : null, show: id => showPanel(id, false),
+});
 let openPanel = null, homeLayout = defaultHome, activePanels = new Set(), phoneMode = "", phoneRequest = 0;
 const panelVisible = id => activePanels.has(id);
 // the gear on each home column and its editor: renderer/home-editor.js (zh-TW fork)

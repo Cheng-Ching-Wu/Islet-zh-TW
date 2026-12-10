@@ -1,0 +1,21 @@
+/* Today panel (zh-TW fork, renderer/today-panel.js). The task rows reuse the to-do list's .todo styles. */
+#todayPanel header { gap: 8px; }
+#todayPanel header .dsub { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-sum { margin: 0; font-size: 12px; color: var(--muted); flex: none; }
+.today-sum[data-state=overdue] { color: var(--warn); }
+.today-tasks:empty { display: none; }
+.today-tasks .ttext { cursor: pointer; }
+.today-tasks .tlabel { min-width: 0; }
+.today-parent { color: var(--muted); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 6px; flex: none; margin-top: auto; }
+.today-card { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; padding: 7px 10px; border-radius: 10px; background: var(--card); color: #d4d4d8; font: inherit; text-align: left; }
+.today-card small { color: var(--muted); font-size: 10px; }
+.today-card span { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.today-card .muted { color: var(--muted); }
+button.today-card { cursor: pointer; transition: background .15s; }
+button.today-card:hover { background: #ffffff14; }
+button.today-card:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--accent); }
+#todayTimer { color: var(--accent); }
+/* as a home column: narrow, so the cards stack and the counts stay short */
+.home-panel .today-cards { grid-template-columns: 1fr; margin-top: 0; }
+.home-panel .today-card { padding: 5px 8px; }
