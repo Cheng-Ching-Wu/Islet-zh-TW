@@ -67,7 +67,7 @@ notch.addEventListener("keydown", e => {
 });
 // hover opens; short delays stop it flickering when the pointer just passes by
 let hoverTimer, hovering = false;
-const LEAVE_MS = 3000; // pointer left the notch: how long before it shrinks back to the pill
+const LEAVE_MS = 1500; // pointer left the notch: how long before it shrinks back to the pill
 notch.addEventListener("mouseenter", () => {
   hovering = true;
   window.bridge.hover(true);
@@ -83,7 +83,7 @@ notch.addEventListener("mouseleave", () => {
   // an open permission card keeps the notch open; zh-TW fork: so does the caret in one of its text fields
   // (notes, search, ...): leaving with the pointer mid-sentence no longer shrinks it. Esc, the hotkey or a
   // click outside still close it, and so does moving the caret out of the field (focusout below)
-  // zh-TW fork: waits 3 s (was 0.4 s) so a pointer that slips off the edge has time to come back
+  // zh-TW fork: waits 1.5 s (was 0.4 s) so a pointer that slips off the edge has time to come back
   hoverTimer = setTimeout(() => { if (!perms.length && !typing()) setOpen(false); }, LEAVE_MS);
 });
 notch.addEventListener("focusout", () => setTimeout(() => {
