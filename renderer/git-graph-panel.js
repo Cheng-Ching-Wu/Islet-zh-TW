@@ -1,6 +1,7 @@
 // Dev panel, Git tab (zh-TW fork): pick a local project and see the commit graph of all its branches,
 // like VS Code's Git Graph. Read-only. The lanes come from src/git-graph.js (window.GitGraph); git runs
 // in the main process (src/dev-projects.js). notch.js calls connect() once and draw() when the tab shows.
+// Clicking a row opens its details under it: the whole message and the files it changed.
 (() => {
   const $ = id => document.getElementById(id);
   const tr = (text, vars) => window.I18N.tr(text, vars);
@@ -18,6 +19,9 @@
   let current = "";           // path of the project shown
   let graph = null;           // last gitGraph result, commits of every loaded page
   let busy = false, menuOpen = false, request = 0;
+  let openSha = "", copied = "";
+  const details = new Map();  // sha -> gitCommit result, or { loading: true }
+  let drawn = null;           // { commits, rows, width } of the list on screen
 
   const remember = p => { current = p || ""; try { if (p) localStorage.setItem(KEY, p); else localStorage.removeItem(KEY); } catch {} };
   const recall = () => { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } };
@@ -98,7 +102,7 @@
 
   // ---- the graph ----
   async function open(p, { more = false } = {}) {
-    if (!more) { remember(p); graph = null; }
+    if (!more) { remember(p); graph = null; openSha = ""; details.clear(); }
     const id = ++request;
     busy = true; drawHeader(); drawMore();
     const r = await window.bridge.gitGraph(p, more && graph ? graph.commits.length : 0);
@@ -129,6 +133,7 @@
   function rowSvg(row, width, wip) {
     const w = PAD * 2 + (width - 1) * LANE;
     const svg = svgEl("svg", { width: w, height: ROW, viewBox: `0 0 ${w} ${ROW}`, "aria-hidden": "true", class: "gg-lines" });
+    svg.style.width = w + "px";
     const paths = new Map(), add = (lane, d, dash) => { const k = dash ? "dash" : colorOf(lane); paths.set(k, (paths.get(k) || "") + d); };
     for (const l of row.through) add(l, curve(l, 0, l, ROW));
     for (const [a, b] of row.from) add(a, curve(a, 0, b, MID), wip);
@@ -137,6 +142,16 @@
     const c = colorOf(row.lane);
     svg.append(svgEl("circle", wip ? { cx: x(row.lane), cy: MID, r: 4.5, fill: "#000", stroke: "#98989f", "stroke-dasharray": "2 2" }
       : row.head ? { cx: x(row.lane), cy: MID, r: 4.5, fill: "#000", stroke: c } : { cx: x(row.lane), cy: MID, r: 4, fill: c, stroke: c }));
+    return svg;
+  }
+
+  // the lanes that go on below an opened row, drawn down the side of its details so the graph isn't cut
+  function continuing(row, width, wip) {
+    const w = PAD * 2 + (width - 1) * LANE;
+    const svg = svgEl("svg", { class: "gg-rails", width: w, viewBox: `0 0 ${w} 1`, preserveAspectRatio: "none", "aria-hidden": "true" });
+    svg.style.width = w + "px";
+    const lanes = new Set([...row.through, ...row.to.map(([, b]) => b)]);
+    for (const l of lanes) svg.append(svgEl("path", wip ? { d: `M${x(l)} 0V1`, stroke: "#98989f", "stroke-dasharray": "2 3" } : { d: `M${x(l)} 0V1`, stroke: colorOf(l) }));
     return svg;
   }
 
@@ -157,16 +172,79 @@
     if (!commits.length) { list.replaceChildren(make("li", { className: "gg-empty", textContent: tr("No commits yet") })); $("ggFolded").hidden = true; drawMore(); return; }
     const { rows, width, hidden } = window.GitGraph.layout(commits, CAP);
     const now = Date.now();
-    list.replaceChildren(...commits.map((c, i) => {
-      const row = { ...rows[i], head: c.refs.some(r => r.kind === "head") };
-      const li = make("li", { className: c.wip ? "gg-row wip" : "gg-row" });
-      if (!c.wip) li.title = `${c.sha.slice(0, 7)} · ${c.author} · ${new Date(c.time).toLocaleString(locale())}`;
-      li.append(rowSvg(row, width, c.wip), badges(c.refs), make("span", { className: "gg-subj", textContent: c.subject }), make("span", { className: "gg-time", textContent: c.wip ? "" : ago(c.time, now) }));
-      return li;
-    }));
+    drawn = { commits, rows, width, now };
+    list.replaceChildren(...commits.map((c, i) => rowItem(i)));
     $("ggFolded").hidden = !hidden;
     $("ggFolded").textContent = tr("{n} more branches share the grey line on the right", { n: hidden });
     drawMore();
+  }
+
+  // one list item: the row (a button that opens the details) and, when open, the details under it
+  function rowItem(i) {
+    const { commits, rows, width, now } = drawn, c = commits[i];
+    const row = { ...rows[i], head: c.refs.some(r => r.kind === "head") };
+    const open = openSha === c.sha;
+    const b = make("button", { type: "button", className: c.wip ? "gg-row wip" : "gg-row" });
+    b.setAttribute("aria-expanded", String(open));
+    if (!c.wip) b.title = `${c.sha.slice(0, 7)} · ${c.author} · ${new Date(c.time).toLocaleString(locale())}`;
+    b.append(rowSvg(row, width, c.wip), badges(c.refs), make("span", { className: "gg-subj", textContent: c.subject }), make("span", { className: "gg-time", textContent: c.wip ? "" : ago(c.time, now) }));
+    b.onclick = () => toggle(i);
+    const li = make("li", { className: open ? "gg-item open" : "gg-item" }, b);
+    if (open) li.append(continuing(row, width, c.wip), detailBox(c, PAD * 2 + (width - 1) * LANE));
+    return li;
+  }
+
+  function redrawRow(i) {
+    const li = $("ggList").children?.[i];
+    if (li && drawn) li.replaceWith(rowItem(i));
+  }
+
+  async function toggle(i) {
+    const c = drawn.commits[i];
+    const before = drawn.commits.findIndex(k => k.sha === openSha);
+    openSha = openSha === c.sha ? "" : c.sha;
+    if (before >= 0 && before !== i) redrawRow(before);
+    redrawRow(i);
+    if (!openSha || c.wip || details.has(c.sha)) return;
+    details.set(c.sha, { loading: true });
+    const project = current;
+    const d = await window.bridge.gitCommit(project, c.sha);
+    if (project !== current) return;
+    details.set(c.sha, d);
+    const at = drawn.commits.findIndex(k => k.sha === c.sha);
+    if (at >= 0) redrawRow(at);
+  }
+
+  const fileTitle = code => ({ M: tr("Modified"), A: tr("Added"), D: tr("Deleted"), R: tr("Renamed"), C: tr("Copied from another file"), T: tr("Type changed"), U: tr("Unmerged"), "?": tr("Untracked") })[code] || code;
+  function fileList(files, more) {
+    const ul = make("ul", { className: "gg-files" }, ...files.map(f => make("li", { title: f.from ? `${f.from} → ${f.file}` : f.file },
+      make("b", { className: `gg-fc c${f.code === "?" ? "N" : f.code}`, textContent: f.code, title: fileTitle(f.code) }),
+      make("span", { textContent: f.from ? `${f.from} → ${f.file}` : f.file }))));
+    if (more) ul.append(make("li", { className: "gg-files-more", textContent: tr("{n} more files", { n: more }) }));
+    return ul;
+  }
+
+  function detailBox(c, indent) {
+    const box = make("div", { className: "gg-detail" });
+    box.style.marginLeft = indent + "px";
+    if (c.wip) {
+      const files = graph?.status?.files || [];
+      box.append(make("p", { className: "gg-meta", textContent: tr("Not committed yet") }),
+        make("p", { className: "gg-files-h", textContent: tr("Changed files ({n})", { n: files.length }) }), fileList(files, 0));
+      return box;
+    }
+    const d = details.get(c.sha);
+    if (!d || d.loading) { box.append(make("p", { className: "gg-meta", textContent: tr("Loading…") })); return box; }
+    if (d.error) { box.append(make("p", { className: "gg-meta", textContent: tr("Couldn't read this commit.") })); return box; }
+    const copy = make("button", { type: "button", className: "gg-copy", textContent: copied === d.sha ? tr("Copied") : tr("Copy SHA") });
+    copy.onclick = () => { window.bridge.copyText(d.sha); copied = d.sha; copy.textContent = tr("Copied"); };
+    const when = new Date(d.time).toLocaleString(locale(), { dateStyle: "medium", timeStyle: "short" });
+    box.append(make("div", { className: "gg-meta" }, make("code", { textContent: d.sha.slice(0, 10), title: d.sha }), make("span", { textContent: `${d.author} · ${when}`, title: d.email }), copy),
+      make("p", { className: "gg-msg", textContent: d.message }));
+    const n = d.files.length + d.more;
+    box.append(make("p", { className: "gg-files-h", textContent: d.parents.length > 1 ? tr("Changed files compared with the first parent ({n})", { n }) : tr("Changed files ({n})", { n }) }));
+    if (n) box.append(fileList(d.files, d.more));
+    return box;
   }
 
   function drawMore() {

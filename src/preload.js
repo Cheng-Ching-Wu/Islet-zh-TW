@@ -53,6 +53,7 @@ contextBridge.exposeInMainWorld("bridge", {
   gitProjectAdd: () => ipcRenderer.invoke("gitProjectAdd"),
   gitProjectRemove: path => ipcRenderer.invoke("gitProjectRemove", path),
   gitGraph: (path, skip) => ipcRenderer.invoke("gitGraph", path, skip),
+  gitCommit: (path, sha) => ipcRenderer.invoke("gitCommit", path, sha),
   devPorts: () => ipcRenderer.invoke("devPorts"),
   devKill: pid => ipcRenderer.invoke("devKill", pid),
   devOpenPort: port => ipcRenderer.send("devOpenPort", port),

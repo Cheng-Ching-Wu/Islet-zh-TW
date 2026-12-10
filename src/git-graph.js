@@ -80,5 +80,26 @@
     return { rows, width: cap > 0 ? Math.min(width, cap + 1) : width, hidden };
   }
 
-  return { FORMAT, parseLog, parseRefs, layout };
+  // one commit in full: `git show -s --format=DETAIL` -> { sha, author, email, time (ms), message }
+  const DETAIL = "%H%x1f%an%x1f%ae%x1f%at%x1f%B";
+  function parseDetail(text) {
+    const f = String(text || "").split("\x1f");
+    if (f.length < 5 || !/^[0-9a-f]{7,64}$/.test(f[0].trim())) return null;
+    return { sha: f[0].trim(), author: f[1], email: f[2], time: (Number(f[3]) || 0) * 1000, message: f.slice(4).join("\x1f").replace(/\s+$/, "") };
+  }
+
+  // `git diff-tree --name-status` -> [{ code, file, from }]: code is M, A, D, R (renamed, from the old
+  // path), C (copied), T (type changed) or U; the similarity score after R and C is dropped
+  function parseNameStatus(text) {
+    const out = [];
+    for (const line of String(text || "").split(/\r?\n/)) {
+      const [status, a, b] = line.split("\t");
+      if (!status || !a || !/^[ACDMRTUX]/.test(status)) continue;
+      const code = status[0];
+      out.push(b !== undefined && (code === "R" || code === "C") ? { code, file: b, from: a } : { code, file: a });
+    }
+    return out;
+  }
+
+  return { FORMAT, DETAIL, parseLog, parseRefs, layout, parseDetail, parseNameStatus };
 });

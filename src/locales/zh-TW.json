@@ -967,5 +967,19 @@
   "{n} more branches share the grey line on the right": "另有 {n} 條分支收在最右邊的灰線裡",
   "Load more": "載入更多",
   "Projects": "專案",
-  "Commits": "提交紀錄"
+  "Commits": "提交紀錄",
+  "{n} more files": "還有 {n} 個檔案",
+  "Not committed yet": "尚未提交",
+  "Changed files ({n})": "變更的檔案（{n}）",
+  "Couldn't read this commit.": "無法讀取這個提交。",
+  "Copy SHA": "複製 SHA",
+  "Changed files compared with the first parent ({n})": "和第一個父提交相比，變更的檔案（{n}）",
+  "Modified": "修改",
+  "Added": "新增",
+  "Deleted": "刪除",
+  "Renamed": "重新命名",
+  "Copied from another file": "從其他檔案複製",
+  "Type changed": "類型改變",
+  "Unmerged": "未合併",
+  "Untracked": "未追蹤"
 }

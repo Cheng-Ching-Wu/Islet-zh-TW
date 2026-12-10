@@ -4,7 +4,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { parseLog, parseRefs, layout, FORMAT } = require("../src/git-graph");
+const { parseLog, parseRefs, layout, FORMAT, parseDetail, parseNameStatus } = require("../src/git-graph");
 const projects = require("../src/dev-projects");
 
 const rec = (sha, parents, refs = "", subject = "s", author = "A", time = 1700000000) => [sha, parents.join(" "), author, time, refs, subject].join("\x1f") + "\x1e";
@@ -31,6 +31,15 @@ test("parseRefs tells local, remote and tag refs apart and drops remote HEAD poi
   ]);
   assert.deepStrictEqual(parseRefs("origin/x", ["fork"]), [{ kind: "branch", name: "origin/x" }]); // not a remote of this repo
   assert.deepStrictEqual(parseRefs("HEAD"), []); // detached HEAD alone adds nothing
+});
+
+test("parseDetail keeps the whole message; parseNameStatus reads renames and drops scores", () => {
+  const d = parseDetail(["f".repeat(40), "Cheng", "c@x", "1765000000", "feat: a\n\nbody line 1\nbody | 2\n\n"].join("\x1f"));
+  assert.deepStrictEqual(d, { sha: "f".repeat(40), author: "Cheng", email: "c@x", time: 1765000000000, message: "feat: a\n\nbody line 1\nbody | 2" });
+  assert.strictEqual(parseDetail("nope"), null);
+  assert.deepStrictEqual(parseNameStatus("M\tsrc/a.js\nR087\told/b.js\tnew/b.js\nA\t中文.md\n\nwarning: x\nD\tgone.txt\r\n"), [
+    { code: "M", file: "src/a.js" }, { code: "R", file: "new/b.js", from: "old/b.js" }, { code: "A", file: "中文.md" }, { code: "D", file: "gone.txt" },
+  ]);
 });
 
 test("layout: a straight history stays in one lane", () => {
@@ -110,10 +119,13 @@ test("git runs only in a listed or agent-reported folder that exists", () => {
 const vm = require("vm");
 function panel(bridge, agentCwd = null) {
   const node = tag => {
-    const el = { tag, kids: [], attrs: {}, hidden: false, textContent: "", className: "", disabled: false };
+    const el = { tag, kids: [], attrs: {}, hidden: false, textContent: "", className: "", disabled: false, style: {} };
+    const adopt = k => { for (const n of k) if (n && typeof n === "object") n.parent = el; return k; };
     el.setAttribute = (k, v) => { el.attrs[k] = String(v); };
-    el.append = (...k) => el.kids.push(...k);
-    el.replaceChildren = (...k) => { el.kids = k; };
+    el.append = (...k) => el.kids.push(...adopt(k));
+    el.replaceChildren = (...k) => { el.kids = adopt(k); };
+    el.replaceWith = n => { const p = el.parent; p.kids[p.kids.indexOf(el)] = n; n.parent = p; };
+    Object.defineProperty(el, "children", { get: () => el.kids });
     el.addEventListener = () => {};
     el.focus = () => {};
     return el;
@@ -149,7 +161,7 @@ test("panel: opens the agent's project first, draws a row per commit plus the un
   assert.strictEqual(store.ggProject, "C:\\agent");
   assert.strictEqual(ids.ggHead.textContent, "main");
   assert.strictEqual(ids.ggList.kids.length, 3); // uncommitted + 2 commits
-  assert.strictEqual(ids.ggList.kids[0].className, "gg-row wip");
+  assert.strictEqual(ids.ggList.kids[0].kids[0].className, "gg-row wip");
   assert.strictEqual(ids.tabGitN.textContent, 1);
   assert.strictEqual(ids.ggMore.hidden, false);
   await ids.ggMore.onclick();
@@ -175,4 +187,33 @@ test("panel: relative times", () => {
   assert.strictEqual(p.ago(now - 5 * 60e3, now), "{n}m".replace("{n}", 5));
   assert.strictEqual(p.ago(now - 3 * 3600e3, now), "3h");
   assert.strictEqual(p.ago(now - 2 * 86400e3, now), "2d");
+});
+
+test("panel: clicking a commit opens its message and files under it, and clicking again closes it", async () => {
+  const asked = [];
+  const bridge = {
+    gitProjects: async () => ({ saved: [{ path: "C:\\p", name: "p" }], agents: [] }),
+    gitGraph: async p => ({ path: p, status: { branch: "main", files: [] }, more: false,
+      commits: [{ sha: "c".repeat(40), parents: ["d".repeat(40), "e".repeat(40)], author: "A", time: Date.now(), refs: [], subject: "merge" }] }),
+    gitCommit: async (p, sha) => { asked.push([p, sha]); return { sha, author: "A", email: "a@x", time: Date.now(), message: "merge\n\nwhy it was merged", parents: ["d", "e"], files: [{ code: "R", file: "b", from: "a" }], more: 4 }; },
+    copyText: t => asked.push(["copy", t]),
+  };
+  const { p, ids } = panel(bridge);
+  await p.draw();
+  const row = () => ids.ggList.kids[0];
+  await row().kids[0].onclick();
+  await new Promise(r => setImmediate(r));
+  assert.deepStrictEqual(asked[0], ["C:\\p", "c".repeat(40)]);
+  assert.strictEqual(row().className, "gg-item open");
+  assert.strictEqual(row().kids[1].attrs.class, "gg-rails"); // lanes that go on run beside the details
+  const box = row().kids[2];
+  const text = JSON.stringify(box, (k, v) => (k === "parent" ? undefined : v));
+  assert.match(text, /why it was merged/);
+  assert.match(text, /first parent \(5\)/); // 1 listed + 4 more, against the first parent
+  assert.match(text, /a → b/);
+  box.kids[0].kids[2].onclick(); // Copy SHA
+  assert.deepStrictEqual(asked.at(-1), ["copy", "c".repeat(40)]);
+  await row().kids[0].onclick();
+  assert.strictEqual(row().className, "gg-item");
+  assert.strictEqual(asked.filter(a => a[0] !== "copy").length, 1); // details are kept, not asked for again
 });

@@ -967,5 +967,19 @@
   "{n} more branches share the grey line on the right": "{n} more branches share the grey line on the right",
   "Load more": "Load more",
   "Projects": "Projects",
-  "Commits": "Commits"
+  "Commits": "Commits",
+  "{n} more files": "{n} more files",
+  "Not committed yet": "Not committed yet",
+  "Changed files ({n})": "Changed files ({n})",
+  "Couldn't read this commit.": "Couldn't read this commit.",
+  "Copy SHA": "Copy SHA",
+  "Changed files compared with the first parent ({n})": "Changed files compared with the first parent ({n})",
+  "Modified": "Modified",
+  "Added": "Added",
+  "Deleted": "Deleted",
+  "Renamed": "Renamed",
+  "Copied from another file": "Copied from another file",
+  "Type changed": "Type changed",
+  "Unmerged": "Unmerged",
+  "Untracked": "Untracked"
 }

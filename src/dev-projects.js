@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const gitGraph = require("./git-graph");
 
-const MAX = 30, PAGE = 200;
+const MAX = 30, PAGE = 200, FILES = 100;
 const key = p => path.resolve(p).toLowerCase();
 const file = dir => path.join(dir, "dev-projects.json");
 
@@ -76,6 +76,21 @@ function register({ app, ipcMain, dialog, runOut, parseStatus, known, saveResult
   ipcMain.handle("gitProjectRemove", (_, folder) => (typeof folder === "string" ? store(removed(list, folder)) : { ok: false, error: "bad-path" }));
 
   // the graph of one project: status for the top row, then a page of commits from all branches
+  // one commit: its whole message and the files it changed (a merge: against its first parent)
+  ipcMain.handle("gitCommit", async (_, folder, sha) => {
+    const cwd = allowed(folder, list, known());
+    if (!cwd) return { error: "not-allowed" };
+    if (typeof sha !== "string" || !/^[0-9a-f]{7,64}$/.test(sha)) return { error: "bad-sha" };
+    const show = await runOut("git", [...GIT, "show", "-s", `--format=${gitGraph.DETAIL}`, sha, "--"], { cwd });
+    const detail = gitGraph.parseDetail(show);
+    if (!detail) return { error: "not-found" };
+    const parents = ((await runOut("git", [...GIT, "rev-list", "--parents", "-n", "1", sha, "--"], { cwd })) || "").trim().split(" ").slice(1);
+    const range = parents.length ? [parents[0], sha] : ["--root", sha];
+    const names = await runOut("git", [...GIT, "diff-tree", "--no-commit-id", "-r", "-M", "--name-status", ...range, "--"], { cwd });
+    const files = gitGraph.parseNameStatus(names);
+    return { ...detail, parents, files: files.slice(0, FILES), more: Math.max(0, files.length - FILES) };
+  });
+
   ipcMain.handle("gitGraph", async (_, folder, skip = 0) => {
     const cwd = allowed(folder, list, known());
     if (!cwd) return { error: "not-allowed" };

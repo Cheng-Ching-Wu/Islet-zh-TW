@@ -33,9 +33,12 @@
 .gg-note[hidden], .gg-folded[hidden] { display: none; }
 
 .dev .gg-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; gap: 0; }
-.gg-row { display: flex; align-items: center; gap: 8px; height: 24px; padding-right: 8px; border-radius: 6px; min-width: 0; }
-.gg-row:hover { background: #ffffff0a; }
-.gg-lines { flex: none; overflow: visible; }
+.dev .gg-row { width: 100%; height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 0; border-radius: 6px; min-width: 0; text-align: left; font: inherit; color: var(--text); }
+.dev .gg-row:hover { background: #ffffff0a; }
+.dev .gg-row:active { transform: none; }
+.dev .gg-row[aria-expanded="true"] { background: #ffffff12; }
+/* the row is a button: keep notch.css's "button svg" (a 15px filled icon) off the graph */
+.dev .gg-row svg.gg-lines { flex: none; height: 24px; fill: none; overflow: visible; }
 .gg-lines path { fill: none; stroke-width: 2; stroke-linecap: round; }
 .gg-refs { display: flex; gap: 4px; flex: none; }
 .gg-refs:empty { display: none; }
@@ -51,3 +54,23 @@
 .gg-more { flex: none; width: 100%; height: 32px; border-radius: 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--border); font: inherit; font-size: 12px; color: var(--muted); }
 .gg-more[hidden] { display: none; }
 .gg-more:active { transform: none; }
+
+/* a commit's details, opened under its row; the lanes that go on run down beside them */
+.gg-item { position: relative; }
+.gg-rails { position: absolute; left: 0; top: 24px; bottom: 0; height: calc(100% - 24px); pointer-events: none; }
+.gg-rails path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.gg-detail { margin: 2px 4px 8px 0; padding: 10px 12px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1px var(--border); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.gg-meta { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 11px; color: var(--muted); min-width: 0; }
+.gg-meta code { font: 11px var(--mono); color: var(--text); }
+.gg-meta span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev .gg-copy { flex: none; width: auto; height: 26px; padding: 0 10px; border-radius: 7px; background: var(--secondary); font: inherit; font-size: 11px; color: var(--text); }
+.dev .gg-copy:active { transform: none; }
+.gg-msg { margin: 0; font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.gg-msg::first-line { font-weight: 600; }
+.gg-files-h { margin: 0; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; color: var(--muted); }
+.dev .gg-files { flex: none; max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; }
+.gg-files li { display: flex; align-items: center; gap: 8px; height: 20px; font: 11px var(--mono); min-width: 0; }
+.gg-files li span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gg-fc { width: 12px; flex: none; text-align: center; }
+.gg-fc.cM, .gg-fc.cT { color: var(--warn); } .gg-fc.cA, .gg-fc.cN { color: var(--ok); } .gg-fc.cD { color: #ff453a; } .gg-fc.cR, .gg-fc.cC, .gg-fc.cU { color: #64d2ff; }
+.gg-files-more { color: var(--muted); padding-left: 20px; }
