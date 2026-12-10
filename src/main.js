@@ -133,8 +133,9 @@ function targetDisplay() {
 }
 function placeWindow() {
   const { bounds, workArea } = targetDisplay();
-  // tall enough for the to-do panel to reach half the screen; the window's shape keeps the rest click-through
-  const W = Math.round(BASE_W * scale()), H = Math.max(Math.round(BASE_H * scale()), Math.round((workArea || bounds).height / 2 + 12 * scale()));
+  // zh-TW fork: as tall as the work area, so the Dev panel can reach the bottom of the screen (the other list
+  // panels still stop at half, notch.css); the window's shape keeps everything outside the notch click-through
+  const W = Math.round(BASE_W * scale()), H = Math.max(Math.round(BASE_H * scale()), (workArea || bounds).height);
   win.setBounds({ x: Math.round(bounds.x + (bounds.width - W) / 2), y: workArea?.y ?? bounds.y, width: W, height: H });
   win.webContents.setZoomFactor(scale());
   appliedShape = null; applyShape(); // a new size or zoom moves the notch's pixels

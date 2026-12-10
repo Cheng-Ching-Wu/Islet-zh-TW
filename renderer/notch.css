@@ -418,7 +418,8 @@ button.link:hover { color: var(--text); }
 .panel textarea:focus { box-shadow: inset 0 0 0 1.5px var(--accent); }
 /* dashboard: its own taller view, laid over the whole notch */
 .notch.open.dash { height: 258px; }
-.notch.open.dash.tall { height: max(258px, calc(100vh - 12px)); } /* list panels (TALL_PANELS in notch.js): half the screen (main.js sizes the window) */
+.notch.open.dash.tall { height: max(258px, 50vh); } /* list panels (TALL_PANELS in notch.js): half the screen; zh-TW fork: the window is now the whole work area */
+.notch.open.dash.tall.full-height { height: max(258px, calc(100vh - 12px)); } /* zh-TW fork: SCREEN_PANELS (the Dev panel) take the whole height */
 .notch.open.home-with-tools:not(.dash) { height: 206px; }
 .notch.open.editing-home:not(.dash) { height: 258px; }
 .notch.editing-home .full > :not(.home-layout-editor), .notch.editing-home .walker { visibility: hidden; }
