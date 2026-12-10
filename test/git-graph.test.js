@@ -126,7 +126,8 @@ function panel(bridge, agentCwd = null) {
     el.replaceChildren = (...k) => { el.kids = adopt(k); };
     el.replaceWith = n => { const p = el.parent; p.kids[p.kids.indexOf(el)] = n; n.parent = p; };
     Object.defineProperty(el, "children", { get: () => el.kids });
-    el.addEventListener = () => {};
+    el.on = {};
+    el.addEventListener = (ev, fn) => { el.on[ev] = fn; };
     el.focus = () => {};
     el.getAttribute = k => el.attrs[k] ?? null;
     el.prepend = (...k) => el.kids.unshift(...adopt(k));
@@ -137,7 +138,7 @@ function panel(bridge, agentCwd = null) {
   const store = {};
   const window = { bridge, I18N: { tr: (t, v = {}) => t.replace(/\{(\w+)\}/g, (_, k) => v[k]), locale: () => "en" } };
   const sandbox = {
-    window, self: window,
+    window, self: window, setTimeout, clearTimeout,
     document: { getElementById: id => (ids[id] ||= node("div")), createElement: node, createElementNS: (_, t) => node(t) },
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } },
   };
@@ -324,4 +325,119 @@ test("panel: clicking a changed file opens its diff under it, and clicking again
   await wip.kids[0].onclick();
   assert.deepStrictEqual(asked.at(-1), ["C:\\p", "WIP", "new.txt", undefined]);
   assert.match(text(wip.kids[1]), /Binary file/);
+});
+
+// ---- phase 3: branch filter, search, auto-refresh ----
+test("parseBranches lists local branches first, then remote ones, without remote HEAD pointers", () => {
+  const b = projects.parseBranches("refs/remotes/origin/HEAD\nrefs/remotes/origin/main\nrefs/heads/main\nrefs/heads/feat/x\r\n");
+  assert.deepStrictEqual(b.map(x => [x.ref, x.name, x.kind]), [
+    ["refs/heads/main", "main", "branch"], ["refs/heads/feat/x", "feat/x", "branch"], ["refs/remotes/origin/main", "origin/main", "remote"]]);
+});
+
+function registered(runOut) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gg-reg-")), repo = fs.mkdtempSync(path.join(os.tmpdir(), "gg-repo-"));
+  projects.save(dir, [{ path: repo, name: "r", last: 1 }]);
+  const handlers = {};
+  projects.register({ app: { getPath: () => dir }, ipcMain: { handle: (n, f) => { handlers[n] = f; } }, dialog: {}, runOut: (c, a, o) => runOut(a, o, repo),
+    parseStatus: () => ({ branch: "main", files: [] }), known: () => new Set(), saveResult: (w, f) => ({ ok: true, value: f() }) });
+  return { handlers, repo, cleanup: () => { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(repo, { recursive: true, force: true }); } };
+}
+
+test("gitGraph narrows git log to a listed branch, refuses others, and caps how many it reloads", async () => {
+  const logs = [];
+  const { handlers, repo, cleanup } = registered(args => {
+    assert.strictEqual(args[0], "--no-optional-locks"); // reading must never rewrite .git/index
+    const cmd = args[args.indexOf("core.quotepath=false") + 5];
+    if (args.includes("for-each-ref")) return "refs/heads/main\nrefs/remotes/origin/main\n";
+    if (args.includes("log")) { logs.push(args); return ""; }
+    if (args.includes("status")) return "# branch.head main\n";
+    return cmd === undefined ? "" : "";
+  });
+  try {
+    const r = await handlers.gitGraph(null, repo, 0, { branch: "refs/remotes/origin/main" });
+    assert.strictEqual(r.branch, "refs/remotes/origin/main");
+    assert.deepStrictEqual(r.branches.map(b => b.name), ["main", "origin/main"]);
+    assert.ok(logs[0].includes("refs/remotes/origin/main") && !logs[0].includes("--all"));
+    assert.deepStrictEqual(await handlers.gitGraph(null, repo, 0, { branch: "--output=x" }), { error: "no-branch" });
+    await handlers.gitGraph(null, repo, 0, { limit: 999999 });
+    assert.ok(logs.at(-1).includes("--all") && logs.at(-1).includes("2001"));
+    await handlers.gitGraph(null, repo, 0);
+    assert.ok(logs.at(-1).includes("201"));
+  } finally { cleanup(); }
+});
+
+test("gitWatch tells the page once the .git folder settles, skips lock files, and stops on request", async () => {
+  let gitDir;
+  const { handlers, repo, cleanup } = registered((args, o, root) => (args.includes("--absolute-git-dir") ? (gitDir = path.join(root, ".git")) + "\n" : ""));
+  fs.mkdirSync(path.join(repo, ".git", "refs", "heads"), { recursive: true });
+  const sent = [];
+  const sender = { isDestroyed: () => false, send: (ch, p) => sent.push([ch, p]), once: () => {} };
+  try {
+    assert.deepStrictEqual(await handlers.gitWatch({ sender }, "C:\\not-listed"), { ok: false });
+    assert.deepStrictEqual(await handlers.gitWatch({ sender }, repo), { ok: true });
+    fs.writeFileSync(path.join(gitDir, "index.lock"), "x");
+    await new Promise(r => setTimeout(r, 700));
+    assert.deepStrictEqual(sent, []);
+    fs.writeFileSync(path.join(gitDir, "HEAD"), "ref: refs/heads/main\n");
+    fs.writeFileSync(path.join(gitDir, "refs", "heads", "main"), "a".repeat(40));
+    await new Promise(r => setTimeout(r, 900));
+    assert.deepStrictEqual(sent, [["gitChanged", path.resolve(repo)]]); // several changes, one message
+    assert.deepStrictEqual(await handlers.gitWatch({ sender }, null), { ok: true });
+    fs.writeFileSync(path.join(gitDir, "HEAD"), "ref: refs/heads/x\n");
+    await new Promise(r => setTimeout(r, 700));
+    assert.strictEqual(sent.length, 1);
+  } finally { await handlers.gitWatch({ sender }, null); cleanup(); }
+});
+
+test("panel: search marks matching commits and steps through them; the branch menu and repository changes reload", async () => {
+  const calls = [];
+  let changed;
+  const mk = (n, subject, author = "A") => ({ sha: String(n).repeat(40).slice(0, 40), parents: n > 1 ? [String(n - 1).repeat(40).slice(0, 40)] : [], author, time: Date.now(), refs: n === 3 ? [{ kind: "head", name: "main" }] : [], subject });
+  let commits = [mk(3, "fix the menu"), mk(2, "add search", "Bo"), mk(1, "fix typo")];
+  const bridge = {
+    gitProjects: async () => ({ saved: [{ path: "C:\\p", name: "p" }], agents: [] }),
+    gitGraph: async (p, skip, opts) => { calls.push([skip, opts]); return { path: p, status: { branch: "main", files: [] }, more: true, commits, branch: opts?.branch || "",
+      branches: [{ ref: "refs/heads/main", name: "main", kind: "branch" }, { ref: "refs/remotes/origin/main", name: "origin/main", kind: "remote" }] }; },
+    gitWatch: async p => calls.push(["watch", p]),
+    onGitChanged: fn => { changed = fn; },
+    gitCommit: async (p, sha) => ({ sha, author: "A", email: "", time: 0, message: "m", parents: [], files: [], more: 0 }),
+  };
+  const { p, ids } = panel(bridge);
+  await p.draw();
+  assert.deepStrictEqual(calls.filter(c => c[0] === "watch"), [["watch", "C:\\p"]]);
+  assert.strictEqual(ids.ggTools.hidden, false);
+  assert.strictEqual(ids.ggBranch.kids.length, 3); // all, Branches, Remote branches
+  // search: "fix" matches rows 0 and 2; Enter steps, Escape clears
+  const ids2 = ids, keys = ids.ggSearch.on;
+  const hits = () => ids2.ggList.kids.map(li => (li.className.includes("gg-hit") ? (li.className.includes("gg-cur") ? "C" : "H") : "-")).join("");
+  ids2.ggSearch.value = "fix";
+  keys.keydown({ key: "Enter", target: ids2.ggSearch, preventDefault() {}, stopPropagation() {} });
+  assert.strictEqual(hits(), "C-H");
+  assert.strictEqual(ids2.ggCount.textContent, "1/2");
+  assert.match(ids2.ggList.className, /searching/);
+  assert.strictEqual(ids2.ggMore.textContent, "Load more to search older commits");
+  keys.keydown({ key: "Enter", target: ids2.ggSearch, preventDefault() {}, stopPropagation() {} });
+  assert.strictEqual(hits(), "H-C");
+  assert.strictEqual(ids2.ggCount.textContent, "2/2");
+  ids2.ggSearch.value = "zzz";
+  keys.keydown({ key: "Enter", target: ids2.ggSearch, preventDefault() {}, stopPropagation() {} });
+  assert.strictEqual(ids2.ggCount.textContent, "No matches");
+  let stopped = false;
+  keys.keydown({ key: "Escape", target: ids2.ggSearch, preventDefault() {}, stopPropagation() { stopped = true; } });
+  assert.ok(stopped); // Esc clears the search without closing the notch
+  assert.strictEqual(ids2.ggSearch.value, "");
+  assert.doesNotMatch(ids2.ggList.className, /searching/);
+  // the branch menu reloads with that branch
+  await ids2.ggBranch.onchange({ target: { value: "refs/remotes/origin/main" } });
+  assert.strictEqual(JSON.stringify(calls.at(-1)), JSON.stringify([0, { branch: "refs/remotes/origin/main" }]));
+  // a change in the repository reloads quietly, as many commits as shown, and keeps the open row
+  await ids2.ggList.kids[1].kids[0].onclick();
+  commits = [mk(4, "new one"), ...commits];
+  changed("c:\\P"); await new Promise(r => setImmediate(r));
+  assert.strictEqual(JSON.stringify(calls.at(-1)), JSON.stringify([0, { branch: "refs/remotes/origin/main", limit: 200 }]));
+  assert.strictEqual(ids2.ggList.kids.length, 4);
+  assert.strictEqual(ids2.ggList.kids[2].className, "gg-item open"); // "add search" is still open, one row lower
+  changed("C:\\other"); await new Promise(r => setImmediate(r));
+  assert.strictEqual(calls.at(-1)[1].limit, 200);
+  assert.strictEqual(calls.filter(c => c[1]?.limit).length, 1); // another project's change is ignored
 });

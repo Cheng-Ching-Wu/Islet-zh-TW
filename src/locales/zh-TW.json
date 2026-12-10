@@ -990,5 +990,16 @@
   "Binary file: no text to compare.": "二進位檔案，沒有文字可以比較。",
   "No changes to the text in this file.": "這個檔案的文字沒有變更。",
   "Not tracked by git yet: the whole file is new.": "還沒加入 git：整個檔案都是新的。",
-  "Showing the first {n} lines.": "只顯示前 {n} 行。"
+  "Showing the first {n} lines.": "只顯示前 {n} 行。",
+  "All branches": "所有分支",
+  "Branches": "分支",
+  "Remote branches": "遠端分支",
+  "Load more to search older commits": "載入更多，搜尋更早的提交",
+  "Search messages, SHA or author": "搜尋訊息、SHA 或作者",
+  "Search the commits shown": "搜尋已載入的提交",
+  "Previous match (Shift+Enter)": "上一個（Shift+Enter）",
+  "Previous match": "上一個符合的提交",
+  "Next match (Enter)": "下一個（Enter）",
+  "Next match": "下一個符合的提交",
+  "Show branch": "顯示的分支"
 }

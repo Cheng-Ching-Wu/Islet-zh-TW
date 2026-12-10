@@ -2,7 +2,8 @@
 // like VS Code's Git Graph. Read-only. The lanes come from src/git-graph.js (window.GitGraph); git runs
 // in the main process (src/dev-projects.js). notch.js calls connect() once and draw() when the tab shows.
 // Clicking a row opens its details under it: the whole message and the files it changed; clicking a
-// file there opens its diff under it.
+// file there opens its diff under it. The search box marks matching commits among those loaded, the
+// branch menu narrows the graph to one branch, and the graph redraws itself when the repository changes.
 (() => {
   const $ = id => document.getElementById(id);
   const tr = (text, vars) => window.I18N.tr(text, vars);
@@ -11,7 +12,7 @@
   const NS = "http://www.w3.org/2000/svg";
   const svgEl = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-  const CAP = 10, LANE = 14, PAD = 9, ROW = 24, MID = ROW / 2;
+  const CAP = 10, LANE = 14, PAD = 9, ROW = 24, MID = ROW / 2, PAGE = 200;
   const COLORS = ["#0a84ff", "#30d158", "#ff9f0a", "#bf5af2", "#ff375f", "#64d2ff"], GREY = "#636366";
   const KEY = "ggProject";
 
@@ -27,6 +28,9 @@
   const openFiles = new Set(); // the same keys, for the diffs shown
   let drawn = null;           // { commits, rows, width, now, pages } of the list on screen
   let fresh = null;           // { from, count }: the page "Load more" just added, animated in once
+  let branch = "";            // full ref the graph is narrowed to, "" for all branches
+  let watched = null;         // project the main process is watching for changes
+  let query = "", hits = [], hit = -1;  // search: the text, matching row indexes, the current one
   const reduced = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
   const remember = p => { current = p || ""; try { if (p) localStorage.setItem(KEY, p); else localStorage.removeItem(KEY); } catch {} };
@@ -100,7 +104,7 @@
     const r = await window.bridge.gitProjectRemove(p);
     if (!r.ok) { note(tr("Couldn't save the project list: {error}", { error: r.error })); return; }
     projects = r.value;
-    if (same(p, current) && !known(p)) { remember(""); graph = null; drawGraph(); }
+    if (same(p, current) && !known(p)) { remember(""); graph = null; watch(null); drawGraph(); }
     drawMenu(); drawHeader();
   }
 
@@ -108,14 +112,19 @@
 
   // ---- the graph ----
   async function open(p, { more = false } = {}) {
-    if (!more) { remember(p); graph = null; openSha = ""; details.clear(); diffs.clear(); openFiles.clear(); }
+    if (!more) {
+      if (!same(p, current)) { branch = ""; setQuery(""); }
+      remember(p); graph = null; openSha = ""; details.clear(); diffs.clear(); openFiles.clear();
+    }
     const id = ++request;
     busy = true; drawHeader(); drawMore();
     const before = more && graph ? graph.commits.length : 0;
-    const r = await window.bridge.gitGraph(p, before);
+    let r = await window.bridge.gitGraph(p, before, { branch });
+    if (r.error === "no-branch" && !more) { branch = ""; r = await window.bridge.gitGraph(p, 0, { branch }); } // the branch is gone
     if (id !== request) return;
     busy = false;
     fresh = null;
+    if (!r.error) watch(p);
     if (r.error && more && graph) {
       note(tr("Couldn't load more commits. Try again."));  // keep what's already on screen
       drawMore(); return;
@@ -132,11 +141,34 @@
     if (fresh) revealFresh();
   }
 
+  // ---- auto-refresh ----
+  function watch(p) {
+    if (same(watched, p)) return;
+    watched = p || null;
+    window.bridge.gitWatch?.(watched);
+  }
+  const visible = () => { const l = $("ggList"); return !!l && l.offsetParent !== null; };
+  // the repository changed (a commit, checkout, fetch, stage...): reload as many commits as are shown,
+  // and keep the open row, the scroll position and the search. Hidden: the next draw() reloads anyway.
+  async function refresh() {
+    if (!graph || busy || !current || !visible()) return;
+    const id = ++request, p = current, list = $("ggList"), top = list.scrollTop;
+    const r = await window.bridge.gitGraph(p, 0, { branch, limit: Math.max(graph.commits.length, PAGE) });
+    if (id !== request || !same(p, current) || r.error) return;
+    graph = { ...r, pages: (graph.pages || []).filter(n => n < r.commits.length) };
+    if (openSha && openSha !== "WIP" && !r.commits.some(c => c.sha === openSha)) openSha = "";
+    for (const k of [...diffs.keys()]) if (k.startsWith("WIP\0")) { diffs.delete(k); openFiles.delete(k); }
+    fresh = null;
+    drawHeader(); drawGraph();
+    list.scrollTop = top;
+  }
+
   // the dashed "uncommitted changes" row sits on the checked-out commit's lane
   function withWorkingTree(g) {
     const n = g.status?.files?.length || 0;
     if (!n) return g.commits;
     const head = g.commits.find(c => c.refs.some(r => r.kind === "head"));
+    if (g.branch && !head) return g.commits;  // narrowed to a branch that isn't checked out
     return [{ sha: "WIP", parents: head ? [head.sha] : [], author: "", time: Date.now(), refs: [], subject: tr("Uncommitted changes ({n})", { n }), wip: true }, ...g.commits];
   }
 
@@ -180,6 +212,7 @@
   function drawGraph() {
     const list = $("ggList");
     $("tabGitN").textContent = graph?.status?.files?.length || "";
+    drawTools();
     if (!graph) {
       list.replaceChildren(make("li", { className: "gg-empty", textContent: busy ? tr("Loading…") : current ? "" : tr("Choose a project above, or add one from your computer.") }));
       $("ggFolded").hidden = true; drawMore(); return;
@@ -203,6 +236,53 @@
     $("ggFolded").hidden = !hidden;
     $("ggFolded").textContent = tr("{n} more branches share the grey line on the right", { n: hidden });
     drawMore();
+    search({ keep: true });
+  }
+
+  // ---- search and branch ----
+  function drawTools() {
+    $("ggTools").hidden = !graph;
+    if (!graph) return;
+    const sel = $("ggBranch"), opt = (value, text) => make("option", { value, textContent: text, selected: value === branch });
+    const group = (label, list) => { const g = make("optgroup"); g.label = label; g.append(...list.map(b => opt(b.ref, b.name))); return g; };
+    const local = (graph.branches || []).filter(b => b.kind === "branch"), remote = (graph.branches || []).filter(b => b.kind === "remote");
+    sel.replaceChildren(opt("", tr("All branches")), ...(local.length ? [group(tr("Branches"), local)] : []), ...(remote.length ? [group(tr("Remote branches"), remote)] : []));
+    sel.value = branch;
+  }
+
+  const matches = (c, q) => !c.wip && (c.subject.toLowerCase().includes(q) || c.author.toLowerCase().includes(q)
+    || (q.length >= 4 && /^[0-9a-f]+$/.test(q) && c.sha.startsWith(q)) || c.refs.some(r => r.name.toLowerCase().includes(q)));
+  const mark = (el, cls, on) => { if (!el) return; const has = (" " + el.className + " ").includes(" " + cls + " "); if (on && !has) el.className += " " + cls; else if (!on && has) el.className = (" " + el.className + " ").replace(" " + cls + " ", " ").trim(); };
+
+  function setQuery(q) { query = q; const box = $("ggSearch"); if (box && box.value !== q) box.value = q; }
+
+  // mark the matching rows and step to one; keep: stay on the same commit after a redraw
+  function search({ keep = false } = {}) {
+    const q = query.trim().toLowerCase(), list = $("ggList"), rows = list.children || [];
+    const was = keep && hit >= 0 ? drawn?.commits[hits[hit]]?.sha : null;
+    hits = q && drawn ? drawn.commits.map((c, i) => (matches(c, q) ? i : -1)).filter(i => i >= 0) : [];
+    hit = hits.length ? Math.max(0, was ? hits.findIndex(i => drawn.commits[i].sha === was) : 0) : -1;
+    mark(list, "searching", !!q);
+    const set = new Set(hits);
+    for (let i = 0; i < rows.length; i++) { mark(rows[i], "gg-hit", set.has(i)); mark(rows[i], "gg-cur", i === hits[hit]); }
+    $("ggCount").textContent = !q ? "" : hits.length ? `${hit + 1}/${hits.length}` : tr("No matches");
+    $("ggPrev").disabled = $("ggNext").disabled = hits.length < 2;
+    drawMore();
+    if (!keep) show(hits[hit]);
+  }
+
+  function step(by) {
+    if (!hits.length) return;
+    mark($("ggList").children[hits[hit]], "gg-cur", false);
+    hit = (hit + by + hits.length) % hits.length;
+    mark($("ggList").children[hits[hit]], "gg-cur", true);
+    $("ggCount").textContent = `${hit + 1}/${hits.length}`;
+    show(hits[hit]);
+  }
+
+  function show(i) {
+    const li = i >= 0 && $("ggList").children?.[i];
+    li?.scrollIntoView?.({ block: "nearest", behavior: reduced() ? "auto" : "smooth" });
   }
 
   // one list item: the row (a button that opens the details) and, when open, the details under it
@@ -247,7 +327,10 @@
 
   function redrawRow(i, animate = false) {
     const li = $("ggList").children?.[i];
-    if (li && drawn) li.replaceWith(rowItem(i, animate));
+    if (!li || !drawn) return;
+    const next = rowItem(i, animate);
+    mark(next, "gg-hit", hits.includes(i)); mark(next, "gg-cur", i === hits[hit]);
+    li.replaceWith(next);
   }
 
   const animated = () => !reduced() && typeof window.requestAnimationFrame === "function";
@@ -393,7 +476,7 @@
     b.disabled = busy;
     b.className = busy ? "gg-more busy" : "gg-more";
     b.setAttribute("aria-busy", String(busy));
-    b.textContent = busy && graph ? tr("Loading…") : tr("Load more");
+    b.textContent = busy && graph ? tr("Loading…") : query.trim() ? tr("Load more to search older commits") : tr("Load more");
   }
 
   // ---- entry points ----
@@ -414,6 +497,16 @@
     };
     $("ggRefresh").onclick = () => (current ? open(current) : draw());
     $("ggMore").onclick = () => current && open(current, { more: true });
+    let typing;
+    $("ggSearch").addEventListener("input", e => { clearTimeout(typing); typing = setTimeout(() => { setQuery(e.target.value); search(); }, 120); });
+    $("ggSearch").addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); clearTimeout(typing); if (e.target.value !== query) { setQuery(e.target.value); search(); } else step(e.shiftKey ? -1 : 1); }
+      else if (e.key === "Escape" && e.target.value) { e.preventDefault(); e.stopPropagation(); setQuery(""); search(); }
+    });
+    $("ggPrev").onclick = () => step(-1);
+    $("ggNext").onclick = () => step(1);
+    $("ggBranch").onchange = e => { branch = e.target.value; if (current) open(current); };
+    window.bridge.onGitChanged?.(p => { if (same(p, current)) refresh(); });
     $("ggMenu").addEventListener("keydown", e => { if (e.key === "Escape") { closeMenu(); $("ggProject").focus(); } });
   }
 

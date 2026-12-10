@@ -114,3 +114,20 @@
 .gg-dl.add .gg-sg { color: var(--ok); } .gg-dl.del .gg-sg { color: #ff453a; }
 .gg-dt { padding-right: 12px; }
 .gg-diff-note { margin: 0; padding: 6px 10px; font-size: 11px; font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", system-ui, sans-serif; color: var(--muted); white-space: normal; }
+
+/* search and branch (phase 3) */
+.gg-tools { display: flex; align-items: center; gap: 6px; flex: none; }
+.gg-tools[hidden] { display: none; }
+.gg-find { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--border); color: var(--muted); }
+.gg-find:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.gg-find svg.i { flex: none; width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.dev .gg-find input[type=search] { flex: 1; min-width: 0; height: 100%; padding: 0; background: none; box-shadow: none; border: 0; border-radius: 0; font-size: 12px; color: var(--text); }
+.dev .gg-find input[type=search]:focus { box-shadow: none; }
+.gg-count { flex: none; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.dev .gg-tools .gg-nav { flex: none; width: 26px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--card); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); padding: 0; }
+.dev .gg-tools .gg-nav:disabled { opacity: .35; cursor: default; }
+.dev .gg-tools .gg-nav svg.i { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.dev .gg-branch { flex: none; max-width: 38%; height: 28px; padding: 0 6px; border: 0; border-radius: 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font: inherit; font-size: 11.5px; }
+/* rows that don't match fade, but their lines stay so the graph still reads */
+.gg-list.searching .gg-item:not(.gg-hit) > .gg-row > :not(svg) { opacity: .35; }
+.gg-item.gg-cur > .gg-row { background: rgba(10,132,255,.16); box-shadow: inset 2px 0 0 #0a84ff; }

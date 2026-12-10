@@ -990,5 +990,16 @@
   "Binary file: no text to compare.": "Binary file: no text to compare.",
   "No changes to the text in this file.": "No changes to the text in this file.",
   "Not tracked by git yet: the whole file is new.": "Not tracked by git yet: the whole file is new.",
-  "Showing the first {n} lines.": "Showing the first {n} lines."
+  "Showing the first {n} lines.": "Showing the first {n} lines.",
+  "All branches": "All branches",
+  "Branches": "Branches",
+  "Remote branches": "Remote branches",
+  "Load more to search older commits": "Load more to search older commits",
+  "Search messages, SHA or author": "Search messages, SHA or author",
+  "Search the commits shown": "Search the commits shown",
+  "Previous match (Shift+Enter)": "Previous match (Shift+Enter)",
+  "Previous match": "Previous match",
+  "Next match (Enter)": "Next match (Enter)",
+  "Next match": "Next match",
+  "Show branch": "Show branch"
 }

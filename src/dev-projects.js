@@ -5,7 +5,7 @@ const fs = require("fs");
 const path = require("path");
 const gitGraph = require("./git-graph");
 
-const MAX = 30, PAGE = 200, FILES = 100, DIFF_LINES = 500, NEW_FILE = 200 * 1024;
+const MAX = 30, PAGE = 200, MOST = 2000, QUIET = 400, FILES = 100, DIFF_LINES = 500, NEW_FILE = 200 * 1024;
 const key = p => path.resolve(p).toLowerCase();
 const file = dir => path.join(dir, "dev-projects.json");
 
@@ -70,7 +70,21 @@ function untracked(cwd, file, read = fs.readFileSync) {
     binary: false, truncated: big || lines.length > DIFF_LINES, untracked: true };
 }
 
-const GIT = ["-c", "core.quotepath=false", "-c", "color.ui=false", "-c", "log.showSignature=false"];
+// `git for-each-ref --format=%(refname)` -> the branches to filter by: local first, then remote ones
+// (a remote's HEAD pointer is left out). ref is the full name, which is what git log is given.
+function parseBranches(text) {
+  const out = [];
+  for (const line of String(text || "").split(/\r?\n/)) {
+    const ref = line.trim();
+    if (ref.startsWith("refs/heads/")) out.push({ ref, name: ref.slice(11), kind: "branch" });
+    else if (ref.startsWith("refs/remotes/") && !ref.endsWith("/HEAD")) out.push({ ref, name: ref.slice(13), kind: "remote" });
+  }
+  return [...out.filter(b => b.kind === "branch"), ...out.filter(b => b.kind === "remote")];
+}
+
+// --no-optional-locks: the panel's own `git status` must not rewrite .git/index, or the watcher below
+// would see that and refresh again, forever
+const GIT = ["--no-optional-locks", "-c", "core.quotepath=false", "-c", "color.ui=false", "-c", "log.showSignature=false"];
 
 // register the IPC. runOut(cmd, args, opts) -> stdout or null (main.js's execFile wrapper);
 // parseStatus: dev-tools.parseGit; known(): the agent-reported folders
@@ -81,6 +95,33 @@ function register({ app, ipcMain, dialog, runOut, parseStatus, known, saveResult
   const store = next => saveResult("dev-projects", () => { list = save(dir(), next); return view(); });
 
   ipcMain.handle("gitProjects", () => view());
+
+  // auto-refresh: watch the shown project's .git folder (HEAD, index, refs, packed-refs) and tell the
+  // page, at most once per QUIET ms. One project at a time; gitWatch(null) stops it.
+  let watching = null;
+  const unwatch = () => { if (!watching) return; clearTimeout(watching.timer); for (const w of watching.watchers) { try { w.close(); } catch {} } watching = null; };
+  ipcMain.handle("gitWatch", async (e, folder) => {
+    unwatch();
+    const cwd = folder && allowed(folder, list, known());
+    if (!cwd) return { ok: !folder };
+    const gitDir = ((await runOut("git", [...GIT, "rev-parse", "--absolute-git-dir"], { cwd })) || "").trim();
+    if (!gitDir || !path.isAbsolute(gitDir)) return { ok: false };
+    const me = { cwd, timer: null, watchers: [] };
+    const sender = e.sender;
+    // lock files come and go during every git command; the top-level folders (objects, refs, logs...)
+    // only say "something inside changed", and refs has its own watcher
+    const poke = top => (_, name) => {
+      if (watching !== me || (name && (/\.lock$/.test(String(name)) || (top && /^(objects|refs|logs|hooks|info)$/.test(String(name)))))) return;
+      clearTimeout(me.timer);
+      me.timer = setTimeout(() => { if (watching === me && !sender.isDestroyed()) sender.send("gitChanged", cwd); }, QUIET);
+    };
+    watching = me;
+    for (const [p, opts, top] of [[gitDir, {}, true], [path.join(gitDir, "refs"), { recursive: true }, false]]) {
+      try { const w = fs.watch(p, opts, poke(top)); w.on("error", () => {}); me.watchers.push(w); } catch {}
+    }
+    sender.once?.("destroyed", () => { if (watching === me) unwatch(); });
+    return { ok: me.watchers.length > 0 };
+  });
 
   // pick a folder; it must be inside a git repository, and the repository's top folder is what's added
   ipcMain.handle("gitProjectAdd", async () => {
@@ -131,13 +172,19 @@ function register({ app, ipcMain, dialog, runOut, parseStatus, known, saveResult
     return out === null ? { error: "failed" } : gitGraph.parseDiff(out, DIFF_LINES);
   });
 
-  ipcMain.handle("gitGraph", async (_, folder, skip = 0) => {
+  // opts.branch: a full ref name from the result's branches, to show only that branch's history;
+  // opts.limit: how many commits (an auto-refresh reloads as many as were already shown)
+  ipcMain.handle("gitGraph", async (_, folder, skip = 0, opts = {}) => {
     const cwd = allowed(folder, list, known());
     if (!cwd) return { error: "not-allowed" };
     const from = Number.isInteger(skip) && skip > 0 ? skip : 0;
+    const count = Number.isInteger(opts?.limit) && opts.limit > 0 ? Math.min(opts.limit, MOST) : PAGE;
+    const branches = parseBranches(await runOut("git", [...GIT, "for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes"], { cwd }));
+    const want = typeof opts?.branch === "string" && opts.branch ? branches.find(b => b.ref === opts.branch) : null;
+    if (opts?.branch && !want) return { error: "no-branch" };
     const [status, log, remotes] = await Promise.all([
       runOut("git", [...GIT, "status", "--porcelain=v2", "--branch"], { cwd }),
-      runOut("git", [...GIT, "log", "--all", "--topo-order", `--skip=${from}`, "-n", String(PAGE + 1), `--format=${gitGraph.FORMAT}`], { cwd }),
+      runOut("git", [...GIT, "log", ...(want ? [want.ref] : ["--all"]), "--topo-order", `--skip=${from}`, "-n", String(count + 1), `--format=${gitGraph.FORMAT}`, "--"], { cwd }),
       runOut("git", [...GIT, "remote"], { cwd }),
     ]);
     if (status === null) return { error: "not-a-repo" };
@@ -145,8 +192,8 @@ function register({ app, ipcMain, dialog, runOut, parseStatus, known, saveResult
     // a repository with no commits yet has no log: an empty graph, not an error
     const commits = gitGraph.parseLog(log || "", names.length ? names : undefined);
     if (list.some(p => key(p.path) === key(cwd))) { try { list = save(dir(), touched(list, cwd, Date.now())); } catch {} }
-    return { path: cwd, name: path.basename(cwd), status: parseStatus(status), remotes: names, commits: commits.slice(0, PAGE), more: commits.length > PAGE, skip: from };
+    return { path: cwd, name: path.basename(cwd), status: parseStatus(status), remotes: names, branches, branch: want ? want.ref : "", commits: commits.slice(0, count), more: commits.length > count, skip: from };
   });
 }
 
-module.exports = { register, load, save, clean, added, removed, touched, allowed, inside, untracked, MAX, PAGE };
+module.exports = { register, load, save, clean, added, removed, touched, allowed, inside, untracked, parseBranches, MAX, PAGE };
