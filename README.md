@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Islet-zh-TW**：這是 Islet 的繁體中文（台灣）分支，另外加了便利貼、待辦和多裝置同步等功能。請看 **[README.zh-TW.md](README.zh-TW.md)**，並從 **[本分支的 Releases](https://github.com/Cheng-Ching-Wu/Islet-zh-TW/releases)** 下載。以下是上游的英文說明，裡面的下載連結指向官方版。
+
 <div align="center">
 
 <img src="assets/logo-apple/logo-512.png" alt="" width="112">
