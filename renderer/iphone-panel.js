@@ -64,12 +64,15 @@
     $("ipFill").style.width = m.duration ? Math.min(100, (100 * at) / m.duration).toFixed(2) + "%" : "0%";
   }
 
+  let clearing = false, cleared = false; // "Clear all" plays out before the list is drawn again
   function drawNotes() {
+    if (clearing) return;
     const list = $("ipList"), notes = state.enabled ? state.notes : [];
     $("ipNotesH").hidden = !state.enabled || state.status !== "connected";
     $("ipClear").hidden = !notes.length;
     if (!notes.length) {
-      list.replaceChildren(...(state.enabled && state.status === "connected" ? [make("li", { className: "ip-empty", textContent: tr("No notifications on your iPhone") })] : []));
+      list.replaceChildren(...(state.enabled && state.status === "connected" ? [make("li", { className: cleared ? "ip-empty ip-fresh" : "ip-empty", textContent: tr("No notifications on your iPhone") })] : []));
+      cleared = false;
       return;
     }
     const now = Date.now();
@@ -90,6 +93,21 @@
   }
 
   function draw() { drawHeader(); drawNow(); drawNotes(); }
+
+  // each one slides out to the right, a little after the one above; then the empty list fades in
+  const OUT_MS = 260, STEP_MS = 35, MAX_STEPS = 8;
+  function clearAll() {
+    if (clearing) return;
+    const items = [...$("ipList").querySelectorAll(".ip-note")];
+    window.bridge.iphoneCmd("clear");
+    state = { ...state, notes: [] };           // main's answer, which may already hold a newer one, replaces this
+    $("ipClear").hidden = true;
+    const finish = () => { clearing = false; cleared = true; drawNotes(); };
+    if (!items.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
+    clearing = true;
+    items.forEach((li, i) => { li.style.setProperty("--i", Math.min(i, MAX_STEPS)); li.classList.add("ip-out"); });
+    setTimeout(finish, OUT_MS + Math.min(items.length - 1, MAX_STEPS) * STEP_MS + 20);
+  }
 
   function set(s) { state = s; got = Date.now(); draw(); }
 
@@ -112,7 +130,7 @@
     };
     for (const b of document.querySelectorAll("#ipNow [data-ip]")) b.onclick = () => window.bridge.iphoneCmd(b.dataset.ip);
     // here and on the iPhone (iphone.js leaves calls alone)
-    $("ipClear").onclick = () => { state = { ...state, notes: [] }; drawNotes(); window.bridge.iphoneCmd("clear"); };
+    $("ipClear").onclick = clearAll;
   }
 
   window.IphonePanel = { connect, open, popup, clock, ago };
