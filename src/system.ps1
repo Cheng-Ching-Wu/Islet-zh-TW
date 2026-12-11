@@ -75,7 +75,9 @@ $last = ""
 $fsPrev = $false; $fsStable = $false
 while ($true) {
   $fsPid = [Fg]::Fullscreen()
-  $own = $fsPid -and ((Get-Process -Id $fsPid).ProcessName -match '^(electron|islet)$')
+  # not a fullscreen app: Islet's own windows (the zh-TW build runs as Islet-zh-TW), and the Snipping Tool's
+  # screen-wide overlay while picking an area (Win+Shift+S), which hid the notch for a moment
+  $own = $fsPid -and ((Get-Process -Id $fsPid).ProcessName -match '^(electron|islet(-zh-tw)?|snippingtool|screenclippinghost)$')
   # change only after two equal readings, so a focus blip doesn't flash the notch
   $fsNow = [bool]($fsPid -and -not $own)
   if ($fsNow -eq $fsPrev) { $fsStable = $fsNow }
