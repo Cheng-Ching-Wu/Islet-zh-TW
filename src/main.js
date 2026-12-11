@@ -1115,7 +1115,7 @@ ipcMain.on("openLink", (_, url) => { try { if (/^https?:$/.test(new URL(url).pro
 ipcMain.on("timerStart", (_, min) => { if (min === "pomodoro") startPomodoro(); else if (Number.isFinite(min) && min >= 0 && min <= 600) setTimer(min); });
 ipcMain.on("stopwatchToggle", () => toggleStopwatch());
 ipcMain.on("openSettings", () => openSettings());
-ipcMain.on("openUpdateSettings", event => { if (event.sender === win?.webContents) openSettings("info"); });
+ipcMain.on("openUpdateSettings", event => { if (event.sender === win?.webContents) openSettings("update"); });
 
 // ---- system tool: CPU (since the last call), memory, disk and uptime ----
 let lastCpu = os.cpus();
@@ -1143,7 +1143,7 @@ function openSettings(section) {
   const showUpdates = () => settingsWin?.webContents.send("settings:showUpdates");
   if (settingsWin && !settingsWin.isDestroyed()) {
     settingsWin.focus();
-    if (section === "info") {
+    if (section === "update") {
       if (settingsWin.webContents.isLoadingMainFrame()) settingsWin.webContents.once("did-finish-load", showUpdates);
       else showUpdates();
     }
@@ -1160,7 +1160,7 @@ function openSettings(section) {
   const w = settingsWin, reveal = () => { if (!w.isDestroyed() && !w.isVisible()) w.show(); };
   w.once("ready-to-show", reveal);
   setTimeout(reveal, 3000);
-  if (section === "info") settingsWin.webContents.once("did-finish-load", showUpdates);
+  if (section === "update") settingsWin.webContents.once("did-finish-load", showUpdates);
   settingsWin.loadFile(settingsPage);
 }
 let calendarState = { event: null, statuses: [] };
@@ -1575,7 +1575,7 @@ function buildMenu() {
   tray.setContextMenu(Menu.buildFromTemplate([
     ...(update?.mode && update.mode !== "source" ? [{
       label: pending ? tr("Islet {version} update", { version: update.release.version }) : tr("Software update…"),
-      click: () => openSettings("info"),
+      click: () => openSettings("update"),
     }, { type: "separator" }] : []),
     { label: tr("Show / hide Islet  (Ctrl+Alt+N)"), click: () => send("toggle") },
     {

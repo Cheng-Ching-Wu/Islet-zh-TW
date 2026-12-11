@@ -23,7 +23,7 @@ let lastTab = "";
 try { lastTab = localStorage.settingsTab || ""; } catch {}
 showTab(lastTab);
 window.settings.onShowUpdates?.(() => {
-  showTab("info");
+  showTab("system"); // the software update block lives there
   const heading = document.getElementById("updateHeading");
   heading.scrollIntoView({ block: "start" });
   heading.focus({ preventScroll: true });
