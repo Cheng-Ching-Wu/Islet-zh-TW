@@ -65,11 +65,24 @@
   }
 
   let clearing = false, cleared = false; // "Clear all" plays out before the list is drawn again
+  const GONE_MS = 320;
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   function drawNotes() {
     if (clearing) return;
     const list = $("ipList"), notes = state.enabled ? state.notes : [];
     $("ipNotesH").hidden = !state.enabled || state.status !== "connected";
     $("ipClear").hidden = !notes.length;
+    // one that went away (its Clear pressed here, or cleared on the iPhone) slides out and the rest close up,
+    // then the list is drawn from the state as it is by then
+    const keep = new Set(notes.map(n => String(n.uid)));
+    const gone = [...list.querySelectorAll(".ip-note:not(.ip-gone):not(.ip-out)")].filter(li => !keep.has(li.dataset.uid));
+    if (gone.length && list.offsetParent !== null && !calm()) {
+      for (const li of gone) li.style.setProperty("--h", li.offsetHeight + "px");
+      for (const li of gone) li.classList.add("ip-gone");
+      clearing = true;
+      setTimeout(() => { clearing = false; if (!notes.length) cleared = true; drawNotes(); }, GONE_MS + 20);
+      return;
+    }
     if (!notes.length) {
       list.replaceChildren(...(state.enabled && state.status === "connected" ? [make("li", { className: cleared ? "ip-empty ip-fresh" : "ip-empty", textContent: tr("No notifications on your iPhone") })] : []));
       cleared = false;
@@ -81,14 +94,19 @@
       for (const [label, negative] of [[n.positive, false], [n.negative, true]]) {
         if (!label) continue;
         const b = make("button", { type: "button", className: negative ? "link ip-neg" : "link", textContent: label });
-        b.onclick = () => window.bridge.iphoneCmd("action", { uid: n.uid, negative });
+        b.onclick = () => {
+          for (const x of acts) x.disabled = true; // pressed: the iPhone answers by removing it, or with a new state
+          window.bridge.iphoneCmd("action", { uid: n.uid, negative });
+        };
         acts.push(b);
       }
-      return make("li", { className: "ip-note" },
+      const li = make("li", { className: "ip-note" },
         make("div", { className: "ip-note-top" }, make("b", { textContent: n.app }), make("time", { textContent: ago(n.time, now) })),
         ...(n.title ? [make("p", { className: "ip-note-title", textContent: n.subtitle ? `${n.title} · ${n.subtitle}` : n.title })] : []),
         ...(n.body ? [make("p", { className: "ip-note-body", textContent: n.body })] : []),
         ...(acts.length ? [make("div", { className: "ip-acts" }, ...acts)] : []));
+      li.dataset.uid = n.uid;
+      return li;
     }));
   }
 
@@ -103,7 +121,7 @@
     state = { ...state, notes: [] };           // main's answer, which may already hold a newer one, replaces this
     $("ipClear").hidden = true;
     const finish = () => { clearing = false; cleared = true; drawNotes(); };
-    if (!items.length || matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
+    if (!items.length || calm()) return finish();
     clearing = true;
     items.forEach((li, i) => { li.style.setProperty("--i", Math.min(i, MAX_STEPS)); li.classList.add("ip-out"); });
     setTimeout(finish, OUT_MS + Math.min(items.length - 1, MAX_STEPS) * STEP_MS + 20);

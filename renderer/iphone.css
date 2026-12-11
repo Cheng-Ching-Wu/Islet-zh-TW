@@ -43,7 +43,14 @@
 @keyframes ipOut { to { opacity: 0; transform: translateX(28px); } }
 #iphonePanel .ip-empty.ip-fresh { animation: ipIn .3s var(--ease-out) both; }
 @keyframes ipIn { from { opacity: 0; transform: translateY(4px); } }
-@media (prefers-reduced-motion: reduce) { #iphonePanel .ip-note.ip-out, #iphonePanel .ip-empty.ip-fresh { animation: none; } }
+/* one notification gone: out to the right, then its space closes (the list's 6px gap with it) */
+#iphonePanel .ip-note.ip-gone { animation: ipGone .32s var(--ease-out) both; box-sizing: border-box; overflow: hidden; pointer-events: none; }
+@keyframes ipGone {
+  0% { height: var(--h); }
+  50% { opacity: 0; transform: translateX(28px); height: var(--h); margin-bottom: 0; }
+  100% { opacity: 0; transform: translateX(28px); height: 0; padding-block: 0; margin-bottom: -6px; box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) { #iphonePanel .ip-note.ip-out, #iphonePanel .ip-empty.ip-fresh, #iphonePanel .ip-note.ip-gone { animation: none; } }
 #iphonePanel .ip-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .ip-note { padding: 8px 10px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1px var(--border); display: flex; flex-direction: column; gap: 2px; }
 .ip-note-top { display: flex; align-items: baseline; gap: 8px; font-size: 11px; }
