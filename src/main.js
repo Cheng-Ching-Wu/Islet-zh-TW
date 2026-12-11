@@ -14,6 +14,7 @@ const icons = require("./icons");
 const bridge = require("./claude-bridge");
 const lyrics = require("./lyrics");
 const mediaMix = require("./media-mix");
+const hideRules = require("./hide-rules");
 const weather = require("./weather");
 const usage = require("./usage");
 const codexActivity = require("./codex-activity");
@@ -84,7 +85,7 @@ const mixer = require("./mixer");
 const recording = require("./recording");
 const studio = require("./theme-studio");
 const configPath = () => path.join(app.getPath("userData"), "config.json");
-const DEFAULTS = { ...USAGE_VISIBILITY_DEFAULTS, geminiUsageProfile: "", mediaSource: "", language: i18n.DEFAULT_LANG, spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", chargeEdge: "glow", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true, codexAlerts: true, claudeAlerts: true, codexServerUsage: true, stickySnap: true, autoCheckUpdates: true, dismissedUpdateVersion: "", todoReminders: true, todoRemindMinutes: 15, todoRemindTime: "09:00", iphone: false };
+const DEFAULTS = { ...USAGE_VISIBILITY_DEFAULTS, geminiUsageProfile: "", mediaSource: "", language: i18n.DEFAULT_LANG, spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, hideWhileSnipping: false, hideApps: "", lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", chargeEdge: "glow", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true, codexAlerts: true, claudeAlerts: true, codexServerUsage: true, stickySnap: true, autoCheckUpdates: true, dismissedUpdateVersion: "", todoReminders: true, todoRemindMinutes: 15, todoRemindTime: "09:00", iphone: false };
 let config = { ...DEFAULTS };
 // only a missing file is created; one that can't be read or parsed (a hand edit in
 // progress, a half-written save) is left alone and the current settings stay in use.
@@ -268,12 +269,11 @@ ipcMain.on("seek", (_, sec, source) => {
 });
 
 // ---- mic / camera / screen capture in use + fullscreen apps ----
-let fullscreen = false, lastSystem = null; // the helper only reports changes: a reloaded page gets the last one
+let lastSystem = null; // the helper only reports changes: a reloaded page gets the last one
 function onSystemLine(l) {
   let d; try { d = JSON.parse(l); } catch { return; }
   lastSystem = d;
   send("system", d);
-  fullscreen = d.fullscreen;
   applyVisibility();
 }
 // ---- system volume / brightness HUD ----
@@ -311,7 +311,7 @@ const helpers = helperLifecycle(startHelpers);
 // out of the way during games and videos (unless turned off in settings)
 function applyVisibility() {
   if (!win || win.isDestroyed()) return;
-  const hide = fullscreen && config.hideInFullscreen;
+  const hide = hideRules.shouldHide(lastSystem, config); // fullscreen, snipping, or a listed app (hide-rules.js)
   if (hide && win.isVisible()) win.hide();
   else if (!hide && !win.isVisible()) win.showInactive();
 }
@@ -1233,7 +1233,7 @@ function saveSettings(v) {
     geminiUsageProfile: v.geminiUsageProfile === "" || geminiQuota.chromeProfile(v.geminiUsageProfile) ? v.geminiUsageProfile : config.geminiUsageProfile,
     size: ["compact", "normal", "large"].includes(v.size) ? v.size : "normal",
     accent: /^#[0-9a-f]{6}$/i.test(v.accent) ? v.accent : "album",
-    idleHide: !!v.idleHide, hideInFullscreen: !!v.hideInFullscreen,
+    idleHide: !!v.idleHide, hideInFullscreen: !!v.hideInFullscreen, hideWhileSnipping: !!v.hideWhileSnipping, hideApps: hideRules.cleanApps(v.hideApps),
     powerAnim: !!v.powerAnim, powerAnimStyle: v.powerAnimStyle === "subtle" ? "subtle" : "cinematic", chargeEdge: ["glow", "stream", "off"].includes(v.chargeEdge) ? v.chargeEdge : "glow", pet: !!v.pet, userName: str(v.userName, 40),
     ...studio.clean(v),
     notifications: !!v.notifications, githubNotify: v.githubNotify !== false, githubLive: v.githubLive !== false, hideWindowsBanners: !!v.hideWindowsBanners, dnd: !!v.dnd, dndFrom: time(v.dndFrom), dndTo: time(v.dndTo),

@@ -21,8 +21,9 @@ const CHECKS = {
   mediaSource: validMediaSource,
   // the theme trims userName and customPet names a pets folder: a number or object there broke startup (#200)
   userName: text, customPet: text,
+  hideApps: v => text(v) && v.length <= 2000,
   displayId: v => v === null || number(v),
-  notifications: bool, githubNotify: bool, githubLive: bool, hideInFullscreen: bool, lyrics: bool, dnd: bool, clipboardHistory: bool, volumeHud: bool, focusDnd: bool, universalSearch: bool,
+  notifications: bool, githubNotify: bool, githubLive: bool, hideInFullscreen: bool, hideWhileSnipping: bool, lyrics: bool, dnd: bool, clipboardHistory: bool, volumeHud: bool, focusDnd: bool, universalSearch: bool,
   idleHide: bool, hideWindowsBanners: bool, screenshotShelf: bool, agentUpdates: bool, codexAlerts: bool, claudeAlerts: bool, codexServerUsage: bool, powerAnim: bool, pet: bool, stickySnap: bool, iphone: bool,
   permissionWaitSeconds: v => number(v) && v >= 0 && v <= 24,
   todoReminders: bool, todoRemindMinutes: v => Number.isInteger(v) && v >= 0 && v <= 1440, todoRemindTime: clock,

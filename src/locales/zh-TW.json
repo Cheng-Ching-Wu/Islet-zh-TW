@@ -1028,5 +1028,10 @@
   "Skip back": "倒退",
   "Skip forward": "快轉",
   "Clear all": "全部清除",
-  "Clears them on the iPhone too; incoming calls are left alone": "iPhone 上的通知也會一起清除；來電不會被動到"
+  "Clears them on the iPhone too; incoming calls are left alone": "iPhone 上的通知也會一起清除；來電不會被動到",
+  "Hide while the Snipping Tool picks an area": "使用截圖工具選取範圍時隱藏",
+  "Off keeps the notch in your screenshots": "關閉時，懸浮島會出現在截圖裡",
+  "Hide while these apps are in front": "這些 app 在最前面時隱藏",
+  "Fullscreen or not. Names as in Task Manager's Details tab, without .exe, separated by commas": "不論是否全螢幕。填工作管理員「詳細資料」分頁裡的名稱，不用加 .exe，用逗號分隔",
+  "e.g. obs64, zoom": "例如 obs64, zoom"
 }

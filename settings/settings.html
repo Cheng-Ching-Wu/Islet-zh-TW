@@ -51,6 +51,8 @@
     <div class="row"><span>Pet: <b id="petName">the cat</b><br><small>Use any pet from codex-pets.net: download it, then choose the .zip or its pet.json.</small></span><span class="btns"><button type="button" id="petDoudou">Use Doudou</button><button type="button" class="primary" id="petPick">Choose a pet…</button><button type="button" id="petClear" hidden>Use the cat</button></span></div>
     <label class="row col"><span>Your name</span><input type="text" name="userName" maxlength="40" placeholder="The cat and the dashboard greet you by it. Empty uses your Windows name"></label>
     <label class="row"><span>Hide while a fullscreen app is in front</span><input type="checkbox" name="hideInFullscreen"></label>
+    <label class="row"><span>Hide while the Snipping Tool picks an area<br><small>Off keeps the notch in your screenshots</small></span><input type="checkbox" name="hideWhileSnipping"></label>
+    <label class="row col"><span>Hide while these apps are in front<br><small>Fullscreen or not. Names as in Task Manager's Details tab, without .exe, separated by commas</small></span><input type="text" name="hideApps" maxlength="300" placeholder="e.g. obs64, zoom"></label>
     <label class="row"><span>Black hole animation when the charger goes in or out</span><input type="checkbox" name="powerAnim"></label>
     <label class="row"><span>Animation style</span>
       <select name="powerAnimStyle"><option value="cinematic">Cinematic</option><option value="subtle">Subtle</option></select>

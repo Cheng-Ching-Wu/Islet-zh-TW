@@ -1028,5 +1028,10 @@
   "Skip back": "Skip back",
   "Skip forward": "Skip forward",
   "Clear all": "Clear all",
-  "Clears them on the iPhone too; incoming calls are left alone": "Clears them on the iPhone too; incoming calls are left alone"
+  "Clears them on the iPhone too; incoming calls are left alone": "Clears them on the iPhone too; incoming calls are left alone",
+  "Hide while the Snipping Tool picks an area": "Hide while the Snipping Tool picks an area",
+  "Off keeps the notch in your screenshots": "Off keeps the notch in your screenshots",
+  "Hide while these apps are in front": "Hide while these apps are in front",
+  "Fullscreen or not. Names as in Task Manager's Details tab, without .exe, separated by commas": "Fullscreen or not. Names as in Task Manager's Details tab, without .exe, separated by commas",
+  "e.g. obs64, zoom": "e.g. obs64, zoom"
 }

@@ -1,6 +1,7 @@
 # Watches the PC once a second and prints a JSON line when something changes:
 #   mic / cam / screen : apps using the microphone, camera, or Windows screen capture
 #   fullscreen         : the foreground window covers its whole monitor (game, video)
+#   snip               : that window is the Snipping Tool's overlay picking an area (Win+Shift+S)
 #   app                : the foreground window's process name, lowercase
 $ErrorActionPreference = "SilentlyContinue"
 Add-Type @"
@@ -75,11 +76,13 @@ $last = ""
 $fsPrev = $false; $fsStable = $false
 while ($true) {
   $fsPid = [Fg]::Fullscreen()
+  $fsName = if ($fsPid) { (Get-Process -Id $fsPid).ProcessName } else { "" }
   # not a fullscreen app: Islet's own windows (the zh-TW build runs as Islet-zh-TW), and the Snipping Tool's
-  # screen-wide overlay while picking an area (Win+Shift+S), which hid the notch for a moment
-  $own = $fsPid -and ((Get-Process -Id $fsPid).ProcessName -match '^(electron|islet(-zh-tw)?|snippingtool|screenclippinghost)$')
+  # screen-wide overlay, reported on its own (snip) so it has its own setting
+  $own = $fsName -match '^(electron|islet(-zh-tw)?)$'
+  $snip = $fsName -match '^(snippingtool|screenclippinghost)$'
   # change only after two equal readings, so a focus blip doesn't flash the notch
-  $fsNow = [bool]($fsPid -and -not $own)
+  $fsNow = [bool]($fsPid -and -not $own -and -not $snip)
   if ($fsNow -eq $fsPrev) { $fsStable = $fsNow }
   $fsPrev = $fsNow
   $state = [ordered]@{
@@ -88,6 +91,7 @@ while ($true) {
     screen     = [string[]]@(@(InUse "graphicsCaptureProgrammatic") + @(InUse "graphicsCaptureWithoutBorder") | Where-Object { $_ } | Select-Object -Unique)
     capture    = Captures
     fullscreen = $fsStable
+    snip       = [bool]$snip # at once: the overlay is up for seconds only
     app        = [string](Get-Process -Id ([Fg]::ForegroundPid())).ProcessName.ToLower() # what the pet acts out
   }
   $json = $state | ConvertTo-Json -Compress
