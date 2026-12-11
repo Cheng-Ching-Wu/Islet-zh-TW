@@ -67,6 +67,7 @@
   function drawNotes() {
     const list = $("ipList"), notes = state.enabled ? state.notes : [];
     $("ipNotesH").hidden = !state.enabled || state.status !== "connected";
+    $("ipClear").hidden = !notes.length;
     if (!notes.length) {
       list.replaceChildren(...(state.enabled && state.status === "connected" ? [make("li", { className: "ip-empty", textContent: tr("No notifications on your iPhone") })] : []));
       return;
@@ -110,6 +111,8 @@
       try { set(await window.bridge.iphoneEnable(!state.enabled)); } finally { busy = false; drawHeader(); }
     };
     for (const b of document.querySelectorAll("#ipNow [data-ip]")) b.onclick = () => window.bridge.iphoneCmd(b.dataset.ip);
+    // only the list here: the iPhone keeps its notifications
+    $("ipClear").onclick = () => { state = { ...state, notes: [] }; drawNotes(); window.bridge.iphoneCmd("clear"); };
   }
 
   window.IphonePanel = { connect, open, popup, clock, ago };

@@ -16,6 +16,7 @@ function create({ spawn, send, popup, now = Date.now, log = () => {} }) {
   let ds = new p.DataSource();
   const pending = new Map();           // uid -> Notification Source event, until its attributes arrive
   let asked = 0;                       // old notifications asked for since connecting
+  let clearedAt = 0;                   // "Clear all": what was on the phone by then stays out of the list
 
   const view = () => ({ enabled, status, name, media: media && { ...media, position: p.position(media, now()) }, notes, commands });
   // many lines come at once (a connection, a track change): one message per tick is enough
@@ -53,9 +54,12 @@ function create({ spawn, send, popup, now = Date.now, log = () => {} }) {
       const e = pending.get(a.uid);
       pending.delete(a.uid);
       if (!e) continue;
+      const time = p.ancsDate(a.date) || now();
+      // cleared here: it comes back neither on reconnecting nor when the iPhone edits it
+      if ((e.old || e.event === "modified") && time <= clearedAt) continue;
       const n = {
         uid: a.uid, app: p.appName(a.app), bundle: a.app || "", title: a.title || "", subtitle: a.subtitle || "", body: a.message || "",
-        time: p.ancsDate(a.date) || now(), category: e.category, positive: e.hasPositive ? a.positive || "" : "", negative: e.hasNegative ? a.negative || "" : "",
+        time, category: e.category, positive: e.hasPositive ? a.positive || "" : "", negative: e.hasNegative ? a.negative || "" : "",
       };
       notes = [n, ...notes.filter(x => x.uid !== n.uid)].sort((x, y) => y.time - x.time).slice(0, KEEP);
       push();
@@ -118,8 +122,13 @@ function create({ spawn, send, popup, now = Date.now, log = () => {} }) {
     else if (!on && enabled) stop();
   }
 
-  // from the tab: play / pause / next / previous / volume, or a notification's action
+  // from the tab: play / pause / next / previous / volume, a notification's action, or clearing the list
   function command(cmd, arg) {
+    if (cmd === "clear") {
+      clearedAt = now(); notes = [];
+      push();
+      return true;
+    }
     if (!child || status !== "connected") return false;
     if (cmd === "action") {
       const n = notes.find(x => x.uid === arg?.uid);

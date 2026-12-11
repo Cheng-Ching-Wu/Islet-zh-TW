@@ -144,6 +144,33 @@ test("iphone.js: a new notification pops up; old, silent and removed ones only u
   assert.deepStrictEqual(h.sent.at(-1).notes.map(n => n.uid), [7, 6]);
 });
 
+test("iphone.js: clearing the list keeps what was on the phone out of it; newer ones still come in", async () => {
+  const h = harness();
+  h.m.setEnabled(true);
+  h.say({ t: "state", s: "connected" });
+  h.say({ t: "ns", h: source(0, 1) });
+  h.say({ t: "ds", h: answer(1, { title: "a", date: "20261210T100000" }) });
+  await flush();
+  assert.strictEqual(h.sent.at(-1).notes.length, 1);
+  h.clock(new Date(2026, 11, 10, 12).getTime());
+  assert.strictEqual(h.m.command("clear"), true);
+  assert.strictEqual(h.written.at(-1), "ctrl " + p.askAttributes(1));      // nothing sent to the phone
+  await flush();
+  assert.deepStrictEqual(h.sent.at(-1).notes, []);
+  // the iPhone edits the cleared one, then a reconnect lists it again as old: it stays out
+  h.say({ t: "ns", h: source(1, 1) });
+  h.say({ t: "ds", h: answer(1, { title: "a2", date: "20261210T100000" }) });
+  h.say({ t: "state", s: "connected" });
+  h.say({ t: "ns", h: source(0, 1, { flags: 4 }) });
+  h.say({ t: "ds", h: answer(1, { title: "a", date: "20261210T100000" }) });
+  // a new one after the clear shows and pops up
+  h.say({ t: "ns", h: source(0, 2) });
+  h.say({ t: "ds", h: answer(2, { title: "b", date: "20261210T120500" }) });
+  await flush();
+  assert.deepStrictEqual(h.sent.at(-1).notes.map(n => n.title), ["b"]);
+  assert.deepStrictEqual(h.popups.map(n => n.title), ["a", "b"]);
+});
+
 test("iphone.js: reconnecting with a full notification centre asks for only the newest few", () => {
   const h = harness();
   h.m.setEnabled(true);
