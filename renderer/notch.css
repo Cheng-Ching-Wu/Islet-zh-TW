@@ -588,10 +588,10 @@ button.saveErr { cursor: pointer; }
 .pill .pet.plant { margin-right: 16px; }
 .pill .pet { margin-right: 2px; }
 .notch.quiet .pill .pet { margin-right: 6px; }
-.walker { position: absolute; left: 16px; bottom: 1px; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .2s; animation: stroll 70s linear infinite; }
+.walker { position: absolute; left: 16px; bottom: 1px; z-index: 5; pointer-events: none; opacity: 0; transition: opacity .2s; animation: stroll 140s linear infinite; }
 .open:not(.dash) .walker { opacity: 1; transition-delay: .3s; }
 .walker.sleep, .walker.dance, .walker.alert, .walker.sick { animation-play-state: paused; }
-.walker.dance { animation: stroll 70s linear infinite, bop .5s ease-in-out infinite alternate; animation-play-state: paused, running; }
+.walker.dance { animation: stroll 140s linear infinite, bop .5s ease-in-out infinite alternate; animation-play-state: paused, running; }
 /* off screen (pill, or a tool open): stop moving so nothing redraws */
 .notch:not(.open) .walker, .notch.dash .walker { animation-play-state: paused !important; }
 @keyframes stroll { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(584px); } }
@@ -785,7 +785,7 @@ button.saveErr { cursor: pointer; }
 /* the plant Clawd carries */
 .pet.stage.carry::after { content: "🌱"; position: absolute; right: -9px; top: 2px; font-size: 11px; }
 /* opening the notch: the walker hops in from below */
-.notch.hopin .walker.custom { animation-name: stroll, hopIn; animation-duration: 70s, .6s; animation-timing-function: linear, var(--ease-out); animation-iteration-count: infinite, 1; }
+.notch.hopin .walker.custom { animation-name: stroll, hopIn; animation-duration: 140s, .6s; animation-timing-function: linear, var(--ease-out); animation-iteration-count: infinite, 1; }
 @keyframes hopIn { from { translate: 0 40px; } 60% { translate: 0 -6px; } to { translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .notch.showtime .pet.stage, .stagefx { display: none !important; } .notch.showtime .pill { opacity: 1 !important; } }
 
