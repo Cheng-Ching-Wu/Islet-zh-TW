@@ -15,6 +15,7 @@ function create({ spawn, send, popup, now = Date.now, log = () => {} }) {
   let commands = null;                 // what the playing app takes, once the iPhone says; null = not told yet
   let ds = new p.DataSource();
   const pending = new Map();           // uid -> Notification Source event, until its attributes arrive
+  const onPhone = new Map();           // every notification the iPhone holds, listed or not: uid -> { category, hasNegative, negative }
   let asked = 0;                       // old notifications asked for since connecting
   let clearedAt = 0;                   // "Clear all": what was on the phone by then stays out of the list
 
@@ -27,7 +28,7 @@ function create({ spawn, send, popup, now = Date.now, log = () => {} }) {
     status = m.s;
     if (m.name) name = m.name;
     if (m.s === "connected") {
-      tries = 0; asked = 0; ds = new p.DataSource(); pending.clear();
+      tries = 0; asked = 0; ds = new p.DataSource(); pending.clear(); onPhone.clear(); // it lists them all again
       write(`ent ${p.WATCH_PLAYER}`); write(`ent ${p.WATCH_TRACK}`);
       for (const q of p.READ_NOW) write(`read ${q}`);
     }
@@ -38,12 +39,13 @@ function create({ spawn, send, popup, now = Date.now, log = () => {} }) {
     const e = p.parseNotificationSource(h);
     if (!e) return;
     if (e.event === "removed") {
-      pending.delete(e.uid);
+      pending.delete(e.uid); onPhone.delete(e.uid);
       const before = notes.length;
       notes = notes.filter(n => n.uid !== e.uid);
       if (notes.length !== before) push();
       return;
     }
+    onPhone.set(e.uid, { category: e.category, hasNegative: e.hasNegative, negative: onPhone.get(e.uid)?.negative || "" });
     if (e.old && ++asked > OLD) return;  // reconnecting with a full notification centre: no flood of requests
     pending.set(e.uid, e);
     write(`ctrl ${p.askAttributes(e.uid)}`);
@@ -54,6 +56,7 @@ function create({ spawn, send, popup, now = Date.now, log = () => {} }) {
       const e = pending.get(a.uid);
       pending.delete(a.uid);
       if (!e) continue;
+      if (onPhone.has(a.uid)) onPhone.get(a.uid).negative = a.negative || "";
       const time = p.ancsDate(a.date) || now();
       // cleared here: it comes back neither on reconnecting nor when the iPhone edits it
       if ((e.old || e.event === "modified") && time <= clearedAt) continue;
@@ -125,6 +128,10 @@ function create({ spawn, send, popup, now = Date.now, log = () => {} }) {
   // from the tab: play / pause / next / previous / volume, a notification's action, or clearing the list
   function command(cmd, arg) {
     if (cmd === "clear") {
+      // on the iPhone: each one that its negative action clears (the phone then reports them removed)
+      if (child && status === "connected") {
+        for (const [uid, n] of onPhone) if (p.clearable(n.category, n.hasNegative, n.negative)) write(`ctrl ${p.performAction(uid, true)}`);
+      }
       clearedAt = now(); notes = [];
       push();
       return true;

@@ -111,7 +111,7 @@
       try { set(await window.bridge.iphoneEnable(!state.enabled)); } finally { busy = false; drawHeader(); }
     };
     for (const b of document.querySelectorAll("#ipNow [data-ip]")) b.onclick = () => window.bridge.iphoneCmd(b.dataset.ip);
-    // only the list here: the iPhone keeps its notifications
+    // here and on the iPhone (iphone.js leaves calls alone)
     $("ipClear").onclick = () => { state = { ...state, notes: [] }; drawNotes(); window.bridge.iphoneCmd("clear"); };
   }
 

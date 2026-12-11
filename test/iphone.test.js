@@ -144,17 +144,27 @@ test("iphone.js: a new notification pops up; old, silent and removed ones only u
   assert.deepStrictEqual(h.sent.at(-1).notes.map(n => n.uid), [7, 6]);
 });
 
-test("iphone.js: clearing the list keeps what was on the phone out of it; newer ones still come in", async () => {
+test("iphone.js: clearing clears the iPhone too, but never declines a call or deletes; cleared ones stay out", async () => {
   const h = harness();
   h.m.setEnabled(true);
   h.say({ t: "state", s: "connected" });
-  h.say({ t: "ns", h: source(0, 1) });
-  h.say({ t: "ds", h: answer(1, { title: "a", date: "20261210T100000" }) });
+  h.say({ t: "ns", h: source(0, 1, { flags: 16 }) });
+  h.say({ t: "ds", h: answer(1, { title: "a", date: "20261210T100000", negative: "清除" }) });
+  h.say({ t: "ns", h: source(0, 9, { flags: 8 | 16, category: 1 }) });            // a call: its negative declines
+  h.say({ t: "ds", h: answer(9, { title: "ring", date: "20261210T100100", positive: "接聽", negative: "拒接" }) });
+  h.say({ t: "ns", h: source(0, 10, { flags: 16, category: 6 }) });               // an app whose negative deletes
+  h.say({ t: "ds", h: answer(10, { title: "mail", date: "20261210T100200", negative: "Delete" }) });
+  h.say({ t: "ns", h: source(0, 11) });                                           // no negative action at all
+  h.say({ t: "ds", h: answer(11, { title: "x", date: "20261210T100300" }) });
+  for (let uid = 20; uid < 20 + iphone.OLD + 1; uid++) h.say({ t: "ns", h: source(0, uid, { flags: 4 | 16 }) }); // older ones
+  h.say({ t: "ns", h: source(2, 20) });                                           // already gone
   await flush();
-  assert.strictEqual(h.sent.at(-1).notes.length, 1);
+  assert.strictEqual(h.sent.at(-1).notes.length, 4);
   h.clock(new Date(2026, 11, 10, 12).getTime());
+  const before = h.written.length;
   assert.strictEqual(h.m.command("clear"), true);
-  assert.strictEqual(h.written.at(-1), "ctrl " + p.askAttributes(1));      // nothing sent to the phone
+  const old = Array.from({ length: iphone.OLD }, (_, i) => 21 + i);              // past the ones read, too
+  assert.deepStrictEqual(h.written.slice(before), [1, ...old].map(uid => "ctrl " + p.performAction(uid, true)));
   await flush();
   assert.deepStrictEqual(h.sent.at(-1).notes, []);
   // the iPhone edits the cleared one, then a reconnect lists it again as old: it stays out
@@ -168,7 +178,7 @@ test("iphone.js: clearing the list keeps what was on the phone out of it; newer 
   h.say({ t: "ds", h: answer(2, { title: "b", date: "20261210T120500" }) });
   await flush();
   assert.deepStrictEqual(h.sent.at(-1).notes.map(n => n.title), ["b"]);
-  assert.deepStrictEqual(h.popups.map(n => n.title), ["a", "b"]);
+  assert.deepStrictEqual(h.popups.map(n => n.title), ["a", "ring", "mail", "x", "b"]);
 });
 
 test("iphone.js: reconnecting with a full notification centre asks for only the newest few", () => {

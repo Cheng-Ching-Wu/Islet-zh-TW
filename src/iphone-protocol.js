@@ -29,6 +29,10 @@ function askAttributes(uid) {
   return hex(out);
 }
 // Control Point: PerformNotificationAction(uid, 0 positive | 1 negative)
+// "Clear all" on the iPhone too: ANCS can only press a notification's negative action, which clears most of them
+// but declines a call, and could delete or archive in some apps. Those are left alone.
+const UNSAFE = /decline|reject|delete|trash|archive|block|report|spam|拒|刪|删|垃圾|封存|封鎖|檢舉|举报/i;
+const clearable = (category, hasNegative, label = "") => !!hasNegative && category !== "incomingCall" && !UNSAFE.test(label);
 const performAction = (uid, negative) => hex([2, uid & 255, (uid >>> 8) & 255, (uid >>> 16) & 255, (uid >>> 24) & 255, negative ? 1 : 0]);
 
 // Data Source answers can arrive in pieces (one GATT notification holds ~20-180 bytes): keep bytes until a whole
@@ -133,4 +137,4 @@ const applyAttribute = (state, q, h, at) => (/^[0-9a-f]{4}$/i.test(q || "") ? ap
 // where playback is now, in seconds
 const position = (s, now = Date.now()) => Math.max(0, Math.min(s.duration || Infinity, (s.elapsed || 0) + (s.playing ? (s.rate || 1) * (now - (s.at || now)) / 1000 : 0)));
 
-module.exports = { parseNotificationSource, askAttributes, performAction, DataSource, ancsDate, appName, applyEntity, applyAttribute, truncated, supported, position, WATCH_PLAYER, WATCH_TRACK, READ_NOW, REMOTE, CATEGORIES };
+module.exports = { parseNotificationSource, askAttributes, performAction, clearable, DataSource, ancsDate, appName, applyEntity, applyAttribute, truncated, supported, position, WATCH_PLAYER, WATCH_TRACK, READ_NOW, REMOTE, CATEGORIES };
