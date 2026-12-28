@@ -7,6 +7,8 @@ const { plainText } = require("./markdown-text");
 const { normalizeTags } = require("./note-tags");
 const { DIRECTIONS, arrangeBounds } = require("./sticky-snap");
 const { sameRect } = require("./shape");
+const { stickyHost } = require("./sticky-host");
+const { guard } = require("./window-guard");
 
 const BAR = 32; // a collapsed note is just its title bar
 const MIN = { width: 180, height: 96 };
@@ -16,6 +18,7 @@ const FADED = 0.55; // a note kept on top fades while it is neither focused nor 
 const DEFAULT_SIZE = { width: 260, height: 240 };
 const WINDOW_KEYS = ["title", "text", "tags", "color", "onTop", "collapsed"]; // what a note window may change about itself
 const SYNCED_KEYS = ["title", "text", "tags", "color"]; // what other computers get (src/sticky-sync.js)
+const PAGE = path.join(__dirname, "..", "renderer", "sticky.html");
 const BUSY_MS = 5000; // a note changed this recently is left for the next sync
 
 // changed(): a note's synced fields changed here; deleted(id): a note was deleted here (both for sync)
@@ -23,7 +26,8 @@ function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult, s
   const dir = () => app.getPath("userData");
   let list = null;
   const wins = new Map(), byWc = new Map(), moveTimers = new Map(), seen = new Map(); // seen: id -> { focused, hovered }
-  const arranging = new Map();
+  const arranging = new Map(), opening = new Set(); // opening: ids whose window was asked for but isn't there yet
+  const host = stickyHost({ BrowserWindow, onLost: reopen });
 
   function all() {
     if (!list) {
@@ -83,24 +87,50 @@ function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult, s
     if (result.ok) send("stickies", all());
     return result.ok;
   }
-  function open(note) {
+  function options(note) {
     const b = placeFor(note);
-    const w = new BrowserWindow({
+    return {
       x: b.x, y: b.y, width: b.width, height: note.collapsed ? BAR : b.height, minWidth: MIN.width, minHeight: note.collapsed ? BAR : MIN.height,
       frame: false, resizable: false, maximizable: false, minimizable: false, fullscreenable: false,
       alwaysOnTop: note.onTop, skipTaskbar: true, show: false, backgroundColor: BG[note.color], title: tr("Sticky note"),
       webPreferences: { preload: path.join(__dirname, "sticky-preload.js") },
-    });
-    const id = note.id, wcId = w.webContents.id;
+    };
+  }
+  // the notes share one renderer (sticky-host.js); a note it can't open gets a window, and a process, of its own
+  async function open(id) {
+    if (opening.has(id)) return;
+    opening.add(id);
+    let attached = false;
+    const wanted = () => { const n = find(id); return !app.isQuitting && n?.onDesktop && !wins.has(id) ? n : null; };
+    try {
+      const shared = host.usable() && await host.open(PAGE, {
+        options: () => { const n = wanted(); return n && options(n); },
+        attach: w => { attached = true; attach(id, w); },
+      });
+      const n = !shared && wanted();
+      if (n) { const w = new BrowserWindow(options(n)); attach(id, w); w.loadFile(PAGE); }
+    } catch (e) { console.warn("sticky", e.message); }
+    finally { opening.delete(id); }
+    if (attached && wanted()) return open(id); // the renderer crashed while this one was opening
+    idle();
+  }
+  const idle = () => { if (!wins.size && !opening.size) host.release(); };
+  // the shared renderer crashed: its windows are dead, so the notes on the desktop get new ones
+  function reopen() {
+    const dead = [...wins];
+    wins.clear(); // first, so that "closed" doesn't take the notes off the desktop
+    for (const [, w] of dead) if (!w.isDestroyed()) w.destroy();
+    if (!app.isQuitting) for (const n of all()) if (n.onDesktop) sync(n);
+  }
+  function attach(id, w) {
+    const wcId = w.webContents.id;
     wins.set(id, w); byWc.set(wcId, id); seen.set(id, { focused: true, hovered: false });
     w.on("focus", () => { seen.get(id).focused = true; fade(id); });
     w.on("blur", () => { seen.get(id).focused = false; fade(id); });
-    const page = path.join(__dirname, "..", "renderer", "sticky.html");
-    require("./window-guard").guard(w, page); // same navigation / new-window lock as the other windows
-    w.loadFile(page);
+    guard(w, PAGE); // same navigation / new-window lock as the other windows
     w.once("ready-to-show", () => w.show());
-    w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    w.webContents.on("will-navigate", e => e.preventDefault());
+    // opened with window.open(), the note's own first load asks too; guard() has already checked that it is PAGE
+    w.webContents.on("will-navigate", e => { if (!["", "about:blank"].includes(w.webContents.getURL())) e.preventDefault(); });
     // where it was moved or resized to, kept a moment later (a collapsed note keeps its open height)
     const remember = () => {
       clearTimeout(moveTimers.get(id));
@@ -111,17 +141,20 @@ function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult, s
     w.on("closed", () => {
       clearTimeout(moveTimers.get(id)); moveTimers.delete(id);
       arranging.delete(id);
-      wins.delete(id); byWc.delete(wcId); seen.delete(id);
+      const current = wins.get(id) === w; // not: deleted, or its renderer crashed (reopen)
+      if (current) wins.delete(id);
+      byWc.delete(wcId); seen.delete(id);
       if (app.isQuitting) return; // quitting: notes on the desktop come back next time
+      setImmediate(idle);
+      if (!current) return;
       const n = find(id);
       if (n?.onDesktop) isEmpty(n) ? remove(id) : update(id, { onDesktop: false }); // closing an empty note throws it away
     });
-    return w;
   }
   // make the window match the note: open, closed, on top, colour, collapsed
   function sync(note) {
     const w = wins.get(note.id);
-    if (note.onDesktop && !w) return void open(note);
+    if (note.onDesktop && !w) return void open(note.id);
     if (!w || w.isDestroyed()) return;
     if (!note.onDesktop) return void w.close();
     w.setAlwaysOnTop(note.onTop);

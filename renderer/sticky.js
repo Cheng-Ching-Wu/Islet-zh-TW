@@ -1,6 +1,8 @@
 // zh-TW fork: one sticky note on the desktop, after PinNote's note window. The text is edited as formatted text
 // (window.StickyEditor, Tiptap) and stored as Markdown. Title and text are sent as they are typed (and flushed if
 // the window closes mid-edit); the buttons and menu change this note only.
+// the notes share a renderer (src/sticky-host.js): without an opener or a name, one note can't reach another's window
+window.opener = null; window.name = "";
 const { tr } = window.I18N;
 { const l = window.sticky.i18n(); if (l) window.I18N.setLang(l.lang, l.strings); window.I18N.translateDom(document); }
 
