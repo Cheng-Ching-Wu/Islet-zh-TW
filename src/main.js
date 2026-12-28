@@ -285,16 +285,18 @@ function onVolumeHudLine(line) {
   hudPrev = next;
   if (shown && config.volumeHud) send("volumeHud", shown);
 }
-// ---- media, system and the shown player's audio share one PowerShell (helpers.ps1) ----
+// ---- media, system, Bluetooth and the shown player's audio share one PowerShell (helpers.ps1) ----
 function startHelpers() {
   const helpers = spawn("powershell.exe", [...PS, path.join(__dirname, "helpers.ps1"), "-ParentPid", String(process.pid), "-ConfigPath", configPath()], { windowsHide: true });
   helpers.stdin.on("error", e => console.warn("helpers", e.message)); // a write as it stops
   lastMediaLine = ""; capturing = null; // the page gets the current state from the new helper's first line
+  btWatch.reset(); // what changed while no helper ran is not announced
   let latest = null, sent = null;
   lines(helpers.stdout, l => {
     if (l.startsWith("M ")) onMediaLine(l.slice(2));
     else if (l.startsWith("S ")) onSystemLine(l.slice(2));
     else if (l.startsWith("H ")) onVolumeHudLine(l.slice(2));
+    else if (l.startsWith("B ")) btWatch.line(l.slice(2));
     else if (l.startsWith("VOL ")) send("volume", Number(l.slice(4)));
     else latest = l;
   });
@@ -1435,17 +1437,17 @@ function startScreenshots() {
 let btDevices = [];
 function startDevices() {
   devices.poll(list => { btDevices = list; send("devices", list); }, d => send("deviceLow", d));
-  // connect / disconnect pop-ups, with the battery level once Windows reports it
-  btConnect.start(ev => {
-    send("btConnect", { ...ev, battery: btDevices.find(d => d.name === ev.name)?.battery ?? null });
-    // a newly connected device reports its battery a few seconds later: read it then
-    if (ev.type === "connected") setTimeout(() => devices.poll(list => {
-      btDevices = list; send("devices", list);
-      const b = list.find(d => d.name === ev.name)?.battery;
-      if (b != null) send("btBattery", { name: ev.name, battery: b });
-    }, d => send("deviceLow", d)), 8000);
-  });
 }
+// connect / disconnect pop-ups, with the battery level once Windows reports it
+const btWatch = btConnect.watcher(ev => {
+  send("btConnect", { ...ev, battery: btDevices.find(d => d.name === ev.name)?.battery ?? null });
+  // a newly connected device reports its battery a few seconds later: read it then
+  if (ev.type === "connected") setTimeout(() => devices.poll(list => {
+    btDevices = list; send("devices", list);
+    const b = list.find(d => d.name === ev.name)?.battery;
+    if (b != null) send("btBattery", { name: ev.name, battery: b });
+  }, d => send("deviceLow", d)), 8000);
+});
 
 // ---- timer + pomodoro ----
 let timerEnd = 0, timerDone, timerLabel = "Timer", pomo = null, phaseId = 0; // phaseId: each finished phase is announced once (#199)
@@ -1660,7 +1662,7 @@ app.whenReady().then(() => {
   for (const ev of ["on-ac", "on-battery", "resume"]) powerMonitor.on(ev, sendPower);
   powerMonitor.on("lock-screen", () => { locked = true; applyBanners(); helpers.pause("locked"); });
   powerMonitor.on("unlock-screen", () => { locked = false; applyBanners(); helpers.resume("locked"); });
-  powerMonitor.on("suspend", () => { helpers.pause("asleep"); devices.stop(); btConnect.stop(); });
+  powerMonitor.on("suspend", () => { helpers.pause("asleep"); devices.stop(); });
   powerMonitor.on("resume", () => { helpers.resume("asleep"); startDevices(); });
   win.webContents.on("did-finish-load", () => {
     if (lastSystem) send("system", lastSystem);
@@ -1729,7 +1731,6 @@ app.on("will-quit", () => {
   updates?.stop();
   phoneDrop.stop();
   iphone.stop();
-  btConnect.stop();
   globalShortcut.unregisterAll();
   // keeps what failed for the next start
   if (bannersSaved) { notifications.restoreBanners(bannersSaved); try { saveBannersJournal(bannersSaved); } catch (e) { console.warn("banners", e.message); } }
