@@ -1033,5 +1033,14 @@
   "Off keeps the notch in your screenshots": "關閉時，懸浮島會出現在截圖裡",
   "Hide while these apps are in front": "這些 app 在最前面時隱藏",
   "Fullscreen or not. Names as in Task Manager's Details tab, without .exe, separated by commas": "不論是否全螢幕。填工作管理員「詳細資料」分頁裡的名稱，不用加 .exe，用逗號分隔",
-  "e.g. obs64, zoom": "例如 obs64, zoom"
+  "e.g. obs64, zoom": "例如 obs64, zoom",
+  "Scroll to set a timer": "滾動滾輪設定計時器",
+  "Starts when you stop": "停下來就開始",
+  "Cancels the timer": "取消計時器",
+  "Couldn't mark it done": "無法標記為完成",
+  "{what} at {time}": "{time} 有{what}",
+  "In about {n} min in {place}.": "{place}約 {n} 分鐘後開始。",
+  "In about {n} min in {place}. Chance: {p}%.": "{place}約 {n} 分鐘後開始，機率 {p}%。",
+  "Tell me an hour before rain or snow": "下雨或下雪前一小時提醒我",
+  "Weather": "天氣"
 }

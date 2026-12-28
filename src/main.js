@@ -85,7 +85,7 @@ const mixer = require("./mixer");
 const recording = require("./recording");
 const studio = require("./theme-studio");
 const configPath = () => path.join(app.getPath("userData"), "config.json");
-const DEFAULTS = { ...USAGE_VISIBILITY_DEFAULTS, geminiUsageProfile: "", mediaSource: "", language: i18n.DEFAULT_LANG, spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, hideWhileSnipping: false, hideApps: "", lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", chargeEdge: "glow", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true, codexAlerts: true, claudeAlerts: true, codexServerUsage: true, stickySnap: true, autoCheckUpdates: true, dismissedUpdateVersion: "", todoReminders: true, todoRemindMinutes: 15, todoRemindTime: "09:00", iphone: false };
+const DEFAULTS = { ...USAGE_VISIBILITY_DEFAULTS, geminiUsageProfile: "", mediaSource: "", language: i18n.DEFAULT_LANG, spotifyClientId: "", calendarIcsUrl: "", displayId: null, notifications: true, githubNotify: true, githubLive: true, hideInFullscreen: true, hideWhileSnipping: false, hideApps: "", lyrics: true, permissionWaitSeconds: 8, dnd: false, dndFrom: "", dndTo: "", dndSkipUntil: 0, clipboardHistory: true, volumeHud: true, focusDnd: true, universalSearch: true, weatherCity: "", weatherUnit: "C", downloadsFolder: "", size: "normal", accent: "album", idleHide: false, hideWindowsBanners: true, powerAnim: true, powerAnimStyle: "cinematic", chargeEdge: "glow", themeBase: "midnight", pillShape: "notch", motion: "bouncy", pet: true, userName: "", customPet: "", screenshotShelf: true, agentUpdates: true, codexAlerts: true, claudeAlerts: true, codexServerUsage: true, stickySnap: true, autoCheckUpdates: true, dismissedUpdateVersion: "", todoReminders: true, todoRemindMinutes: 15, todoRemindTime: "09:00", rainAlert: true, iphone: false };
 let config = { ...DEFAULTS };
 // only a missing file is created; one that can't be read or parsed (a hand edit in
 // progress, a half-written save) is left alone and the current settings stay in use.
@@ -1246,7 +1246,7 @@ function saveSettings(v) {
     downloadsFolder: str(v.downloadsFolder, 500), clipboardHistory: !!v.clipboardHistory, volumeHud: !!v.volumeHud, focusDnd: !!v.focusDnd, universalSearch: !!v.universalSearch,
     screenshotShelf: !!v.screenshotShelf, agentUpdates: !!v.agentUpdates, codexAlerts: v.codexAlerts !== false, claudeAlerts: v.claudeAlerts !== false, codexServerUsage: v.codexServerUsage !== false,
     stickySnap: v.stickySnap !== false,
-    todoReminders: v.todoReminders !== false,
+    todoReminders: v.todoReminders !== false, rainAlert: v.rainAlert !== false,
     todoRemindMinutes: Math.min(1440, Math.max(0, Math.round(Number(v.todoRemindMinutes) || 0))),
     todoRemindTime: clock(v.todoRemindTime) ? v.todoRemindTime : "09:00",
     autoCheckUpdates: v.autoCheckUpdates !== false,
@@ -1308,7 +1308,7 @@ function wallpaperThumb() {
 }
 function sendTheme() {
   if (win && !win.isDestroyed()) win.webContents.setZoomFactor(scale());
-  send("theme", { wallpaper: config.accent === "album" ? wallpaperThumb() : "", accent: /^#[0-9a-f]{6}$/i.test(config.accent) ? config.accent : "album", idleHide: !!config.idleHide, pet: config.pet !== false, powerAnim: config.powerAnim !== false, powerAnimStyle: config.powerAnimStyle === "subtle" ? "subtle" : "cinematic", chargeEdge: config.chargeEdge, name: displayName(), petPack: loadPet(config.customPet), studio: studio.forNotch(config),
+  send("theme", { wallpaper: config.accent === "album" ? wallpaperThumb() : "", accent: /^#[0-9a-f]{6}$/i.test(config.accent) ? config.accent : "album", idleHide: !!config.idleHide, pet: config.pet !== false, powerAnim: config.powerAnim !== false, powerAnimStyle: config.powerAnimStyle === "subtle" ? "subtle" : "cinematic", chargeEdge: config.chargeEdge, name: displayName(), petPack: loadPet(config.customPet), studio: studio.forNotch(config), rainAlert: config.rainAlert !== false,
     todoReminders: { on: config.todoReminders !== false, lead: config.todoRemindMinutes ?? 15, time: config.todoRemindTime || "09:00" } });
   send("homeLayout", currentHomeLayout());
 }

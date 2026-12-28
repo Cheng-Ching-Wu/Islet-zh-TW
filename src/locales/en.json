@@ -1033,5 +1033,14 @@
   "Off keeps the notch in your screenshots": "Off keeps the notch in your screenshots",
   "Hide while these apps are in front": "Hide while these apps are in front",
   "Fullscreen or not. Names as in Task Manager's Details tab, without .exe, separated by commas": "Fullscreen or not. Names as in Task Manager's Details tab, without .exe, separated by commas",
-  "e.g. obs64, zoom": "e.g. obs64, zoom"
+  "e.g. obs64, zoom": "e.g. obs64, zoom",
+  "Scroll to set a timer": "Scroll to set a timer",
+  "Starts when you stop": "Starts when you stop",
+  "Cancels the timer": "Cancels the timer",
+  "Couldn't mark it done": "Couldn't mark it done",
+  "{what} at {time}": "{what} at {time}",
+  "In about {n} min in {place}.": "In about {n} min in {place}.",
+  "In about {n} min in {place}. Chance: {p}%.": "In about {n} min in {place}. Chance: {p}%.",
+  "Tell me an hour before rain or snow": "Tell me an hour before rain or snow",
+  "Weather": "Weather"
 }

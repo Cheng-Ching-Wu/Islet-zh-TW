@@ -35,6 +35,25 @@ function forecast(data) {
   return { hours, days };
 }
 
+// the next rain or snow within 6 hours, for the heads-up in the pill; null while it already falls.
+// Hours come in the city's own time, so its UTC offset turns them into a moment that is right on any PC
+const WET_MIN = 50; // percent: a less likely shower isn't worth a pop-up
+const isWet = code => code >= 51;
+function nextWet(data, now = Date.now()) {
+  const h = data.hourly || {}, offset = data.utc_offset_seconds;
+  if (!Number.isFinite(offset) || isWet(data.current?.weather_code)) return null;
+  for (let i = 0; i < (h.time || []).length; i++) {
+    const at = Date.parse(h.time[i] + "Z") - offset * 1000;
+    if (!(at > now)) continue;
+    if (at > now + 6 * 3600e3) break;
+    const code = h.weather_code?.[i], chance = h.precipitation_probability?.[i];
+    if (!isWet(code) || (Number.isFinite(chance) && chance < WET_MIN)) continue;
+    const kind = code >= 95 ? "Thunderstorm" : (code >= 71 && code <= 77) || code === 85 || code === 86 ? "Snow" : "Rain";
+    return { at, kind, icon: describe(code, true)[0], chance: Number.isFinite(chance) ? chance : null };
+  }
+  return null;
+}
+
 function poll(city, unit, onWeather) {
   clearInterval(timer);
   const gen = ++generation;
@@ -45,13 +64,13 @@ function poll(city, unit, onWeather) {
     try {
       const p = await locate(city);
       if (!p) return publish({ error: tr("Couldn't find \"{city}\". Check weatherCity in settings.", { city }) });
-      const q = new URLSearchParams({ latitude: p.lat, longitude: p.lon, current: "temperature_2m,weather_code,is_day,relative_humidity_2m,wind_speed_10m", hourly: "temperature_2m,weather_code,is_day", daily: "weather_code,temperature_2m_max,temperature_2m_min", forecast_days: 5, timezone: "auto", temperature_unit: unit === "F" ? "fahrenheit" : "celsius", wind_speed_unit: unit === "F" ? "mph" : "kmh" });
+      const q = new URLSearchParams({ latitude: p.lat, longitude: p.lon, current: "temperature_2m,weather_code,is_day,relative_humidity_2m,wind_speed_10m", hourly: "temperature_2m,weather_code,is_day,precipitation_probability", daily: "weather_code,temperature_2m_max,temperature_2m_min", forecast_days: 5, timezone: "auto", temperature_unit: unit === "F" ? "fahrenheit" : "celsius", wind_speed_unit: unit === "F" ? "mph" : "kmh" });
       const r = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`);
       if (!r.ok) throw new Error("Forecast: HTTP " + r.status);
       const data = await r.json(), c = data.current;
       if (!c || !Number.isFinite(c.temperature_2m)) throw new Error("Invalid weather response");
       const [icon, label] = describe(c.weather_code, c.is_day === 1);
-      publish({ place: p.name, temp: Math.round(c.temperature_2m), unit: unit === "F" ? "F" : "C", icon, label, humidity: c.relative_humidity_2m, wind: Math.round(c.wind_speed_10m), windUnit: unit === "F" ? "mph" : "km/h", ...forecast(data) });
+      publish({ place: p.name, temp: Math.round(c.temperature_2m), unit: unit === "F" ? "F" : "C", icon, label, humidity: c.relative_humidity_2m, wind: Math.round(c.wind_speed_10m), windUnit: unit === "F" ? "mph" : "km/h", ...forecast(data), wet: nextWet(data) });
     } catch (e) { publish({ error: tr("Couldn't refresh weather: {error}", { error: e.message }) }); }
   };
   run();
@@ -70,4 +89,4 @@ function fromCache(text, city, unit, now = Date.now()) {
 }
 const toCache = (city, unit, w, now = Date.now()) => JSON.stringify({ city, unit, at: now, w });
 
-module.exports = { poll, forecast, fromCache, toCache };
+module.exports = { poll, forecast, nextWet, fromCache, toCache };

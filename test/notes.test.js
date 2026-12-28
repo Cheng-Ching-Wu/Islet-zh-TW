@@ -294,3 +294,13 @@ test("sticky notes: the bundled editor is loaded by the note window and needs no
   assert.doesNotMatch(bundle, /\beval\(|new Function\(/, "the page's CSP forbids eval");
   assert.ok(fs.existsSync(path.join(__dirname, "../renderer/vendor/THIRD-PARTY-NOTICES.txt")), "the bundled packages' licences ship with it");
 });
+
+test("to-do snooze: shown again when its time comes, dropped once done, deleted or rescheduled", () => {
+  const { dueSnoozes, reminderKey } = require("../src/todo-model");
+  const due = { date: "2026-12-28", time: "15:00" };
+  const child = { id: "c", text: "c", due }, list = [{ id: "a", text: "a", due }, { id: "p", text: "p", children: [child] }, { id: "d", text: "d", due, done: true }, { id: "r", text: "r", due: { ...due, time: "18:00" } }];
+  const snoozed = { [reminderKey(list[0])]: 2000, [reminderKey(child)]: 1000, [reminderKey(list[2])]: 1000, "gone|2026-12-28|15:00": 1000, "r|2026-12-28|15:00": 1000 };
+  const r = dueSnoozes(list, 1500, snoozed);
+  assert.deepStrictEqual(r.due.map(t => t.id), ["c"]);
+  assert.deepStrictEqual(r.keep, { [reminderKey(list[0])]: 2000 });
+});

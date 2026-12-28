@@ -63,3 +63,23 @@ test("weather reports HTTP errors, requests the wind unit and marks stale cache 
 });
 
 }
+
+{
+const { nextWet } = require("../src/weather");
+const NOW = Date.parse("2026-12-28T06:20:00Z"); // 14:20 in Taipei
+const data = (codes, chance, current = 1) => ({ utc_offset_seconds: 28800, current: { weather_code: current },
+  hourly: { time: codes.map((_, i) => `2026-12-28T${14 + i}:00`), weather_code: codes, precipitation_probability: chance } });
+test("rain alert: the first likely wet hour, as a real moment whatever the city's time zone", () => {
+  assert.deepStrictEqual(nextWet(data([1, 61, 61], [0, 80, 90]), NOW), { at: Date.parse("2026-12-28T07:00:00Z"), kind: "Rain", icon: "🌧️", chance: 80 });
+  assert.strictEqual(nextWet(data([1, 1, 73], [0, 0, 70]), NOW).kind, "Snow");
+  assert.strictEqual(nextWet(data([1, 95], [0, 70]), NOW).kind, "Thunderstorm");
+});
+test("rain alert: none while it rains, for an unlikely shower, past hours, or dry and broken data", () => {
+  assert.strictEqual(nextWet(data([61, 61], [90, 90], 61), NOW), null);
+  assert.strictEqual(nextWet(data([1, 61], [0, 30]), NOW), null);
+  assert.strictEqual(nextWet(data([61, 1], [90, 0]), NOW), null);
+  assert.strictEqual(nextWet(data([1, 2, 3, 45], [0, 0, 0, 0]), NOW), null);
+  assert.strictEqual(nextWet({}, NOW), null);
+  assert.strictEqual(nextWet(data([1, 61]), NOW).chance, null); // no probability in the answer: the code decides
+});
+}

@@ -158,6 +158,8 @@ function nextToast() {
   // Windows notifications get buttons (#225)
   $("tActs").hidden = !t.actions;
   if (t.actions) {
+    $("tActs").querySelector('[data-act="done"]').hidden = !t.actions.done; // to-do reminders: Done and Snooze
+    $("tActs").querySelector('[data-act="open"]').hidden = t.actions.open === false;
     $("tActs").querySelector('[data-act="reply"]').hidden = !t.actions.reply;
     $("tActs").querySelector('[data-act="dismiss"]').hidden = !t.actions.dismiss;
   }
@@ -196,7 +198,11 @@ $("tActs").addEventListener("click", e => {
   if (!b || !t) return;
   e.stopPropagation();
   const act = b.dataset.act;
-  if (act === "open" || act === "reply") window.bridge.openNotification(t.id);
+  if (t.todo) {
+    if (act === "snooze") window.TodoPanel.snooze(t.todo);
+    else if (act === "done") window.TodoPanel.complete(t.todo.id).then(ok => { if (!ok) toast({ app: "To-do", title: tr("Couldn't mark it done"), body: t.title, svg: NOTE_ICONS.alert, color: "#e8453c", panel: "todoPanel" }); });
+  }
+  else if (act === "open" || act === "reply") window.bridge.openNotification(t.id);
   else if (act === "snooze") setTimeout(() => toast({ ...t, app: `${tr(t.app).split(" · ")[0]} · ${tr("snoozed")}` }), SNOOZE_MS);
   else if (act === "dismiss") window.bridge.dismissNotification(t.id);
   endToast();
@@ -319,6 +325,8 @@ function batteryWarningText(level, seconds) {
 }
 
 // ---- timer + calendar ----
+let pickMin = null; // minutes being set by scrolling over the clock
+const pickHint = () => pickMin ? tr("Starts when you stop") : timerEnd > Date.now() ? tr("Cancels the timer") : tr("No timer running");
 let timerTotal = 0; // length of the running timer, for the focus bar
 window.bridge.onTimer(end => { timerTotal = end ? Math.max(0, end - Date.now()) : 0; timerEnd = end; render(); });
 // a Pomodoro focus round is running: results stay in the pill instead of opening the notch
@@ -661,7 +669,8 @@ function render() {
   setText($("clock"), d.toLocaleTimeString(loc(), { hour: "numeric", minute: "2-digit" }));
   setText($("rowTime"), $("clock").textContent); // stands in for the music bars while no song plays
   setText($("pillTime"), $("clock").textContent);
-  setText(date, showVol ? tr("Volume {n}%", { n: Math.round(volume * 100) }) : d.toLocaleDateString(loc(), { weekday: "short", day: "numeric", month: "short" }));
+  if (pickMin !== null) setText($("clock"), fmt(pickMin * 60)); // scrolling over the clock: the timer being set
+  setText(date, pickMin !== null ? pickHint() : showVol ? tr("Volume {n}%", { n: Math.round(volume * 100) }) : d.toLocaleDateString(loc(), { weekday: "short", day: "numeric", month: "short" }));
   date.classList.toggle("vol", showVol);
 
   if (track) {
@@ -734,6 +743,14 @@ function render() {
       if (soon) chip = `${event.title} ${when}`;
       if (mins <= 5 && eventPeeked !== event.start) { eventPeeked = event.start; toast({ quiet: true, app: "Calendar", svg: NOTE_ICONS.calendar, color: "#e8453c", title: event.title, body: mins <= 0 ? tr("Starting now") : tr("Starts in {n} min", { n: mins }), link: event.link && mins <= 10 ? event.link : undefined }); }
     }
+  }
+  // rain or snow within the hour: in the pill, and one pop-up
+  const wet = rainSoon(now);
+  if (wet) {
+    const text = tr("{what} at {time}", { what: tr(wet.kind), time: new Date(wet.at).toLocaleTimeString(loc(), { hour: "numeric", minute: "2-digit" }) });
+    if (!chip) chip = `${wet.icon} ${text}`;
+    if (!side) side = `${wet.icon} ${text}`;
+    announceRain(wet, text, now);
   }
   // nothing else to say: the weather
   if (!side && wx) side = wx.error ? "" : `${wx.icon} ${wx.temp}°${wx.unit}`;
@@ -1148,7 +1165,7 @@ const full = notch.querySelector(".full"), musicColumn = $("music"), toolRail = 
 const homeBase = { activity: full.querySelector(".claude"), music: musicColumn, status: full.querySelector(".stat") };
 const PANELS = [...musicColumn.querySelectorAll(".panel")].map(p => p.id);
 // to-do deadline reminders (todo-panel.js decides when); clicking one opens the to-do panel
-window.TodoPanel.notify = (task, when) => toast({ app: "To-do", title: task.text, body: when, svg: NOTE_ICONS.calendar, color: "#f59e0b", panel: "todoPanel", ms: 10000 });
+window.TodoPanel.notify = (task, when) => toast({ app: "To-do", title: task.text, body: when, svg: NOTE_ICONS.calendar, color: "#f59e0b", panel: "todoPanel", ms: 10000, todo: task, actions: { done: true, open: false } });
 const OPENED = { dashPanel: () => { prefetchQuick(); drawHello(); closeMixer(); }, phonePanel: startPhone, iphonePanel: () => window.IphonePanel.open(), linksPanel: loadLinks, notesPanel: window.NotesPanel.open, todayPanel: window.TodayPanel.open, todoPanel: window.TodoPanel.open, clockPanel: drawClocks, timerPanel: () => { drawTimer(); drawFocusStats(); }, colorPanel: drawColors, sysPanel: drawSys, aiPanel: () => { drawAi(); drawLimits(true); }, devPanel: drawDev };
 const { defaults: defaultHome } = window.HomeLayout;
 // the Today panel reads the next event and the running timer from here (renderer/today-panel.js, zh-TW fork)
@@ -1515,6 +1532,20 @@ notch.addEventListener("drop", e => {
 
 // ---- weather + downloads ----
 window.bridge.onWeather(w => { wx = w; render(); });
+// the heads-up before rain or snow (zh-TW fork; weather.js nextWet finds it). Nothing until the settings arrive
+const RAIN_LEAD_MS = 60 * 60000, RAIN_SAME_MS = 3 * 3600000;
+function rainSoon(now) {
+  const wet = theme.rainAlert && wx && !wx.error && wx.wet;
+  return wet && wet.at > now && wet.at - now <= RAIN_LEAD_MS ? wet : null;
+}
+// a new forecast often moves the same rain by an hour or two: that is not told again
+function announceRain(wet, title, now) {
+  if (Math.abs(wet.at - (Number(localStorage.rainTold) || 0)) < RAIN_SAME_MS) return;
+  localStorage.rainTold = wet.at;
+  const n = Math.max(1, Math.round((wet.at - now) / 60000));
+  toast({ quiet: true, app: "Weather", badge: wet.icon, color: "#0a84ff", title,
+    body: wet.chance === null ? tr("In about {n} min in {place}.", { n, place: wx.place }) : tr("In about {n} min in {place}. Chance: {p}%.", { n, place: wx.place, p: wet.chance }) });
+}
 window.bridge.onDownloads(list => { dls = list; render(); });
 window.bridge.onUpdateAvailable(v => toast({ update: true, app: "Islet", svg: NOTE_ICONS.update, color: "#30d158", title: tr("Islet {version} is available", { version: v }), body: tr("Click to view the update in Settings."), ms: 10000 }));
 window.bridge.onDownloadDone(d => toast({ quiet: true, id: d.id, app: "Downloads", svg: NOTE_ICONS.download, color: "#0a84ff", title: d.name, body: tr("Downloaded. Click to show in folder.") }));
@@ -1614,12 +1645,25 @@ $("clockAdd").onchange = e => { const c = e.target.value; if (c && !cities.inclu
 // ---- timer and focus: the same timers as the tray, plus the stopwatch ----
 function drawTimer() {
   const now = Date.now(), left = Math.max(0, (timerEnd - now) / 1000);
-  if (timerEnd > now) { $("timerBig").textContent = fmt(left); $("timerWhat").textContent = tlabel(timerLabel); }
+  if (pickMin !== null) { $("timerBig").textContent = fmt(pickMin * 60); $("timerWhat").textContent = pickHint(); }
+  else if (timerEnd > now) { $("timerBig").textContent = fmt(left); $("timerWhat").textContent = tlabel(timerLabel); }
   else if (stopwatchStart) { $("timerBig").textContent = fmt((now - stopwatchStart) / 1000); $("timerWhat").textContent = tr("Stopwatch"); }
   else { $("timerBig").textContent = "0:00"; $("timerWhat").textContent = tr("No timer running"); }
   $("timerSub").textContent = timerEnd > now ? tr("Running") : tr("Pick a length");
   $("swBtn").textContent = stopwatchStart ? tr("Stop stopwatch") : tr("Stopwatch");
 }
+// scroll over the clock or the big timer to set one (timer-wheel.js)
+const wheelTimer = window.TimerWheel.create({
+  remaining: () => window.Today.minutesLeft(timerEnd),
+  blocked: () => timerEnd > Date.now() && timerLabel !== "Timer", // a Pomodoro phase
+  show: min => { pickMin = min; render(); drawTimer(); },
+  start: min => window.bridge.timerStart(min),
+});
+for (const id of ["clock", "timerDial"]) $(id).addEventListener("wheel", e => {
+  if (e.ctrlKey) return;
+  e.preventDefault();
+  wheelTimer(e.deltaY);
+}, { passive: false });
 $("timerChips").onclick = e => {
   const b = e.target.closest("button");
   if (!b) return;

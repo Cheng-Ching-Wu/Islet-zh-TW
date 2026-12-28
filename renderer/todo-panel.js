@@ -1,6 +1,6 @@
 (() => {
   const { tr, locale } = window.I18N;
-  const { deadline, deadlineState, setDone, reminderAt, reminderKey, dueReminders, parseQuickAdd } = window.TodoModel;
+  const { deadline, deadlineState, setDone, reminderAt, reminderKey, dueReminders, dueSnoozes, parseQuickAdd } = window.TodoModel;
   const $ = id => document.getElementById(id);
   const node = (tag, props) => Object.assign(document.createElement(tag), props);
   const button = (text, title = text, className = "link") => {
@@ -96,13 +96,19 @@
     const kept = [...reminded(), ...keys].filter(k => live.has(k)); // forget deleted tasks and old deadlines
     localStorage.setItem(REMINDED, JSON.stringify([...new Set(kept)]));
   }
+  // "Snooze 10 min" on a reminder; kept in localStorage too, so a restart doesn't lose it
+  const SNOOZED = "todoSnoozed", SNOOZE_MS = 10 * 60000;
+  const snoozed = () => { try { return JSON.parse(localStorage.getItem(SNOOZED)) || {}; } catch { return {}; } };
   // from settings, through the theme; none until it arrives, so a start never reminds with the wrong timing
   let remindSettings = null, loaded = false;
   function checkReminders() {
     if (!remindSettings || !loaded) return;
-    const due = dueReminders(tasks, Date.now(), reminded(), remindSettings);
+    const fresh = dueReminders(tasks, Date.now(), reminded(), remindSettings);
+    const waiting = snoozed(), again = dueSnoozes(tasks, Date.now(), waiting);
+    if (Object.keys(waiting).length !== Object.keys(again.keep).length) localStorage.setItem(SNOOZED, JSON.stringify(again.keep));
+    const due = [...fresh, ...again.due];
     if (!due.length) return;
-    markReminded(due.map(reminderKey)); // with reminders off they are passed over, so turning them on doesn't bring a pile
+    markReminded(fresh.map(reminderKey)); // with reminders off they are passed over, so turning them on doesn't bring a pile
     if (remindSettings.on) for (const task of due) window.TodoPanel.notify?.(task, deadlineLabel(task.due, false, new Date()).text);
   }
 
@@ -497,6 +503,12 @@
         return item ? setDone(current, childId, !item.done) : current;
       });
     },
+    // the reminder pop-up's buttons (notch.js)
+    complete(id) {
+      const parent = tasks.find(task => task.id === id || task.children?.some(child => child.id === id));
+      return parent ? update(parent.id, current => setDone(current, current.id === id ? null : id, true)) : Promise.resolve(true);
+    },
+    snooze(task) { localStorage.setItem(SNOOZED, JSON.stringify({ ...snoozed(), [reminderKey(task)]: Date.now() + SNOOZE_MS })); },
     setReminders(settings) {
       const ok = settings && typeof settings.on === "boolean" && Number.isFinite(settings.lead) && /^\d{2}:\d{2}$/.test(settings.time);
       remindSettings = ok ? settings : { on: true, lead: 15, time: "09:00" };

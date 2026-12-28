@@ -59,6 +59,7 @@
       <span id="tBody"></span>
       <i class="tbar" id="tBar" hidden><i id="tFill"></i></i>
       <div class="tacts" id="tActs" hidden>
+        <button type="button" data-act="done" hidden>Done</button>
         <button type="button" data-act="open">Open</button>
         <button type="button" data-act="reply" hidden>Reply in app</button>
         <button type="button" data-act="snooze" title="Show this again in 10 minutes">Snooze 10 min</button>
@@ -174,7 +175,7 @@
       </section>
       <section class="panel" id="timerPanel" hidden aria-label="Timer and focus">
         <header><b>Timer and focus</b><span class="dsub" id="timerSub">Pick a length</span></header>
-        <div class="tbig"><strong id="timerBig">0:00</strong><small id="timerWhat">No timer running</small></div>
+        <div class="tbig" id="timerDial" title="Scroll to set a timer"><strong id="timerBig">0:00</strong><small id="timerWhat">No timer running</small></div>
         <div class="chips" id="timerChips"><button data-min="5">5 min</button><button data-min="15">15 min</button><button data-min="25">25 min</button><button data-min="50">50 min</button><button data-min="pomodoro">Pomodoro</button><button data-min="0">Cancel</button><button id="swBtn">Stopwatch</button></div>
         <p class="fstats" id="focusStats"></p>
       </section>
@@ -279,7 +280,7 @@
       </div>
     </div>
     <section class="stat" aria-label="Time and battery">
-      <div class="home-title"><time id="clock"></time></div>
+      <div class="home-title"><time id="clock" title="Scroll to set a timer"></time></div>
       <small id="date"></small>
       <div class="reccard" id="recCard" hidden>
         <span class="rech"><i aria-hidden="true"></i><b id="recTime"></b><small id="recWhat"></small></span>
@@ -352,6 +353,7 @@
 <script src="notes-panel.js"></script>
 <script src="today-panel.js"></script>
 <script src="charge-edge.js"></script>
+<script src="timer-wheel.js"></script>
 <script src="../src/git-graph.js"></script>
 <script src="git-graph-panel.js"></script>
 <script src="iphone-panel.js"></script>

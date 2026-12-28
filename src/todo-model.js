@@ -45,6 +45,18 @@
     return out;
   }
 
+  // Snoozed reminders: { reminderKey: when to show it again }. `due` are the tasks to show now, `keep` what still waits.
+  // A task finished, deleted or given another deadline meanwhile drops out
+  function dueSnoozes(list, now, snoozed) {
+    const due = [], keep = {};
+    for (const task of list.flatMap(parent => [parent, ...(parent.children || [])])) {
+      const until = !task.done && task.due ? snoozed[reminderKey(task)] : undefined;
+      if (!Number.isFinite(until)) continue;
+      if (now >= until) due.push(task); else keep[reminderKey(task)] = until;
+    }
+    return { due, keep };
+  }
+
   // ---- quick add: a date and/or time written in the task becomes its deadline and leaves the text ----
   // "繳電費 明天 15:00", "明天下午三點開會", "週五交報告", "12/24 聚餐", "call mom tomorrow 3pm".
   // A bare "3點" counts only with 上午/下午/... before it or nothing after it, so "買3點心" stays text.
@@ -116,7 +128,7 @@
     return { text, due: deadline({ date, time }) };
   }
 
-  const api = { deadline, deadlineState, setDone, reminderAt, reminderKey, dueReminders, parseQuickAdd };
+  const api = { deadline, deadlineState, setDone, reminderAt, reminderKey, dueReminders, dueSnoozes, parseQuickAdd };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.TodoModel = api;
 })(globalThis);
