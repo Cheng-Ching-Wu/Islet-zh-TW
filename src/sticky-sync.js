@@ -2,13 +2,15 @@
 // after PinNote's folder sync. Islet never talks to a server: the drive's own app moves the files.
 //
 //   <chosen folder>/Islet Sync/
-//     notes/<id>.json     one file per note: title, text, tags, colour, created and modified times
+//     notes/<id>.json     one file per note: title, text, tags, colour, place in the list, created and modified times
 //     deleted/<id>.json   a note deleted for good, kept 90 days so other computers delete it too
 //
 // Window position, size, on desktop, on top and collapsed stay per computer.
 // Merge: three-way, field by field, against the state of the last sync (the "base"). When both sides changed
 // the same field the newer note wins; tags merge as sets. A title or text that loses is not thrown away: it
 // becomes a separate note marked as a conflicted copy. A deletion only wins over edits made before it.
+// The place in the list goes by when the note was last dragged (orderAt), apart from modifiedAt: moving a note
+// is not an edit, so it neither wins over another computer's text nor brings back a deleted note.
 // Copies the drive makes on a conflict (`<id> (1).json`, `<id>-PC.json`) are merged in and removed.
 // Local state (folder, base, local deletions) is in userData/sticky-sync.json.
 const fs = require("fs");
@@ -28,11 +30,18 @@ const ID = /^[a-z0-9]{4,24}$/;
 // ---- the synced part of a note ----
 function synced(n) {
   const c = stickies.clean(n);
-  return { id: c.id, title: c.title, text: c.text, tags: c.tags, color: c.color, at: c.at, modifiedAt: c.modifiedAt };
+  return { id: c.id, title: c.title, text: c.text, tags: c.tags, color: c.color, at: c.at, modifiedAt: c.modifiedAt, order: c.order, orderAt: c.orderAt };
 }
 const sameTags = (a, b) => JSON.stringify([...(a || [])].sort()) === JSON.stringify([...(b || [])].sort());
 const same = (a, b, k) => k === "tags" ? sameTags(a?.tags, b?.tags) : a?.[k] === b?.[k];
-const sameNote = (a, b) => !!a && !!b && KEYS.every(k => same(a, b, k));
+const samePlace = (a, b) => (a.order ?? null) === (b.order ?? null) && (a.orderAt || 0) === (b.orderAt || 0);
+const sameNote = (a, b) => !!a && !!b && KEYS.every(k => same(a, b, k)) && samePlace(a, b);
+// the last one dragged; when neither was, the folder's, so all computers end up with the same list.
+// A file written by an Islet without places has none: this computer's is kept.
+function mergePlace(local, remote) {
+  const from = !Number.isFinite(remote.order) ? local : !Number.isFinite(local.order) || (remote.orderAt || 0) >= (local.orderAt || 0) ? remote : local;
+  return { order: from.order ?? null, orderAt: from.orderAt || 0 };
+}
 
 // tags as sets: what both kept, plus what either side added since the base
 function mergeTags(base, local, remote) {
@@ -47,7 +56,7 @@ function mergeNote(base, local, remote) {
   if (!remote) return { note: local, conflict: null };
   const newer = (remote.modifiedAt || 0) > (local.modifiedAt || 0) ? remote : local;
   const older = newer === local ? remote : local;
-  const out = { id: local.id, at: Math.min(local.at, remote.at), modifiedAt: Math.max(local.modifiedAt || 0, remote.modifiedAt || 0) };
+  const out = { id: local.id, at: Math.min(local.at, remote.at), modifiedAt: Math.max(local.modifiedAt || 0, remote.modifiedAt || 0), ...mergePlace(local, remote) };
   let lost = false;
   for (const k of KEYS) {
     if (same(local, remote, k)) { out[k] = local[k]; continue; }

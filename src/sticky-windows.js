@@ -199,6 +199,17 @@ function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult, s
     return { ok: true, value: true };
   }
 
+  // dragged in the Notes panel to where another note is
+  function move(id, targetId) {
+    const next = stickies.move(all(), id, targetId);
+    if (next === all()) return { ok: true, value: true };
+    const r = store(next);
+    if (!r.ok) return r;
+    changed();
+    publish();
+    return { ok: true, value: true };
+  }
+
   // ---- the notch's Notes panel: only lists the notes; they are written on the desktop ----
   // bring a note forward: its window if it is on the desktop, else put it back there
   function show(id) {
@@ -214,6 +225,7 @@ function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult, s
   ipcMain.handle("stickiesGet", () => all());
   ipcMain.handle("stickyNew", () => add("", { onDesktop: true })); // a new note opens on the desktop, ready for its title
   ipcMain.handle("stickyShow", (_, id) => show(id));
+  ipcMain.handle("stickyMove", (_, id, targetId) => move(id, targetId));
 
   // ---- a note window, about its own note ----
   const mine = e => byWc.get(e.sender.id);

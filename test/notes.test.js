@@ -116,6 +116,27 @@ test("sticky notes: a new note takes the next colour, and the title is the first
   assert.strictEqual(n.color, "blue");
   assert.strictEqual(stickies.title(n), "first line");
 });
+test("sticky notes: dragging moves one note, and the order survives saving", () => {
+  const ids = list => list.map(s => s.id[0]).join("");
+  let list = stickies.cleanList(["aaaa", "bbbb", "cccc", "dddd"].map(id => ({ id }))); // from before notes had places
+  assert.strictEqual(ids(list), "abcd");
+  const moved = stickies.move(list, "aaaa", "cccc", 5);
+  assert.strictEqual(ids(moved), "bcad");
+  assert.deepStrictEqual(moved.filter(s => s.orderAt).map(s => s.id), ["aaaa"], "only the dragged note changes");
+  assert.strictEqual(moved.find(s => s.id === "aaaa").modifiedAt, list[0].modifiedAt, "moving is not an edit");
+  assert.strictEqual(ids(stickies.cleanList([...moved].reverse())), "bcad");
+  assert.strictEqual(ids(stickies.move(list, "dddd", "aaaa")), "dabc");
+  assert.strictEqual(ids(stickies.move(list, "aaaa", "dddd")), "bcda");
+  assert.strictEqual(stickies.move(list, "aaaa", "gone"), list);
+  assert.strictEqual(ids(stickies.cleanList([...moved, stickies.create(moved)])).slice(0, 4), "bcad", "a new note goes last");
+  // always between the same two neighbours: numbered again when there is no room left
+  for (let i = 0; i < 200; i++) {
+    const want = [...list], [x] = want.splice(3, 1);
+    want.splice(1, 0, x);
+    list = stickies.cleanList(stickies.move(list, list[3].id, list[1].id, i));
+    assert.strictEqual(ids(list), ids(want));
+  }
+});
 test("sticky notes: a title stays on one line, is capped, and names the note when set", () => {
   const n = stickies.clean({ id: "abcd1234", title: "Groceries\r\nfor Friday" + "x".repeat(200), text: "milk" });
   assert.ok(!/[\r\n]/.test(n.title));

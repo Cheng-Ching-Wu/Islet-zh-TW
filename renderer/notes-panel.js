@@ -3,7 +3,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const tr = (text, vars) => window.I18N.tr(text, vars);
-  let items = [], activeTag = "";
+  let items = [], activeTag = "", dragging = null; // dragging: the id of the note being dragged
   // the title-bar colours of a note on the desktop (renderer/sticky.css, after PinNote)
   const COLORS = { yellow: "#fcec8f", blue: "#c2dcf7", green: "#c3eabb", pink: "#f8c8dc", purple: "#dccdf7", gray: "#dededb" };
   const showResult = r => { $("notesErr").hidden = r.ok; if (!r.ok) $("notesErr").textContent = tr("Not saved ({error})", { error: r.error }); return r.ok; };
@@ -14,6 +14,33 @@
   const firstLine = text => String(text || "").split(/\r?\n/).map(l => plainLine(rowLine(l))).find(l => l && !/^(```|(?:[-*_]\s*){3,}$)/.test(l)) || "";
   const title = s => (s.title?.trim() || firstLine(s.text) || tr("Empty note")).slice(0, 60);
   const make = (tag, props) => Object.assign(document.createElement(tag), props);
+
+  const move = async (id, target) => showResult(await window.bridge.stickyMove(id, target));
+  const place = id => items.findIndex(n => n.id === id);
+  // reorder by dragging a note onto another, or with Alt+left / Alt+right on the focused one
+  function wireDrag(li, b, id) {
+    const clear = () => li.classList.remove("before", "after");
+    b.draggable = true;
+    b.ondragstart = e => { dragging = id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", ""); li.classList.add("dragging"); };
+    b.ondragend = () => { dragging = null; draw(); }; // also shows what changed during the drag
+    li.ondragover = e => {
+      if (!dragging || dragging === id) return;
+      e.preventDefault();
+      li.classList.add(place(dragging) < place(id) ? "after" : "before"); // the side it will land on
+    };
+    li.ondragleave = e => { if (!li.contains(e.relatedTarget)) clear(); };
+    li.ondrop = e => {
+      if (!dragging) return;
+      e.preventDefault(); clear();
+      if (dragging !== id) move(dragging, id);
+    };
+    b.onkeydown = async e => {
+      if (!e.altKey || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+      e.preventDefault(); e.stopPropagation();
+      const target = (e.key === "ArrowLeft" ? li.previousElementSibling : li.nextElementSibling)?.dataset.id;
+      if (target && await move(id, target)) $("stickyList").querySelector(`[data-id="${id}"] .snote`)?.focus();
+    };
+  }
 
   function draw() {
     const { normalizeTags, tagKey, parseQuery, matches } = window.NoteTags;
@@ -43,6 +70,8 @@
         make("span", { textContent: title(n) }),
         make("small", { textContent: n.onDesktop ? tr("on desktop") : tr("put away") }));
       b.onclick = async () => showResult(await window.bridge.stickyShow(n.id));
+      li.dataset.id = n.id;
+      wireDrag(li, b, n.id);
       li.append(b);
       if (n.tags?.length) {
         const tagLine = make("small", { className: "snote-tags", textContent: n.tags.map(tag => `#${tag}`).join(" · ") });
@@ -55,7 +84,7 @@
     $("stickyList").replaceChildren(...rows);
   }
 
-  window.bridge.onStickies(list => { items = list; draw(); });
+  window.bridge.onStickies(list => { items = list; if (!dragging) draw(); }); // a redraw would end the drag
   $("stickySearch").oninput = draw;
   $("notesErr").onclick = () => { $("notesErr").hidden = true; };
   $("stickyNew").onclick = async () => showResult(await window.bridge.stickyNew());

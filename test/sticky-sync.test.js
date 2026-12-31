@@ -55,6 +55,25 @@ test("sticky sync: per-computer fields (desktop, position) are not touched by a 
   assert.equal(p.writes.length, 0);
 });
 
+test("sticky sync: the place in the list follows the last drag, apart from edits and deletions", () => {
+  const n = note("aaaa1", { text: "v1", order: 1000 }), b = { ...base(n), order: 1000, orderAt: 0 };
+  // dragged here, edited there: both survive, and the drag doesn't make this side's text newer
+  let p = run({ local: [{ ...n, order: 5000, orderAt: 50 }], base: { aaaa1: b }, remote: { aaaa1: { ...b, text: "v2", modifiedAt: 7 } } });
+  assert.deepEqual([p.local[0].text, p.local[0].order, p.writes[0].order, p.report.conflicts], ["v2", 5000, 5000, 0]);
+  // dragged on both: the later one
+  p = run({ local: [{ ...n, order: 5000, orderAt: 50 }], base: { aaaa1: b }, remote: { aaaa1: { ...b, order: 9000, orderAt: 60 } } });
+  assert.deepEqual([p.local[0].order, p.writes.length], [9000, 0]);
+  // never dragged: every computer takes the folder's
+  p = run({ local: [n], base: {}, remote: { aaaa1: { ...b, order: 3000 } } });
+  assert.deepEqual([p.local[0].order, p.writes.length], [3000, 0]);
+  // a file from an older Islet has no place: this one's is kept and written
+  p = run({ local: [n], base: { aaaa1: b }, remote: { aaaa1: base(n) } });
+  assert.deepEqual([p.local[0].order, p.writes[0].order], [1000, 1000]);
+  // dragging a note deleted elsewhere doesn't bring it back
+  p = run({ local: [{ ...n, order: 5000, orderAt: 50 }], base: { aaaa1: b }, remote: {}, remoteDeleted: { aaaa1: 20 } });
+  assert.equal(p.local.length, 0);
+});
+
 test("sticky sync: a deletion wins over older edits and is passed on as a tombstone", () => {
   const n = note("aaaa1", { text: "x", modifiedAt: 10 });
   const p = run({ local: [n], base: { aaaa1: base(n) }, remote: { aaaa1: base(n) }, remoteDeleted: { aaaa1: 20 } });

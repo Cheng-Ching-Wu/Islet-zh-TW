@@ -101,6 +101,7 @@ contextBridge.exposeInMainWorld("bridge", {
   onStickies: on("stickies"),
   stickiesGet: () => ipcRenderer.invoke("stickiesGet"),
   stickyNew: () => ipcRenderer.invoke("stickyNew"),
+  stickyMove: (id, targetId) => ipcRenderer.invoke("stickyMove", id, targetId), // drag a note to where another one is in the list
   stickyShow: id => ipcRenderer.invoke("stickyShow", id), // bring the note forward on the desktop (or put it back there)
   todosGet: () => ipcRenderer.invoke("todosGet"),
   todosSave: list => ipcRenderer.invoke("todosSave", list),
