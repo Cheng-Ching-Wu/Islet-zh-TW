@@ -43,15 +43,17 @@ test("a folder that doesn't exist throws instead of pretending to save", () => {
 // the panel does not edit note content. A desktop note flushes its unfinished edit in renderer/sticky.js.
 test("the Notes panel lists notes by title and brings one forward on the desktop; New note opens one there", async () => {
   const vm = require("vm"), source = fs.readFileSync(path.join(__dirname, "../renderer/notes-panel.js"), "utf8"), calls = [];
-  const el = () => ({ style: {}, dataset: {}, children: [], hidden: true, textContent: "", className: "", value: "", setAttribute() {}, append(...c) { this.children.push(...c); }, replaceChildren(...c) { this.children = c; } });
+  const box = { left: 0, top: 0, right: 500, bottom: 300 };
+  const el = () => ({ style: {}, dataset: {}, children: [], hidden: true, textContent: "", className: "", value: "", classList: { add() {}, remove() {}, toggle() {} }, offsetParent: { getBoundingClientRect: () => box }, getBoundingClientRect: () => box, querySelector() { return this.span ||= el(); }, addEventListener() {}, focus() {}, contains: () => false, setAttribute() {}, append(...c) { this.children.push(...c); }, replaceChildren(...c) { this.children = c; } });
   const nodes = {}, $ = id => (nodes[id] ||= el());
   const bridge = {
     onStickies: fn => { bridge.push = fn; },
     stickyShow: async id => { calls.push(["show", id]); return { ok: true }; },
+    stickyDelete: async id => { calls.push(["delete", id]); return { ok: true }; },
     stickyNew: async () => { calls.push(["new"]); return { ok: false, error: "disk full" }; },
   };
   const I18N = { locale: () => "en", tr: (s, v) => v ? s.replace(/\{(\w+)\}/g, (_, k) => v[k]) : s };
-  const context = { document: { createElement: el, getElementById: $ }, window: { bridge, I18N, NoteTags: require("../src/note-tags") } };
+  const context = { setTimeout: () => 1, clearTimeout() {}, document: { createElement: el, getElementById: $, addEventListener() {} }, window: { addEventListener() {}, bridge, I18N, NoteTags: require("../src/note-tags") } };
   vm.runInNewContext(source, context);
   bridge.push([
     { id: "note01", title: "Groceries", text: "milk", color: "blue", onDesktop: true },
@@ -62,6 +64,14 @@ test("the Notes panel lists notes by title and brings one forward on the desktop
   assert.deepStrictEqual(rows.map(r => r.children[2].textContent), ["on desktop", "put away"]);
   await rows[1].onclick();
   assert.deepStrictEqual(calls, [["show", "note02"]]);
+  // right-click: Delete asks for a second click
+  nodes.stickyList.children[1].oncontextmenu({ preventDefault() {}, clientX: 20, clientY: 20 });
+  assert.strictEqual(nodes.stickyMenu.hidden, false);
+  await nodes.stickyDelete.onclick();
+  assert.strictEqual(calls.length, 1, "the first click deletes nothing");
+  await nodes.stickyDelete.onclick();
+  assert.deepStrictEqual(calls.at(-1), ["delete", "note02"]);
+  assert.strictEqual(nodes.stickyMenu.hidden, true);
   nodes.stickySearch.value = "#work friday";
   nodes.stickySearch.oninput();
   assert.strictEqual(nodes.stickyList.children[0].children[0].children[1].textContent, "Plan for Friday");

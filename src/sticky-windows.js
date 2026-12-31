@@ -225,6 +225,7 @@ function register({ app, BrowserWindow, screen, ipcMain, tr, send, saveResult, s
   ipcMain.handle("stickiesGet", () => all());
   ipcMain.handle("stickyNew", () => add("", { onDesktop: true })); // a new note opens on the desktop, ready for its title
   ipcMain.handle("stickyShow", (_, id) => show(id));
+  ipcMain.handle("stickyDelete", (_, id) => find(id) ? remove(id) : { ok: true, value: true });
   ipcMain.handle("stickyMove", (_, id, targetId) => move(id, targetId));
 
   // ---- a note window, about its own note ----

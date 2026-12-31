@@ -987,6 +987,13 @@ button.link:hover { background: var(--secondary); }
 /* every rule starts with .panel so the general .panel ul / .panel li button rules can't override it */
 .panel .slist { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 6px; }
 .panel .slist li { min-width: 0; border-radius: 9px; }
+.panel .slist li.menu-open .snote { background: var(--secondary); color: #fafafa; }
+.panel .snote-menu { position: absolute; z-index: 5; min-width: 176px; padding: 4px; border-radius: 9px; background: #27272a; box-shadow: 0 0 0 1px #ffffff1f, 0 8px 24px #00000080; }
+.panel .snote-menu[hidden] { display: none; }
+.panel .snote-menu button { width: 100%; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: #f87171; font: inherit; font-size: 12.5px; text-align: left; white-space: nowrap; outline: none; }
+.panel .snote-menu button:hover, .panel .snote-menu button:focus-visible { background: #ffffff14; }
+.panel .snote-menu button.armed { background: #dc2626; color: #fff; }
+.panel .snote-menu svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .panel .slist li.dragging { opacity: .45; }
 .panel .slist li.before { box-shadow: -3px 0 0 var(--accent); }
 .panel .slist li.after { box-shadow: 3px 0 0 var(--accent); }

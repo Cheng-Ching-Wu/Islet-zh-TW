@@ -42,7 +42,47 @@
     };
   }
 
+  // right-click (or the menu key) on a note: delete it, on a second click as in the note's own menu
+  const menu = $("stickyMenu"), del = $("stickyDelete");
+  let menuFor = null, armed = null;
+  function disarm() { clearTimeout(armed); armed = null; del.classList.remove("armed"); del.querySelector("span").textContent = tr("Delete"); }
+  function closeMenu(refocus = false) {
+    if (menu.hidden) return;
+    const id = menuFor;
+    menuFor = null; menu.hidden = true; disarm();
+    for (const li of $("stickyList").children) li.classList.remove("menu-open");
+    if (refocus) $("stickyList").querySelector(`[data-id="${id}"] .snote`)?.focus();
+  }
+  function openMenu(e, li, id) {
+    e.preventDefault();
+    closeMenu();
+    menuFor = id; menu.hidden = false; disarm();
+    li.classList.add("menu-open");
+    // at the pointer (from the keyboard: at the note), kept inside the panel
+    const p = $("notesPanel").getBoundingClientRect(), at = menu.offsetParent.getBoundingClientRect(), r = li.getBoundingClientRect();
+    const x = e.clientX || r.left + 12, y = e.clientY || r.top + 24;
+    menu.style.left = `${Math.max(p.left + 4, Math.min(x, p.right - menu.offsetWidth - 4)) - at.left}px`;
+    menu.style.top = `${Math.max(p.top + 4, Math.min(y, p.bottom - menu.offsetHeight - 4)) - at.top}px`;
+    del.focus({ preventScroll: true });
+  }
+  del.onclick = async () => {
+    if (!armed) {
+      del.classList.add("armed"); del.querySelector("span").textContent = tr("Click again to delete");
+      armed = setTimeout(disarm, 3000);
+      return;
+    }
+    const id = menuFor;
+    closeMenu();
+    showResult(await window.bridge.stickyDelete(id));
+  };
+  menu.oncontextmenu = e => e.preventDefault();
+  menu.onkeydown = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenu(true); } }; // not the whole notch
+  document.addEventListener("pointerdown", e => { if (!menu.contains(e.target)) closeMenu(); });
+  $("stickyList").addEventListener("scroll", () => closeMenu());
+  window.addEventListener("blur", () => closeMenu());
+
   function draw() {
+    if (menuFor && !items.some(n => n.id === menuFor)) closeMenu(); // deleted meanwhile
     const { normalizeTags, tagKey, parseQuery, matches } = window.NoteTags;
     const query = parseQuery($("stickySearch").value);
     const filters = $("stickyTagFilters");
@@ -71,6 +111,8 @@
         make("small", { textContent: n.onDesktop ? tr("on desktop") : tr("put away") }));
       b.onclick = async () => showResult(await window.bridge.stickyShow(n.id));
       li.dataset.id = n.id;
+      li.classList.toggle("menu-open", n.id === menuFor);
+      li.oncontextmenu = e => openMenu(e, li, n.id);
       wireDrag(li, b, n.id);
       li.append(b);
       if (n.tags?.length) {
@@ -88,7 +130,7 @@
   $("stickySearch").oninput = draw;
   $("notesErr").onclick = () => { $("notesErr").hidden = true; };
   $("stickyNew").onclick = async () => showResult(await window.bridge.stickyNew());
-  async function open() { items = await window.bridge.stickiesGet(); draw(); }
+  async function open() { closeMenu(); items = await window.bridge.stickiesGet(); draw(); }
 
   window.NotesPanel = { open, draw };
 })();
