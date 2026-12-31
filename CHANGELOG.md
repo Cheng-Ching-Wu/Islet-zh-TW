@@ -2,6 +2,12 @@
 
 本檔只記錄 Islet-zh-TW 分支自己的變更。上游功能的變更請見 https://github.com/goprocker/Islet/releases 。
 
+## [2.6.42-zh-TW] - 2026-12-31
+
+### 安全性
+
+- 更新有已知漏洞的相依套件：自動更新用的 `js-yaml`（4.3.3）與 `electron-updater`（6.8.12），以及建置用的 `tar`、`minimatch`、`electron-builder`。功能沒有變更。
+
 ## [2.6.41-zh-TW] - 2026-12-31
 
 ### 新增
