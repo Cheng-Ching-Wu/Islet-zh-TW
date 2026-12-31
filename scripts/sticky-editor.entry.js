@@ -2,16 +2,18 @@
 // Bundled by `npm run build:editor` into renderer/vendor/sticky-editor.js, which sticky.html loads as
 // window.StickyEditor. Tiptap and esbuild are devDependencies: only the bundle ships.
 // Notes stay Markdown text in stickies.json, so search, the notch's Notes panel and older plain notes keep working.
-// Only what Markdown can hold is offered; no images or tables (they would need files next to the notes).
+// Only what Markdown can hold is offered; no images (they would need files next to the notes).
+// Tables are in sticky-table.js.
 const { Editor } = require("@tiptap/core");
 const StarterKit = require("@tiptap/starter-kit").default;
 const { TaskItem, TaskList } = require("@tiptap/extension-list");
 const Highlight = require("@tiptap/extension-highlight").default;
 const { Placeholder } = require("@tiptap/extensions");
 const { Markdown } = require("@tiptap/markdown");
+const tables = require("./sticky-table");
 const markdownText = require("../src/markdown-text");
 
-// el: where the editor goes. opts: { markdown, placeholder, linkTitle, onChange(markdown), onLink(href), onFocusChange(focused) }
+// el: where the editor goes. opts: { markdown, placeholder, linkTitle, gripTitles: { row, col }, onChange(markdown), onLink(href), onFocusChange(focused) }
 function create(el, opts) {
   const editor = new Editor({
     element: el,
@@ -26,6 +28,7 @@ function create(el, opts) {
       TaskList,
       TaskItem.configure({ nested: true }),
       Highlight,
+      ...tables.extensions(opts.gripTitles || {}),
       Placeholder.configure({ placeholder: opts.placeholder || "" }),
       // breaks: a single newline is a line break, so notes written as plain text keep their lines
       Markdown.configure({ markedOptions: { gfm: true, breaks: true } }),
@@ -57,6 +60,7 @@ function create(el, opts) {
     // formatting commands for the toolbar, each keeping the focus in the text
     run: cmd => {
       const c = editor.chain().focus();
+      if (tables.commands[cmd]) return tables.commands[cmd](c, editor).run();
       ({
         bold: () => c.toggleBold(), italic: () => c.toggleItalic(), underline: () => c.toggleUnderline(),
         strike: () => c.toggleStrike(), highlight: () => c.toggleHighlight(),

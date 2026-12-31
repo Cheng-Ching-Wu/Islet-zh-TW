@@ -3,9 +3,24 @@
 // dropped any text when it loaded a note (then the note opens read-only instead of losing that text on save).
 // Ported from PinNote's src/utils/markdown.ts. Loaded by main (require) and bundled into the note window.
 
+// table rows as their cells' text, without the pipes and the |---| line; other lines unchanged
+const DELIMITER = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+const startsTable = (lines, i) => lines[i].includes("|") && !!lines[i + 1]?.includes("|") && DELIMITER.test(lines[i + 1]);
+const rowText = line => line.replace(/<br\s*\/?>/gi, " ").replace(/(?<!\\)\|/g, " ").replace(/\s+/g, " ").trim();
+function tableText(text) {
+  const lines = text.split(/\r?\n/), out = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!startsTable(lines, i)) { out.push(lines[i]); continue; }
+    out.push(rowText(lines[i++])); // i: now the |---| line, which is left out
+    while (lines[i + 1]?.includes("|")) out.push(rowText(lines[++i]));
+  }
+  return out.join("\n");
+}
+const hasTable = text => String(text || "").split(/\r?\n/).some((_, i, lines) => startsTable(lines, i));
+
 // Markdown syntax stripped, line structure kept. Light on purpose: it only has to cover what the editor writes.
 function plainText(markdown) {
-  return String(markdown || "")
+  return tableText(String(markdown || ""))
     .replace(/&nbsp;/g, " ")
     .replace(/^\s*```.*$/gm, "")                          // code fences
     .replace(/^\s{0,3}#{1,6}\s+/gm, "")                   // headings
@@ -39,4 +54,4 @@ const isLossyLoad = (markdown, loadedText) => fingerprint(plainText(markdown)) !
 // the first non-empty line, as plain text
 const firstLine = (markdown, max = 80) => (plainText(markdown).split(/\r?\n/).map(l => l.trim()).find(Boolean) || "").slice(0, max);
 
-module.exports = { plainText, fingerprint, isLossyLoad, firstLine };
+module.exports = { plainText, hasTable, fingerprint, isLossyLoad, firstLine };

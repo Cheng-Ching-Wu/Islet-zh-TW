@@ -114,6 +114,7 @@ function startEditor(n) {
     markdown: n.text,
     placeholder: tr("Jot something down"),
     linkTitle: tr("Ctrl+click to open"),
+    gripTitles: { row: tr("Drag to move the row (Alt+↑ / Alt+↓)"), col: tr("Drag to move the column (Alt+← / Alt+→)") },
     onChange: md => { typed("text", md); if (!titleIn.value) titleIn.placeholder = firstLine(md) || tr("Title"); },
     onLink: href => window.sticky.link(href),
     onFocusChange: on => document.body.classList.toggle("typing", on),
@@ -130,6 +131,13 @@ $("text").addEventListener("mousedown", e => { if (e.target === $("text") && ed?
 // ---- the formatting bar, as in PinNote ----
 const I = (...d) => d.map(x => x.startsWith("<") ? x : `<path d="${x}"/>`).join("");
 const TOOLS = [
+  // shown only while the caret is in a table, first in the bar so a narrow note doesn't hide them
+  ["rowAdd", "Add row below", I('<rect x="3" y="3" width="18" height="9" rx="2"/>', "M12 15v6", "M9 18h6")],
+  ["colAdd", "Add column to the right", I('<rect x="3" y="3" width="9" height="18" rx="2"/>', "M15 12h6", "M18 9v6")],
+  ["rowDelete", "Delete row", I('<rect x="3" y="3" width="18" height="9" rx="2"/>', "M9 18h6")],
+  ["colDelete", "Delete column", I('<rect x="3" y="3" width="9" height="18" rx="2"/>', "M15 12h6")],
+  ["tableDelete", "Delete table", I("M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2")],
+  null,
   ["bold", "Bold", I("M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8")],
   ["italic", "Italic", I("M19 4h-9", "M14 20H5", "M15 4 9 20")],
   ["underline", "Underline", I("M6 4v6a6 6 0 0 0 12 0V4", "M4 20h16")],
@@ -146,6 +154,7 @@ const TOOLS = [
   ["code", "Code", I("m16 18 6-6-6-6", "m8 6-6 6 6 6")],
   ["codeBlock", "Code block", I("m10 9-3 3 3 3", "m14 15 3-3-3-3", '<rect x="3" y="3" width="18" height="18" rx="2"/>')],
   ["quote", "Quote", I("M17 6H3", "M21 12H8", "M21 18H8", "M3 12v6")],
+  ["table", "Insert table", I('<rect x="3" y="3" width="18" height="18" rx="2"/>', "M3 9h18", "M3 15h18", "M12 3v18")],
 ];
 const ACTIVE = { h1: ["heading", { level: 1 }], h2: ["heading", { level: 2 }], bullet: ["bulletList"], ordered: ["orderedList"], task: ["taskList"], quote: ["blockquote"] };
 $("toolsScroll").replaceChildren(...TOOLS.map(t => {
@@ -196,6 +205,12 @@ $("tools").addEventListener("mousedown", e => e.preventDefault()); // keep the s
 }
 function drawTools() {
   if (!ed) return;
+  const inTable = ed.isActive("table");
+  if (inTable !== $("tools").classList.contains("in-table")) {
+    $("tools").classList.toggle("in-table", inTable);
+    $("toolsScroll").scrollLeft = 0;
+    $("toolsScroll").dispatchEvent(new Event("scroll")); // the arrows: the bar's content changed width
+  }
   for (const b of $("toolsScroll").querySelectorAll("button")) {
     const [name, attrs] = ACTIVE[b.dataset.cmd] || [b.dataset.cmd];
     const on = ed.isActive(name, attrs);

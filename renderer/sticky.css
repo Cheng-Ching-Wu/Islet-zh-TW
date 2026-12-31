@@ -64,7 +64,7 @@ body.collapsed #fold .plus { display: block; }
 #tagForm:not([hidden]) { display: flex; gap: 4px; margin-top: 3px; }
 #tagForm input { flex: 1; width: 0; min-width: 0; border: 1px solid var(--border); border-radius: 5px; padding: 2px 4px; background: transparent; color: inherit; font: inherit; }
 #tagForm button { cursor: pointer; }
-#text { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 12px; cursor: text; }
+#text { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 8px 12px; cursor: text; }
 #text::-webkit-scrollbar { width: 8px; }
 #text::-webkit-scrollbar-thumb { border-radius: 4px; background: color-mix(in srgb, var(--ink) 20%, transparent); }
 .note-editor { min-height: 100%; outline: none; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
@@ -88,6 +88,19 @@ body.collapsed #fold .plus { display: block; }
 .note-editor mark { border-radius: 2px; background: color-mix(in srgb, #ffd000 55%, transparent); color: inherit; padding: 0 .1em; }
 .note-editor a { color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .note-editor hr { margin: .6em 0; border: 0; border-top: 1px solid var(--border); }
+.note-editor .tableWrapper { overflow-x: auto; }
+.note-editor * + .tableWrapper { margin-top: 10px; } /* room for the column's grip */
+.table-grip, .table-drop { position: absolute; z-index: 2; border-radius: 3px; }
+.table-grip { background: color-mix(in srgb, var(--ink) 22%, transparent); cursor: grab; touch-action: none; }
+.table-grip:hover, .table-grip.dragging { background: color-mix(in srgb, var(--ink) 50%, transparent); }
+.table-grip.dragging { cursor: grabbing; }
+.table-drop { z-index: 3; background: var(--ink); pointer-events: none; }
+.note-editor .tableWrapper::-webkit-scrollbar { height: 6px; }
+.note-editor .tableWrapper::-webkit-scrollbar-thumb { border-radius: 3px; background: color-mix(in srgb, var(--ink) 20%, transparent); }
+.note-editor table { border-collapse: collapse; font-size: .93em; line-height: 1.45; }
+.note-editor :is(th, td) { position: relative; min-width: 56px; max-width: 240px; padding: .2em .5em; border: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); text-align: left; vertical-align: top; overflow-wrap: break-word; }
+.note-editor th { background: color-mix(in srgb, var(--ink) 8%, transparent); font-weight: 600; }
+.note-editor .selectedCell { background: color-mix(in srgb, var(--ink) 18%, transparent); }
 .note-editor p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; pointer-events: none; color: color-mix(in srgb, var(--ink) 35%, transparent); }
 .note-editor[contenteditable=false] { cursor: default; }
 
@@ -104,6 +117,8 @@ body.collapsed #fold .plus { display: block; }
 #tools:hover.can-left .arrow.left, #tools:hover.can-right .arrow.right { display: grid; }
 body:hover #tools, body.typing #tools { opacity: 1; pointer-events: auto; }
 body.readonly #tools { display: none; }
+#tools:not(.in-table) :is([data-cmd=rowAdd], [data-cmd=colAdd], [data-cmd=rowDelete], [data-cmd=colDelete], [data-cmd=tableDelete], [data-cmd=tableDelete] + .sep) { display: none; }
+#tools.in-table :is(.sep:has(+ [data-cmd=h1], + [data-cmd=bullet]), [data-cmd=table], [data-cmd=h1], [data-cmd=h2], [data-cmd=bullet], [data-cmd=ordered], [data-cmd=task], [data-cmd=codeBlock], [data-cmd=quote]) { display: none; } /* not possible in a cell */
 #tools .ib { color: color-mix(in srgb, var(--ink) 60%, transparent); }
 #tools .ib.on { background: color-mix(in srgb, var(--ink) 15%, transparent); color: var(--ink); }
 #tools .sep { width: 1px; height: 14px; flex: none; margin: 0 2px; background: color-mix(in srgb, var(--ink) 15%, transparent); }

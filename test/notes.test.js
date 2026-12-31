@@ -281,6 +281,39 @@ test("sticky notes: Markdown reads as plain text for titles and search", () => {
   assert.strictEqual(md.firstLine("\n\n## Groceries\nmilk"), "Groceries");
   assert.strictEqual(stickies.title({ title: "", text: "- [x] ==done== thing" }), "done thing");
 });
+test("sticky notes: a table reads as its cells' text", () => {
+  const table = "| **Item** | Qty |\n| --- | :-: |\n| a \\| b<br>c | 2 |\n\nafter | that";
+  assert.strictEqual(md.plainText(table), "Item Qty\na | b c 2\n\nafter | that");
+  assert.strictEqual(md.firstLine(table), "Item Qty");
+  assert.ok(md.hasTable(table));
+  for (const text of ["a | b", "a | b\n---", "title\n---\nx", ""]) assert.ok(!md.hasTable(text), text);
+  assert.strictEqual(md.isLossyLoad(table, "Item\n\nQty\n\na | b\nc\n\n2\n\nafter | that"), false);
+});
+test("sticky notes: table rows and columns move, the header row stays, merged cells are split", () => {
+  const { getSchema } = require("@tiptap/core");
+  const { EditorState, TextSelection } = require("@tiptap/pm/state");
+  const { extensions, moveLine, tidy } = require("../scripts/sticky-table");
+  const schema = getSchema([require("@tiptap/starter-kit").default, ...extensions({})]);
+  const cell = (text, type = "tableCell", attrs = {}) => ({ type, attrs, content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+  const table = (...rows) => ({ type: "table", content: rows.map((cells, r) => ({ type: "tableRow", content: cells.map(c => typeof c === "string" ? cell(c, r ? "tableCell" : "tableHeader") : c) })) });
+  const texts = node => { const out = []; node.forEach(row => { const r = []; row.forEach(c => r.push(c.textContent)); out.push(r.join("")); }); return out; };
+  const doc = schema.nodeFromJSON({ type: "doc", content: [table(["a", "b", "c"], ["1", "2", "3"], ["4", "5", "6"])] });
+  let caret = 0;
+  doc.descendants((n, pos) => { if (n.text === "2") caret = pos; });
+  const state = EditorState.create({ doc, selection: TextSelection.create(doc, caret) });
+  const after = (...args) => { const tr = moveLine(state, 0, ...args); return tr && [texts(tr.doc.firstChild), tr.selection.$head.parent.textContent]; };
+  assert.deepStrictEqual(after("row", 1, 2), [["abc", "456", "123"], "2"]);
+  assert.deepStrictEqual(after("col", 0, 2), [["bca", "231", "564"], "2"]);
+  assert.deepStrictEqual(after("col", 1, 0), [["bac", "213", "546"], "2"]);
+  for (const args of [["row", 1, 0], ["row", 0, 1], ["row", 2, 3], ["col", 0, 0], ["col", 0, -1]]) assert.strictEqual(after(...args), null, args.join());
+
+  const merged = schema.nodeFromJSON(table([cell("A", "tableCell", { rowspan: 2 }), cell("B")], [cell("C")], [cell("D", "tableCell", { colspan: 2 })]));
+  const split = tidy(merged, schema.nodes).table;
+  assert.deepStrictEqual(texts(split), ["AB", "C", "D"]);
+  assert.strictEqual(split.child(1).child(1).textContent, "C", "C stays in its column");
+  assert.strictEqual(split.firstChild.firstChild.type.name, "tableHeader");
+  assert.strictEqual(tidy(split, schema.nodes), null);
+});
 test("sticky notes: a load that dropped text is caught, formatting alone is not", () => {
   assert.strictEqual(md.isLossyLoad("**bold** and _it_\n- item", "bold and it\n\nitem"), false);
   assert.strictEqual(md.isLossyLoad("a | b\n--|--\n1 | 2", "a | b"), true);

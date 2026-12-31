@@ -9,7 +9,9 @@
   const showResult = r => { $("notesErr").hidden = r.ok; if (!r.ok) $("notesErr").textContent = tr("Not saved ({error})", { error: r.error }); return r.ok; };
   // notes are Markdown: a note is called by its title, else its first line without its # / - [ ] / ** markers
   const plainLine = l => l.replace(/^\s*(?:#{1,6}\s+|(?:>\s?)+|[-*+]\s+\[[ xX]\]\s+|(?:[-*+]|\d+[.)])\s+)/, "").replace(/(\*\*|__|~~|==|\+\+|`)(.+?)\1/g, "$2").replace(/\\(.)/g, "$1").trim();
-  const firstLine = text => String(text || "").split(/\r?\n/).map(plainLine).find(l => l && !/^(```|(?:[-*_]\s*){3,}$)/.test(l)) || "";
+  // a table's row is called by its cells; its |---| line has no text
+  const rowLine = l => /^\s*\|/.test(l) ? l.replace(/<br\s*\/?>/gi, " ").replace(/(?<!\\)\|/g, " ").replace(/^[\s:-]+$/, "").replace(/\s+/g, " ").trim() : l;
+  const firstLine = text => String(text || "").split(/\r?\n/).map(l => plainLine(rowLine(l))).find(l => l && !/^(```|(?:[-*_]\s*){3,}$)/.test(l)) || "";
   const title = s => (s.title?.trim() || firstLine(s.text) || tr("Empty note")).slice(0, 60);
   const make = (tag, props) => Object.assign(document.createElement(tag), props);
 
